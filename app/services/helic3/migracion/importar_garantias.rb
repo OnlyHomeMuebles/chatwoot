@@ -109,12 +109,57 @@ class Helic3::Migracion::ImportarGarantias
       detalle_tipificado_id: @catalogos.detalle_para(caso[:productos].first[:detalle])&.id
     }.compact_blank
     campos[:factura_fecha] = parse_fecha(caso[:fecha_compra]) if caso[:fecha_compra].present?
+    fuentes = campos.keys.index_with { 'migracion' }
+
+    completar_desde_erp(caso, campos, fuentes)
 
     ticket.create_datos!(
       account: @account,
       productos: caso[:productos].map { |p| { 'nombre' => p[:nombre] } },
-      fuentes: campos.keys.index_with { 'migracion' }, **campos
+      fuentes: fuentes, **campos
     )
+  end
+
+  # Llena los datos del cliente y la fecha de compra que el DataGrid dejó vacíos,
+  # consultando el ERP por cédula (reusa Erp::Cache: cache por cédula + fallback; si
+  # Siesa falla, no bloquea la migración). SOLO rellena huecos, nunca pisa lo que vino
+  # del DataGrid (Karen avisó que Siesa suele estar desactualizado). El producto NO se
+  # completa: sin número de factura no se sabe cuál de las compras del cliente es la de
+  # esta garantía, y un producto equivocado es peor que "no registrado".
+  CAMPOS_CLIENTE_ERP = {
+    cliente_nombre: :nombre, cliente_telefono: :telefono, cliente_email: :email,
+    direccion: :direccion, ciudad: :ciudad
+  }.freeze
+
+  def completar_desde_erp(caso, campos, fuentes)
+    cedula = caso[:cedula].presence
+    return unless cedula
+    return if CAMPOS_CLIENTE_ERP.keys.all? { |campo| campos[campo].present? } && campos[:factura_fecha].present?
+
+    resultado = Helic3::Erp::Cache.consultar(account: @account, cedula: Helic3::Erp.normalizar_cedula(cedula))
+    CAMPOS_CLIENTE_ERP.each { |campo, attr| completar(campos, fuentes, campo, resultado.cliente&.public_send(attr)) }
+    completar(campos, fuentes, :factura_fecha, fecha_compra_erp(caso, resultado.compras))
+
+    desde_erp = fuentes.select { |_, fuente| fuente == 'erp' }.keys
+    caso[:ajustes] << "completados desde el ERP: #{desde_erp.join(', ')}" if desde_erp.any?
+  rescue StandardError => e
+    # el ERP nunca bloquea la migración: sin él, la ficha queda con lo del DataGrid.
+    Rails.logger.warn("[Helic3][migracion] ERP no disponible para la cédula #{cedula}: #{e.message}")
+  end
+
+  def completar(campos, fuentes, campo, valor)
+    return if campos[campo].present? || valor.blank?
+
+    campos[campo] = valor
+    fuentes[campo] = 'erp'
+  end
+
+  # la fecha de la factura del caso (cruzada por número) o, si no viene número, la última compra
+  def fecha_compra_erp(caso, compras)
+    return if compras.blank?
+
+    cruzada = caso[:factura_numero].present? && compras.find { |f| f.numero == caso[:factura_numero] }
+    cruzada&.fecha || compras.filter_map(&:fecha).max
   end
 
   def crear_garantia(ticket, caso)

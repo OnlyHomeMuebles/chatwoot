@@ -51,6 +51,50 @@ RSpec.describe Helic3::Migracion::ImportarGarantias do
 
   let(:corrida) { Helic3::Migracion::Corrida.create!(account: account, tipo: 'migracion', estado: 'simulando') }
 
+  describe 'completar huecos desde el ERP' do
+    # caso con teléfono, correo, dirección, ciudad y fecha de compra VACÍOS (pero con cédula y factura)
+    let(:csv) do
+      <<~CSV
+        Consecutivo,Fecha de creación,Prioridad,Centros de operacion,Etapa del Caso,Proceso PQR,Motivo,Detalle Tipificado,Telefono de contacto,Fecha de Finalizacion,productos,Seguimiento u/o Observaciones,Identificación,Nombre del Cliente,Apellido del Cliente,Correo Electrónico,Direccion,Factura / Pedido / Orden de Compra,nro factura,Ciudad,Fecha Última Compra,Tipo Identificación
+        300,"19/08/2026, 9:00",Alta,OH CALI,Solucionado,PQR FINALIZADA,Calidad - Producto Comprado,Producto desajustado,,19/08/2026,MESA,Caso,30280717,Pedro,Gomez,,,,FVE-00000828,,,Cedula de ciudadania
+      CSV
+    end
+    let(:cliente_erp) do
+      Helic3::Erp::Customer.new(cedula: '30280717', nombre: 'IGNORAR', telefono: '3009998877',
+                                email: 'erp@mail.com', ciudad: 'Cali', direccion: 'Cra 1 ERP')
+    end
+    let(:compras_erp) do
+      [Helic3::Erp::Invoice.new(numero: 'FVE-00000828', fecha: Date.new(2026, 3, 15), total: 0, saldo: 0, estado: 'pagada')]
+    end
+
+    before do
+      allow(Helic3::Erp::Cache).to receive(:consultar)
+        .and_return(Helic3::Erp::Cache::Resultado.new(cliente: cliente_erp, compras: compras_erp))
+      described_class.new(corrida: corrida, csv: csv, simulacion: false).call
+    end
+
+    let(:datos) { Helic3::Ticket.find_by(account: account, display_id: 300).datos }
+
+    it 'rellena los campos vacíos del cliente con los del ERP, marcados como fuente erp' do
+      expect(datos.ciudad).to eq('Cali')
+      expect(datos.cliente_telefono).to eq('3009998877')
+      expect(datos.cliente_email).to eq('erp@mail.com')
+      expect(datos.direccion).to eq('Cra 1 ERP')
+      expect(datos.fuentes['ciudad']).to eq('erp')
+      expect(datos.fuentes['cliente_telefono']).to eq('erp')
+    end
+
+    it 'trae la fecha de compra desde la factura del ERP (cruzada por número)' do
+      expect(datos.factura_fecha).to eq(Date.new(2026, 3, 15))
+      expect(datos.fuentes['factura_fecha']).to eq('erp')
+    end
+
+    it 'NO pisa lo que el DataGrid sí trae (el nombre queda con fuente migracion)' do
+      expect(datos.cliente_nombre).to eq('Pedro Gomez')
+      expect(datos.fuentes['cliente_nombre']).to eq('migracion')
+    end
+  end
+
   describe 'migración real (simulacion: false)' do
     let!(:resultado_corrida) { described_class.new(corrida: corrida, csv: csv, simulacion: false).call }
 
