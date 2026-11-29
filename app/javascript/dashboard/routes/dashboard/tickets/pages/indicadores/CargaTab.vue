@@ -2,8 +2,8 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useAlert } from 'dashboard/composables';
-import Select from 'dashboard/components-next/select/Select.vue';
 import Button from 'dashboard/components-next/button/Button.vue';
+import Icon from 'dashboard/components-next/icon/Icon.vue';
 import ConfirmButton from 'dashboard/components-next/button/ConfirmButton.vue';
 import Spinner from 'dashboard/components-next/spinner/Spinner.vue';
 import { useCargasStore } from 'dashboard/store/helic3/cargas';
@@ -25,28 +25,27 @@ const TIPOS = [
   { value: 'peticiones', label: 'PETICIONES', disponible: false },
   { value: 'devoluciones', label: 'DEVOLUCIONES', disponible: false },
 ];
-const tipoOptions = computed(() =>
+// Tabs de tipo (estilo Dash CX): los que aún no tienen parser (IND-04) quedan
+// deshabilitados, con un title que explica por qué, en vez de desaparecer.
+const tiposTab = computed(() =>
   TIPOS.map(tipo => ({
     value: tipo.value,
-    label: tipo.disponible
-      ? t(`HELIC3_INDICADORES.CARGA.TIPO_${tipo.label}`)
+    label: t(`HELIC3_INDICADORES.CARGA.TIPO_${tipo.label}`),
+    disabled: !tipo.disponible,
+    pendiente: tipo.disponible
+      ? null
       : t('HELIC3_INDICADORES.CARGA.TIPO_PENDIENTE', {
           tipo: t(`HELIC3_INDICADORES.CARGA.TIPO_${tipo.label}`),
         }),
-    disabled: !tipo.disponible,
   }))
 );
 
+// Orden visual como el Dash CX (sobrescribir primero); el valor por defecto
+// sigue siendo 'anexar' (no se cambia el comportamiento, solo la presentación).
 const MODOS = [
-  { value: 'anexar', label: 'MODE_ANEXAR' },
   { value: 'sobrescribir', label: 'MODE_SOBRESCRIBIR' },
+  { value: 'anexar', label: 'MODE_ANEXAR' },
 ];
-const modoOptions = computed(() =>
-  MODOS.map(modo => ({
-    value: modo.value,
-    label: t(`HELIC3_INDICADORES.CARGA.${modo.label}`),
-  }))
-);
 
 const tipo = ref('facturas');
 const modo = ref('anexar');
@@ -58,8 +57,17 @@ const columnasRequeridas = computed(() => {
   return ['Nro documento', 'Desc. C.O.', 'Fecha', 'Valor subtotal'];
 });
 
+const arrastrando = ref(false);
+
 const onArchivoSeleccionado = evento => {
   archivo.value = evento.target.files[0] || null;
+};
+
+// Arrastrar y soltar (estilo Dash CX). Solo se queda con el primer archivo; el
+// backend valida el contenido, así que aquí no se filtra por extensión.
+const onDrop = evento => {
+  arrastrando.value = false;
+  archivo.value = evento.dataTransfer?.files?.[0] || null;
 };
 
 const subir = async () => {
@@ -170,56 +178,103 @@ const borrarCarga = async carga => {
         {{ t('HELIC3_INDICADORES.CARGA.SUBTITLE') }}
       </p>
 
-      <div class="grid grid-cols-1 gap-3 md:grid-cols-3">
-        <div class="min-w-0 space-y-1.5">
-          <label class="block text-xs font-medium text-n-slate-11">
-            {{ t('HELIC3_INDICADORES.CARGA.TYPE_LABEL') }}
-          </label>
-          <Select
-            v-model="tipo"
-            :options="tipoOptions"
-            :aria-label="t('HELIC3_INDICADORES.CARGA.TYPE_LABEL')"
-          />
-        </div>
-        <div class="min-w-0 space-y-1.5">
-          <label class="block text-xs font-medium text-n-slate-11">
-            {{ t('HELIC3_INDICADORES.CARGA.MODE_LABEL') }}
-          </label>
-          <Select
-            v-model="modo"
-            :options="modoOptions"
-            :aria-label="t('HELIC3_INDICADORES.CARGA.MODE_LABEL')"
-          />
-        </div>
-        <div class="min-w-0 space-y-1.5">
-          <label class="block text-xs font-medium text-n-slate-11">
-            {{ t('HELIC3_INDICADORES.CARGA.FILE_LABEL') }}
-          </label>
-          <input
-            ref="inputArchivo"
-            type="file"
-            accept=".csv,text/csv"
-            class="w-full text-sm text-n-slate-11 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-n-alpha-2 file:text-n-slate-12 file:text-sm"
-            @change="onArchivoSeleccionado"
-          />
-        </div>
-      </div>
+      <!-- Tipo: pestañas (mismo estilo que la barra de Indicadores) -->
+      <nav
+        role="tablist"
+        :aria-label="t('HELIC3_INDICADORES.CARGA.TYPE_LABEL')"
+        class="flex flex-wrap gap-4 mb-4 border-b border-n-weak"
+      >
+        <button
+          v-for="tt in tiposTab"
+          :key="tt.value"
+          type="button"
+          role="tab"
+          :disabled="tt.disabled"
+          :aria-selected="tipo === tt.value"
+          :title="tt.pendiente || undefined"
+          class="px-1 py-3 text-sm border-b-2 disabled:opacity-40 disabled:cursor-not-allowed"
+          :class="
+            tipo === tt.value
+              ? 'border-n-blue-9 text-n-blue-11 font-medium'
+              : 'border-transparent text-n-slate-11 hover:text-n-slate-12'
+          "
+          @click="tipo = tt.value"
+        >
+          {{ tt.label }}
+        </button>
+      </nav>
 
-      <p v-if="columnasRequeridas.length" class="mt-3 text-xs text-n-slate-11">
-        {{ t('HELIC3_INDICADORES.CARGA.REQUIRED_COLUMNS') }}
-        <span class="font-medium text-n-slate-12">{{
-          columnasRequeridas.join(', ')
-        }}</span>
+      <!-- Modo de duplicados: opciones -->
+      <p class="mb-1.5 text-xs font-medium text-n-slate-11">
+        {{ t('HELIC3_INDICADORES.CARGA.MODE_LABEL') }}
       </p>
-
-      <div class="flex justify-end mt-4">
-        <Button
-          :label="t('HELIC3_INDICADORES.CARGA.UPLOAD_BUTTON')"
-          icon="i-lucide-upload"
-          :is-loading="subiendo"
-          @click="subir"
-        />
+      <div class="flex flex-wrap gap-4 mb-4">
+        <label
+          v-for="m in MODOS"
+          :key="m.value"
+          class="flex items-center gap-2 text-sm cursor-pointer text-n-slate-12"
+        >
+          <input
+            v-model="modo"
+            type="radio"
+            :value="m.value"
+            class="accent-n-blue-9"
+          />
+          {{ t(`HELIC3_INDICADORES.CARGA.${m.label}`) }}
+        </label>
       </div>
+
+      <!-- Columnas requeridas: etiquetas -->
+      <div v-if="columnasRequeridas.length" class="mb-4">
+        <p class="mb-1.5 text-xs font-medium text-n-slate-11">
+          {{ t('HELIC3_INDICADORES.CARGA.REQUIRED_COLUMNS') }}
+        </p>
+        <div class="flex flex-wrap gap-2">
+          <span
+            v-for="col in columnasRequeridas"
+            :key="col"
+            class="px-2 py-1 text-xs rounded-md bg-n-alpha-2 text-n-slate-12"
+          >
+            {{ col }}
+          </span>
+        </div>
+      </div>
+
+      <!-- Archivo: zona de arrastrar y soltar -->
+      <label
+        class="flex flex-col items-center justify-center gap-2 px-4 py-8 text-center border border-dashed cursor-pointer rounded-xl transition-colors"
+        :class="
+          arrastrando
+            ? 'border-n-blue-9 bg-n-alpha-2'
+            : 'border-n-weak bg-n-alpha-1 hover:border-n-blue-9'
+        "
+        @dragover.prevent="arrastrando = true"
+        @dragleave.prevent="arrastrando = false"
+        @drop.prevent="onDrop"
+      >
+        <Icon icon="i-lucide-folder-up" class="size-8 text-n-slate-10" />
+        <span class="text-sm text-n-slate-12">
+          {{ archivo ? archivo.name : t('HELIC3_INDICADORES.CARGA.DROPZONE') }}
+        </span>
+        <span class="text-xs text-n-slate-10">
+          {{ t('HELIC3_INDICADORES.CARGA.DROPZONE_HINT') }}
+        </span>
+        <input
+          ref="inputArchivo"
+          type="file"
+          accept=".csv,text/csv"
+          class="hidden"
+          @change="onArchivoSeleccionado"
+        />
+      </label>
+
+      <Button
+        class="w-full mt-4"
+        :label="t('HELIC3_INDICADORES.CARGA.UPLOAD_BUTTON')"
+        icon="i-lucide-upload"
+        :is-loading="subiendo"
+        @click="subir"
+      />
     </div>
 
     <!-- Historial -->

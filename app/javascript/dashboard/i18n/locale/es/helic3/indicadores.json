@@ -229,6 +229,8 @@
       "MODE_ANEXAR": "Anexar (omitir existentes)",
       "MODE_SOBRESCRIBIR": "Sobrescribir / Actualizar",
       "FILE_LABEL": "Archivo (CSV)",
+      "DROPZONE": "Arrastra el archivo o haz clic para seleccionar",
+      "DROPZONE_HINT": "Solo archivos .csv",
       "REQUIRED_COLUMNS": "Columnas requeridas:",
       "UPLOAD_BUTTON": "Subir y procesar",
       "ARCHIVO_REQUERIDO": "Selecciona un archivo antes de subir",
