@@ -118,18 +118,28 @@ class Helic3::Migracion::LectorDataGrid
     texto&.gsub(/\s+/, '')
   end
 
-  # Teléfono (regla 2.1): si la celda trae dos números (7+ dígitos cada uno), se guardan
-  # separados con " - "; un número partido por espacios se une; si no hay número
-  # reconocible, se deja el texto tal cual (incompleto o raro).
+  # Teléfono (regla 2.1). Junta los grupos de dígitos en orden y cuenta un número cada vez
+  # que se completan 10 dígitos (celular o fijo nuevo). Así "300 1234567" y "(606) 7451234"
+  # quedan como un solo número, y dos números completos en la misma celda se separan
+  # con " - ". Lo que sobra al final (p. ej. un fijo viejo de 7 dígitos, o un número
+  # incompleto) se guarda tal cual. Si no hay ningún dígito, se deja el texto como vino.
   def limpiar_telefono(texto)
     return nil if texto.blank?
 
-    grupos = texto.scan(/\d+/)
-    largos = grupos.select { |g| g.length >= 7 }
-    return largos.join(' - ') if largos.size >= 2
-    return grupos.join if largos.empty? && grupos.any?
+    grupos = texto.sub(/\A\s*\+57[\s-]*/, '').scan(/\d+/)
+    return texto.strip if grupos.empty?
 
-    largos.first || texto.strip
+    numeros = []
+    actual = +''
+    grupos.each do |grupo|
+      actual << grupo
+      next if actual.length < 10
+
+      numeros << actual
+      actual = +''
+    end
+    numeros << actual if actual.present?
+    numeros.join(' - ')
   end
 
   # Correo (regla 2.2): si la celda trae el mismo correo repetido, se deja uno solo; si

@@ -134,14 +134,33 @@ class Helic3::Migracion::ImportarGarantias
   }.freeze
 
   # Consulta el ERP FUERA de la transacción del caso y NUNCA en simulación: Siesa cobra
-  # por consulta y el rollback de la simulación borraría el caché. Una sola consulta por
-  # cédula única; si el ERP falla para una cédula, queda fuera del mapa y la migración
-  # sigue con lo del DataGrid.
+  # por consulta y el rollback de la simulación borraría el caché. Solo consulta las
+  # cédulas de casos que (a) no estén ya migrados (se van a omitir) y (b) les falte al
+  # menos un dato del cliente; una sola vez por cédula. Si el ERP falla para una cédula,
+  # queda fuera del mapa y la migración sigue con lo del DataGrid.
   def preconsultar_erp
     return {} if @simulacion
 
-    cedulas = @casos.filter_map { |caso| Helic3::Erp.normalizar_cedula(caso[:cedula]) if caso[:cedula].present? }.uniq
+    migrados = consecutivos_ya_migrados
+    cedulas = @casos.filter_map do |caso|
+      next if migrados.include?(caso[:consecutivo].to_s)
+      next unless falta_dato_cliente?(caso)
+
+      Helic3::Erp.normalizar_cedula(caso[:cedula]) if caso[:cedula].present?
+    end.uniq
     cedulas.index_with { |cedula| consultar_erp(cedula) }.compact
+  end
+
+  # Una sola consulta para todos los consecutivos ya migrados (en vez de una por caso).
+  def consecutivos_ya_migrados
+    Helic3::Ticket.where(account: @account)
+                  .where("pqrs_metadata->>'migrado' = 'true'")
+                  .pluck(Arel.sql("pqrs_metadata->>'consecutivo_anterior'"))
+                  .to_set
+  end
+
+  def falta_dato_cliente?(caso)
+    CLIENTE_ERP.each_value.any? { |clave_caso, _attr_erp| caso[clave_caso].blank? }
   end
 
   def consultar_erp(cedula)

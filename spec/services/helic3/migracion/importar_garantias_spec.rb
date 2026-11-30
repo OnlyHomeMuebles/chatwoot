@@ -124,6 +124,24 @@ RSpec.describe Helic3::Migracion::ImportarGarantias do
       expect(datos.cliente_nombre).to eq('Pedro Gomez') # lo del DataGrid
       expect(datos.ciudad).to be_blank                  # el ERP no completó (falló)
     end
+
+    it 'no consulta el ERP si al caso no le falta ningún dato del cliente' do
+      completo = <<~CSV
+        Consecutivo,Fecha de creación,Prioridad,Centros de operacion,Etapa del Caso,Proceso PQR,Motivo,Detalle Tipificado,Telefono de contacto,Fecha de Finalizacion,productos,Seguimiento u/o Observaciones,Identificación,Nombre del Cliente,Apellido del Cliente,Correo Electrónico,Direccion,Factura / Pedido / Orden de Compra,nro factura,Ciudad,Fecha Última Compra,Tipo Identificación
+        300,"19/08/2026, 9:00",Alta,OH CALI,Solucionado,PQR FINALIZADA,Calidad - Producto Comprado,Producto desajustado,3001112233,19/08/2026,MESA,Caso,30280717,Pedro,Gomez,p@mail.com,Calle 1,,FVE-00000828,Cali,,Cedula de ciudadania
+      CSV
+      described_class.new(corrida: corrida, csv: completo, simulacion: false).call
+      expect(Helic3::Erp::Cache).not_to have_received(:consultar)
+    end
+
+    it 'no vuelve a consultar el ERP para un caso ya migrado (se omite)' do
+      described_class.new(corrida: corrida, csv: csv, simulacion: false).call
+      otra = Helic3::Migracion::Corrida.create!(account: account, tipo: 'migracion', estado: 'confirmando')
+      described_class.new(corrida: otra, csv: csv, simulacion: false).call
+
+      # solo la primera corrida consultó; la segunda omitió el 300 sin pagar Siesa
+      expect(Helic3::Erp::Cache).to have_received(:consultar).once
+    end
   end
 
   describe 'migración real (simulacion: false)' do

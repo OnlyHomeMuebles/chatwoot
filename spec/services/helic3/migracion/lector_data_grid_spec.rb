@@ -137,4 +137,25 @@ RSpec.describe Helic3::Migracion::LectorDataGrid do
       expect(casos[3249][:ajustes]).to include('corrección MIG-01: abierta en Recolección')
     end
   end
+
+  describe 'limpiar_telefono' do
+    # allocate: prueba el método sin parsear un CSV
+    let(:lector) { described_class.allocate }
+
+    {
+      '3001234567 3109876543' => '3001234567 - 3109876543',
+      '3001234567-3109876543' => '3001234567 - 3109876543',
+      '300 1234567' => '3001234567',
+      '300 123 4567' => '3001234567',
+      '(606) 7451234' => '6067451234',
+      '3001234567 / 7451234' => '3001234567 - 7451234',
+      '+57 3001234567' => '3001234567',
+      '7451234' => '7451234',
+      '12345' => '12345'
+    }.each do |entrada, esperado|
+      it "#{entrada.inspect} → #{esperado.inspect}" do
+        expect(lector.send(:limpiar_telefono, entrada)).to eq(esperado)
+      end
+    end
+  end
 end
