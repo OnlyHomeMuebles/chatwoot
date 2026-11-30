@@ -229,6 +229,8 @@
       "MODE_ANEXAR": "Append (skip existing)",
       "MODE_SOBRESCRIBIR": "Overwrite / Update",
       "FILE_LABEL": "File (CSV)",
+      "DROPZONE": "Drag the file or click to select",
+      "DROPZONE_HINT": "Only .csv files",
       "REQUIRED_COLUMNS": "Required columns:",
       "UPLOAD_BUTTON": "Upload and process",
       "ARCHIVO_REQUERIDO": "Select a file before uploading",
