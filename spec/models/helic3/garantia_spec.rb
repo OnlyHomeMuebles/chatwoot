@@ -118,6 +118,23 @@ RSpec.describe Helic3::Garantia, type: :model do
     expect(estado).to include(:consumidos, :saldo, :fecha_etapa_vigente, :semaforo)
   end
 
+  it 'congela el reloj del presupuesto cuando la garantia ya esta cerrada' do
+    parametros = Helic3::ParametrosGarantia.new(total_dias: 30, umbral_verde: 15, umbral_amarillo: 5)
+    garantia, = crear_garantia_con('Cama')
+    # abierta y cerrada en fechas fijas del pasado (horario de oficina: sin borde de zona)
+    garantia.update_columns(abierta_at: Time.utc(2026, 2, 2, 15), cerrada_at: Time.utc(2026, 2, 11, 15))
+
+    consumidos = garantia.presupuesto(parametros: parametros).consumidos
+
+    calendario = Helic3::CalendarioHabil.new
+    congelado = calendario.dias_habiles_entre(Date.new(2026, 2, 2), Date.new(2026, 2, 11))
+    hasta_hoy = calendario.dias_habiles_entre(Date.new(2026, 2, 2), Helic3::CalendarioHabil.hoy)
+
+    # el reloj se detiene en la fecha de cierre, no sigue corriendo hasta hoy
+    expect(consumidos).to eq(congelado)
+    expect(consumidos).to be < hasta_hoy
+  end
+
   it 'rechaza un ticket o un catalogo de otra cuenta' do
     ajeno = create(:ticket)
     garantia = described_class.new(account: account, ticket: ajeno)

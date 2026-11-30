@@ -111,11 +111,22 @@ class Helic3::Garantia < ApplicationRecord
       fecha_inicio: abierta_at,
       plazo_etapa_vigente: proceso_visible&.plazo_dias_habiles || parametros.total_dias,
       parametros: parametros,
-      calendario: calendario
+      calendario: calendario,
+      hoy: fecha_corte_reloj
     )
   end
 
   private
+
+  # El reloj del presupuesto se detiene cuando la garantia se cierra: a partir de
+  # cerrada_at ya no consume mas dias. Mientras siga abierta corre hasta hoy. La
+  # fecha de cierre se lee en la zona de Colombia, igual que CalendarioHabil.hoy,
+  # para no desfasar el dia por la hora UTC guardada.
+  def fecha_corte_reloj
+    return Helic3::CalendarioHabil.hoy unless cerrada_at
+
+    cerrada_at.in_time_zone(Helic3::CalendarioHabil::ZONA).to_date
+  end
 
   def items_pendientes
     items.reject(&:resuelto?)
