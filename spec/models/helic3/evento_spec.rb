@@ -130,4 +130,38 @@ RSpec.describe Helic3::Evento do
       expect(evento).to have_attributes(actor: actor, origen: 'humano')
     end
   end
+
+  # COR-06 (T3): el evento es el unico enganche del correo al cliente.
+  describe 'aviso al cliente (COR-06)' do
+    it 'encola el aviso al confirmarse para los cambios de estado' do
+      %w[respondida etapa_cambiada garantia_abierta proceso_avanzado].each do |tipo|
+        evento = nil
+        expect { evento = described_class.registrar!(ticket: ticket, tipo: tipo, origen: :humano) }
+          .to have_enqueued_job(Helic3::NotificarClienteJob)
+        expect(Helic3::NotificarClienteJob).to have_been_enqueued.with(evento.id)
+      end
+    end
+
+    it 'el cierre de la garantia se encola con espera, para salir despues del correo del proceso' do
+      expect { described_class.registrar!(ticket: ticket, tipo: 'garantia_finalizada', origen: :humano) }
+        .to have_enqueued_job(Helic3::NotificarClienteJob).at(a_value_within(2.seconds).of(30.seconds.from_now))
+    end
+
+    it 'no encola nada para los eventos que no son cambios de estado' do
+      expect do
+        %w[radicada clasificada formato_generado correo_enviado correo_no_enviado].each do |tipo|
+          described_class.registrar!(ticket: ticket, tipo: tipo, origen: :humano)
+        end
+      end.not_to have_enqueued_job(Helic3::NotificarClienteJob)
+    end
+
+    it 'no encola nada si la transaccion se revierte' do
+      expect do
+        ActiveRecord::Base.transaction do
+          described_class.registrar!(ticket: ticket, tipo: 'respondida', origen: :humano)
+          raise ActiveRecord::Rollback
+        end
+      end.not_to have_enqueued_job(Helic3::NotificarClienteJob)
+    end
+  end
 end

@@ -697,11 +697,14 @@ const TITULOS_EVENTO = {
 };
 
 // claves i18n literales para el motivo de un correo_no_enviado (el linter no
-// admite claves dinamicas); mismos motivos que Helic3::Correos::NotificarCambioProceso::MOTIVOS.
+// admite claves dinamicas); mismos motivos que Helic3::Correos::NotificarCliente::MOTIVOS.
 const MOTIVOS_CORREO_NO_ENVIADO = {
   sin_correo: 'TICKETS.DETAIL.ACT_CORREO_MOTIVO_SIN_CORREO',
   smtp_error: 'TICKETS.DETAIL.ACT_CORREO_MOTIVO_SMTP_ERROR',
-  smtp_no_configurado: 'TICKETS.DETAIL.ACT_CORREO_MOTIVO_SMTP_NO_CONFIGURADO',
+  bandeja_no_configurada:
+    'TICKETS.DETAIL.ACT_CORREO_MOTIVO_BANDEJA_NO_CONFIGURADA',
+  correos_desactivados: 'TICKETS.DETAIL.ACT_CORREO_MOTIVO_CORREOS_DESACTIVADOS',
+  garantia_negada: 'TICKETS.DETAIL.ACT_CORREO_MOTIVO_GARANTIA_NEGADA',
 };
 
 // ACT-01: un solo historial con los eventos del sistema y las actividades de

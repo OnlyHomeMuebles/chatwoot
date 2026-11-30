@@ -338,7 +338,7 @@
         "COBERTURAS_CIUDAD": "With an in-house technician the warranty starts with a visit; otherwise, with pickup.",
         "PARAMETROS": "Operational times and thresholds of the module.",
         "FORMATOS": ".docx templates for the warranty formats.",
-        "CORREOS": "Emails the client gets when a warranty process changes."
+        "CORREOS": "Emails the client gets when their PQR is finished or a warranty process changes."
       }
     },
     "CORREOS": {
@@ -467,11 +467,13 @@
       "ACT_PROCESO_AVANZADO": "Warranty process advanced",
       "ACT_ANSWERED": "Answer sent",
       "ACT_EVIDENCIA_ADJUNTADA": "Evidence attached",
-      "ACT_CORREO_ENVIADO": "Process email sent",
-      "ACT_CORREO_NO_ENVIADO": "Process email not sent",
+      "ACT_CORREO_ENVIADO": "Email sent to the client",
+      "ACT_CORREO_NO_ENVIADO": "Email to the client not sent",
       "ACT_CORREO_MOTIVO_SIN_CORREO": "The client has no email on file",
-      "ACT_CORREO_MOTIVO_SMTP_ERROR": "The mail server rejected it; it will retry on the next change",
-      "ACT_CORREO_MOTIVO_SMTP_NO_CONFIGURADO": "Email sending is not configured yet",
+      "ACT_CORREO_MOTIVO_SMTP_ERROR": "Gmail rejected it",
+      "ACT_CORREO_MOTIVO_BANDEJA_NO_CONFIGURADA": "The sending inbox (crm@) is not connected",
+      "ACT_CORREO_MOTIVO_CORREOS_DESACTIVADOS": "Client emails are turned off",
+      "ACT_CORREO_MOTIVO_GARANTIA_NEGADA": "A product ended in Warranty denied",
       "ACT_BY_AGENT": "AI agent",
       "ACT_BY_TEAM": "Only Home team",
       "SIN_CORREO_NOTICE": "This client has no email on file (neither in the case data nor in the conversation contact): advancing a warranty process won't be able to notify them automatically.",

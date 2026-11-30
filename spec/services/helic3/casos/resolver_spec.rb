@@ -80,6 +80,31 @@ RSpec.describe Helic3::Casos::Resolver do
     end
   end
 
+  # COR-06: el correo de apertura usa el proceso con el que nacio cada producto.
+  describe 'un resultado que abre garantia' do
+    let(:procede) do
+      Helic3::Catalogo::Resultado.create!(account: account, nombre: 'Procede garantía', codigo: 'procede_garantia',
+                                          cierra_pqr: true, abre_garantia: true)
+    end
+    let!(:recoleccion) do
+      Helic3::Catalogo::ProcesoGarantia.create!(account: account, nombre: 'Recolección', codigo: 'recoleccion', posicion: 1)
+    end
+    let(:bogota) do
+      Helic3::Catalogo::CoberturaCiudad.create!(account: account, nombre: 'Bogotá', codigo: 'bogota',
+                                                tecnico_propio: false, origen_ruta: 'recoleccion')
+    end
+
+    it 'registra garantia_abierta con los procesos iniciales de cada producto' do
+      described_class.new(ticket: ticket, resultado: procede,
+                          garantia: { cobertura_ciudad: bogota,
+                                      items: [{ producto_nombre: 'Sofá' }, { producto_nombre: 'Silla' }] }).call
+
+      evento = ticket.eventos.find_by!(tipo: 'garantia_abierta')
+      iniciales = ticket.garantia.items.order(:id).map { |item| { 'item_id' => item.id, 'proceso_id' => recoleccion.id } }
+      expect(evento.payload['procesos_iniciales']).to eq(iniciales)
+    end
+  end
+
   describe 'idempotencia' do
     it 'resolver dos veces no cambia respondida_at' do
       resolver(resultado: con_info)

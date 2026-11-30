@@ -52,6 +52,19 @@ RSpec.describe 'Garantia items API', type: :request do
         expect(garantia.observacion_cierre).to eq('Entregado y firmado.')
         expect(response.parsed_body['garantia']['observacion_cierre']).to eq('Entregado y firmado.')
       end
+
+      # COR-02: el aviso al cliente necesita saber QUIEN avanzo el proceso
+      # (bitacora EVT-01), no solo que avanzo.
+      it 'registra el evento proceso_avanzado con el administrador como actor' do
+        patch path,
+              params: { proceso_id: entrega.id, observacion: 'Entregado y firmado.' },
+              headers: administrator.create_new_auth_token,
+              as: :json
+
+        evento = Helic3::Evento.find_by!(ticket: ticket, tipo: 'proceso_avanzado')
+        expect(evento.actor).to eq(administrator)
+        expect(evento.origen).to eq('humano')
+      end
     end
 
     # GAR-08: cerrar el radicado sin observacion -> 422 y el producto no se mueve.
@@ -65,19 +78,7 @@ RSpec.describe 'Garantia items API', type: :request do
         expect(response).to have_http_status(:unprocessable_entity)
         expect(item.reload.proceso).to eq(visita)
         expect(garantia.reload.cerrada_at).to be_nil
-      end
-
-      # COR-02: el aviso al cliente necesita saber QUIEN avanzo el proceso
-      # (bitacora EVT-01), no solo que avanzo.
-      it 'registra el evento proceso_avanzado con el administrador como actor' do
-        patch path,
-              params: { proceso_id: entrega.id },
-              headers: administrator.create_new_auth_token,
-              as: :json
-
-        evento = Helic3::Evento.find_by!(ticket: ticket, tipo: 'proceso_avanzado')
-        expect(evento.actor).to eq(administrator)
-        expect(evento.origen).to eq('humano')
+        expect(Helic3::Evento.where(ticket: ticket)).to be_empty # tampoco sale correo
       end
     end
 

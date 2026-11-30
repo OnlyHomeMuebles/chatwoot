@@ -12,7 +12,7 @@ RSpec.describe Helic3::Catalogo::SeederService do
     expect(resumen).to eq(
       categorias: 6, tipos: 5, etapas_pqr: 3, motivos_pqr: 7, resultados: 7,
       motivos_garantia: 5, detalles_tipificados: 31, procesos_garantia: 7,
-      coberturas_ciudad: 10, parametros: 27, formatos: 4, plantillas_correo: 7
+      coberturas_ciudad: 10, parametros: 32, formatos: 4, plantillas_correo: 7
     )
   end
 
@@ -308,13 +308,20 @@ RSpec.describe Helic3::Catalogo::SeederService do
   it 'siembra remitente, firma y sitio web del correo; no inventa redes ni logo (Parametro exige valor)' do
     service.sembrar!
 
-    expect(Helic3::Catalogo::Parametro.find_by!(account: account, clave: 'correo_remitente').valor)
-      .to eq('servicioalcliente@onlyhome.co')
+    expect(Helic3::Catalogo::Parametro.find_by!(account: account, clave: 'correo_remitente').valor).to eq('Only Home')
     expect(Helic3::Catalogo::Parametro.find_by!(account: account, clave: 'correo_sitio_web').valor)
       .to eq('https://www.onlymuebles.com')
-    %w[correo_url_facebook correo_url_instagram correo_url_tiktok correo_logo_url].each do |clave|
+    %w[correo_url_facebook correo_url_instagram correo_url_tiktok correo_logo_url correo_destino_pruebas].each do |clave|
       expect(Helic3::Catalogo::Parametro.find_by(account: account, clave: clave)).to be_nil
     end
+  end
+
+  it 'siembra la bandeja de envio y el interruptor de correos apagado (COR-06)' do
+    service.sembrar!
+
+    parametros = Helic3::Catalogo::Parametro.where(account: account)
+    expect(parametros.find_by!(clave: 'bandeja_correo').valor).to eq('crm@onlyhome.co')
+    expect(parametros.find_by!(clave: 'correos_cliente_activos').valor_booleano).to be(false)
   end
 
   it 'no pisa el asunto de una plantilla de correo editada por Karen en la segunda siembra' do

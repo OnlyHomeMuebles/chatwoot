@@ -87,35 +87,45 @@ RSpec.describe 'Helic3 admin plantillas de correo (COR-04)', type: :request do
   end
 
   describe 'POST vista_previa' do
-    it 'devuelve el asunto y el cuerpo con los datos de ejemplo del diccionario' do
+    it 'devuelve el asunto y el cuerpo con los datos de ejemplo, dentro del marco del correo (T7)' do
       post url("/#{plantilla.id}/vista_previa"), headers: admin.create_new_auth_token
 
       expect(response).to have_http_status(:success)
       body = response.parsed_body
       expect(body['asunto']).to include('1234') # RADICADO_PQR de ejemplo
       expect(body['cuerpo_html']).to include('Cliente de Ejemplo')
+      expect(body['cuerpo_html']).to include('#F7F8FA').and include('/helic3/correo/logo.png')
     end
   end
 
   describe 'POST prueba' do
-    # config/initializers/mailer.rb (upstream) fuerza :sendmail sin
-    # SMTP_ADDRESS en cualquier ambiente, pisando el :test de
-    # config/environments/test.rb -- ver el mismo comentario en
-    # notificar_cambio_proceso_spec.rb.
-    around do |example|
-      original = ActionMailer::Base.delivery_method
-      ActionMailer::Base.delivery_method = :test
-      with_modified_env(SMTP_ADDRESS: 'smtp.example.com') { example.run }
-      ActionMailer::Base.delivery_method = original
+    before do
+      Helic3::Catalogo::Parametro.create!(account: account, clave: 'bandeja_correo', valor: 'crm@onlyhome.co', unidad: 'texto')
+      Helic3::Catalogo::Parametro.create!(account: account, clave: 'correo_remitente', valor: 'Only Home', unidad: 'texto')
+      # el mailer pide delivery_method :smtp; se desvia a Mail::TestMailer para no abrir conexion.
+      allow(Mail::SMTP).to receive(:new) { |settings| Mail::TestMailer.new(settings) }
+      Mail::TestMailer.deliveries.clear
     end
 
-    it 'envia la plantilla de ejemplo al correo del administrador' do
+    it 'envia la plantilla de ejemplo al administrador desde la bandeja crm@ (T2)' do
+      create(:channel_email, account: account, email: 'crm@onlyhome.co', imap_login: 'crm@onlyhome.co', provider: 'google',
+                             provider_config: { access_token: 'token', refresh_token: 'refresh', expires_on: 1.hour.from_now.utc.to_s })
+
       post url("/#{plantilla.id}/prueba"), headers: admin.create_new_auth_token
 
       expect(response).to have_http_status(:success)
-      mail = ActionMailer::Base.deliveries.last
+      mail = Mail::TestMailer.deliveries.last
       expect(mail.to).to eq([admin.email])
+      expect(mail[:from].value).to eq('Only Home <crm@onlyhome.co>')
       expect(mail.subject).to include('[PRUEBA]')
+    end
+
+    it 'sin la bandeja conectada responde 422 con el motivo' do
+      post url("/#{plantilla.id}/prueba"), headers: admin.create_new_auth_token
+
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(response.parsed_body['error']).to eq(I18n.t('helic3.correos.bandeja_no_configurada'))
+      expect(Mail::TestMailer.deliveries).to be_empty
     end
   end
 end

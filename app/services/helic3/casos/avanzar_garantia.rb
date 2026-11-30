@@ -21,6 +21,7 @@ class Helic3::Casos::AvanzarGarantia
   # el controlador la traduce a 422: cerrar un radicado exige observacion.
   class ObservacionRequerida < StandardError; end
 
+  # rubocop:disable Metrics/ParameterLists
   def initialize(item:, proceso:, decision: nil, observacion: nil, usuario: nil, origen: :humano)
     @item = item
     @proceso = proceso
@@ -29,6 +30,7 @@ class Helic3::Casos::AvanzarGarantia
     @usuario = usuario
     @origen = origen
   end
+  # rubocop:enable Metrics/ParameterLists
 
   def call
     proceso_anterior_id = @item.proceso_id

@@ -10,10 +10,18 @@ class Helic3::Formatos::DatosDelFormato
   DATOS_DE_EJEMPLO = Helic3::Formatos::Marcadores::DICCIONARIO
                      .transform_values { |meta| meta[:ejemplo].to_s }.freeze
 
+  CLAVES_ITEM = %w[PRODUCTO PRODUCTO_REFERENCIA PRODUCTO_DESCRIPCION PRODUCTO_NUEVO MOTIVO_GARANTIA DETALLE DECISION].freeze
+
   # valores_producto (FMT-07): lo que el operador escribio en el modal. Se mezcla
   # ENCIMA de lo resuelto, solo para este documento; nunca toca la base.
   def self.call(item:, user:, valores_producto: {})
     new(item, user, valores_producto).call
+  end
+
+  # COR-06: el correo de cierre ("Finalizamos tu PQR") no tiene producto: salen
+  # los datos del expediente y los del producto quedan vacios.
+  def self.del_expediente(ticket:, user:)
+    new(nil, user, {}, ticket).call
   end
 
   # marcadores de la plantilla cuyo valor resuelto quedo vacio (para avisar al generar).
@@ -22,12 +30,12 @@ class Helic3::Formatos::DatosDelFormato
     Array(plantilla.marcadores).select { |marcador| datos[marcador].to_s.strip.empty? }
   end
 
-  def initialize(item, user, valores_producto = {})
+  def initialize(item, user, valores_producto = {}, ticket = nil)
     @item = item
     @user = user
     @valores_producto = valores_producto || {}
-    @garantia = item.garantia
-    @ticket = @garantia.ticket
+    @ticket = ticket || item.garantia.ticket
+    @garantia = item&.garantia || @ticket.garantia
     @ficha = @ticket.datos
     @contacto = @ticket.conversation&.contact
   end
@@ -43,7 +51,7 @@ class Helic3::Formatos::DatosDelFormato
   def datos_generales
     {
       'FECHA' => Time.current.in_time_zone(ZONA).strftime('%d/%m/%Y'),
-      'RADICADO' => @garantia.numero_radicado.to_s,
+      'RADICADO' => @garantia&.numero_radicado.to_s,
       'RADICADO_PQR' => @ticket.display_id.to_s,
       'FECHA_COMPRA' => fecha_compra,
       'ELABORADO_POR' => @user&.name.to_s
@@ -69,6 +77,8 @@ class Helic3::Formatos::DatosDelFormato
   end
 
   def datos_item
+    return CLAVES_ITEM.index_with('') if @item.nil?
+
     {
       'PRODUCTO' => @item.producto_nombre.to_s,
       'PRODUCTO_REFERENCIA' => @item.producto_referencia.to_s,

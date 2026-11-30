@@ -60,7 +60,15 @@ class Helic3::Casos::Resolver
   def registrar_transiciones(resultado_previo, ya_respondido, tenia_garantia, garantia)
     registrar_evento('resultado_aplicado', payload: { 'resultado_id' => @resultado.id }) if @ticket.resultado_id != resultado_previo
     registrar_evento('respondida') if !ya_respondido && @ticket.respondida_at.present?
-    registrar_evento('garantia_abierta', garantia: garantia, payload: { 'garantia_id' => garantia.id }) if garantia && !tenia_garantia
+    registrar_garantia_abierta(garantia) if garantia && !tenia_garantia
+  end
+
+  # COR-06: procesos_iniciales fija con que proceso nacio cada producto, para
+  # que el correo de apertura no dependa de movimientos posteriores.
+  def registrar_garantia_abierta(garantia)
+    iniciales = garantia.items.order(:id).map { |item| { 'item_id' => item.id, 'proceso_id' => item.proceso_id } }
+    registrar_evento('garantia_abierta', garantia: garantia,
+                                         payload: { 'garantia_id' => garantia.id, 'procesos_iniciales' => iniciales })
   end
 
   # la propuesta del agente vive en pqrs_metadata (una nota al margen), NO en el

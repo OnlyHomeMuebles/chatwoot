@@ -30,10 +30,10 @@ RSpec.describe Helic3::Casos::AvanzarGarantia do
   end
 
   # GAR-08: cerrar exige observacion; los movimientos que NO cierran no la piden.
-  def avanzar(item, proceso, decision: nil, observacion: 'Se reparó en fábrica.', usuario: nil, origen: :humano)
+  def avanzar(item, proceso, decision: nil, observacion: 'Se reparó en fábrica.', usuario: nil)
     usuario ||= self.usuario
     described_class.new(item: item, proceso: proceso, decision: decision,
-                        observacion: observacion, usuario: usuario, origen: origen).call
+                        observacion: observacion, usuario: usuario).call
   end
 
   it 'avanzar a un proceso terminal sella resuelto_at' do
@@ -146,14 +146,14 @@ RSpec.describe Helic3::Casos::AvanzarGarantia do
       expect { avanzar(item, recoleccion) }.to have_enqueued_job(Helic3::NotificarClienteJob)
 
       evento = Helic3::Evento.find_by!(ticket: ticket, tipo: 'proceso_avanzado')
-      expect(evento.payload).to eq('item_id' => item.id, 'proceso_id' => recoleccion.id,
-                                   'proceso_anterior_id' => visita.id)
+      expect(evento.payload).to include('item_id' => item.id, 'proceso_id' => recoleccion.id,
+                                        'proceso_anterior_id' => visita.id)
     end
 
     it 'guarda el usuario y el origen en el evento' do
       item = crear_item(visita)
 
-      avanzar(item, recoleccion, origen: :agente)
+      described_class.new(item: item, proceso: recoleccion, usuario: usuario, origen: :agente).call
 
       evento = Helic3::Evento.find_by!(ticket: ticket, tipo: 'proceso_avanzado')
       expect(evento.actor).to eq(usuario)

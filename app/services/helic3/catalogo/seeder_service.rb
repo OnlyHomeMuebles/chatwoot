@@ -217,15 +217,20 @@ class Helic3::Catalogo::SeederService
              'cambio; la llamada será desde un número terminado en 83. ¡Gracias por tu paciencia! 🩵',
       unidad: 'texto' },
     { clave: 'correo_retracto', valor: 'servicioalcliente@onlyhome.co', unidad: 'texto' },
-    # COR-01: remitente y pie de los correos de cambio de proceso/cierre.
-    # Remitente default = el mismo de correo_retracto (decision D6); firma y
+    # COR-01: remitente y pie de los correos de cambio de proceso/cierre. Firma y
     # sitio web ya tienen texto confirmado (documento del ticket). Las redes
     # (correo_url_facebook/instagram/tiktok) y el logo (correo_logo_url) NO
     # tienen valor real todavia y Parametro exige valor presente (no admite
     # "vacio a proposito"), asi que no se siembran: Karen los crea desde
     # Catalogos (COR-04) cuando tenga el dato real, mismo criterio que
     # garantia_negada sin plantilla.
-    { clave: 'correo_remitente', valor: 'servicioalcliente@onlyhome.co', unidad: 'texto' },
+    # COR-06: la direccion sale de la bandeja conectada (bandeja_correo); el
+    # remitente es solo el nombre visible: "Only Home <crm@onlyhome.co>".
+    { clave: 'correo_remitente', valor: 'Only Home', unidad: 'texto' },
+    { clave: 'bandeja_correo', valor: 'crm@onlyhome.co', unidad: 'texto' },
+    # COR-06: interruptor general; nace apagado hasta probar en produccion.
+    # correo_destino_pruebas (opcional) no se siembra: se crea solo para probar.
+    { clave: 'correos_cliente_activos', valor: 'false', unidad: 'booleano' },
     { clave: 'correo_firma', valor: "Atentamente,\nDepartamento de Experiencia al Cliente - Only Home",
       unidad: 'texto' },
     { clave: 'correo_sitio_web', valor: 'https://www.onlymuebles.com', unidad: 'texto' }

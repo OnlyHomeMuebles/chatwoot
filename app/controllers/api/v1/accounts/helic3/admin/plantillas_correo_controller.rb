@@ -32,14 +32,22 @@ class Api::V1::Accounts::Helic3::Admin::PlantillasCorreoController < Api::V1::Ac
   end
 
   # HTML tal como le llegaria al cliente, con los datos de ejemplo del
-  # diccionario de marcadores (sin necesitar un caso real).
+  # diccionario de marcadores (sin necesitar un caso real). COR-06 (T7): con el
+  # mismo marco (layout) del correo real.
   def vista_previa
+    cuerpo_html = Helic3::Correos::Renderizar.cuerpo_html(@registro.cuerpo, datos_de_ejemplo)
     render json: {
       asunto: Helic3::Correos::Renderizar.asunto(@registro.asunto, datos_de_ejemplo),
-      cuerpo_html: Helic3::Correos::Renderizar.cuerpo_html(@registro.cuerpo, datos_de_ejemplo)
+      cuerpo_html: ApplicationController.render(
+        template: 'helic3/notificaciones_mailer/correo_proceso', layout: 'layouts/helic3/notificaciones',
+        assigns: Helic3::NotificacionesMailer.marco(Current.account).merge(cuerpo_html: cuerpo_html)
+      )
     }
   end
 
+  # COR-06 (T2): la prueba sale por la misma bandeja conectada que los correos
+  # reales (crm@onlyhome.co), al correo del administrador. Funciona aunque
+  # correos_cliente_activos este apagado.
   def prueba
     Helic3::NotificacionesMailer.with(account: Current.account)
                                 .correo_proceso(
@@ -48,8 +56,10 @@ class Api::V1::Accounts::Helic3::Admin::PlantillasCorreoController < Api::V1::Ac
                                   cuerpo_html: Helic3::Correos::Renderizar.cuerpo_html(@registro.cuerpo, datos_de_ejemplo)
                                 ).deliver_now
     head :ok
-  rescue *ExceptionList::SMTP_EXCEPTIONS
-    render json: { error: I18n.t('helic3.correos.smtp_no_configurado') }, status: :unprocessable_entity
+  rescue Helic3::Correos::BandejaEnvio::NoConfigurada
+    render json: { error: I18n.t('helic3.correos.bandeja_no_configurada') }, status: :unprocessable_entity
+  rescue *Helic3::Correos::BandejaEnvio::ERRORES_SMTP => e
+    render json: { error: I18n.t('helic3.correos.smtp_error', detalle: e.message) }, status: :unprocessable_entity
   end
 
   private

@@ -26,16 +26,18 @@ onMounted(() => {
   store.dispatch('pqrCatalogos/fetchCatalogo', 'procesos_garantia');
 });
 
-// corre `accion`; si falla, muestra un aviso (401 = sin permiso) y lo traga.
+// corre `accion`; si falla, muestra un aviso y lo traga. COR-06: el 422 trae
+// el motivo exacto (marcador desconocido, bandeja no conectada): se muestra tal cual.
 const conAviso = async accion => {
   try {
     return await accion();
   } catch (error) {
-    useAlert(
-      error?.response?.status === 401
-        ? t('TICKETS.CORREOS.FORBIDDEN')
-        : t('TICKETS.CORREOS.ERROR')
-    );
+    const { status, data } = error?.response ?? {};
+    if ([401, 403].includes(status)) {
+      useAlert(t('TICKETS.CORREOS.FORBIDDEN'));
+    } else {
+      useAlert(data?.error || t('TICKETS.CORREOS.ERROR'));
+    }
     return undefined;
   }
 };

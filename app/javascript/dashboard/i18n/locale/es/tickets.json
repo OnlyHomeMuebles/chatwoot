@@ -338,7 +338,7 @@
         "COBERTURAS_CIUDAD": "Con técnico propio la garantía arranca en visita; sin técnico, en recolección.",
         "PARAMETROS": "Tiempos y umbrales de operación del módulo.",
         "FORMATOS": "Plantillas .docx de los formatos de garantía.",
-        "CORREOS": "Correos que recibe el cliente cuando cambia el proceso de garantía."
+        "CORREOS": "Correos que recibe el cliente cuando se finaliza su PQR o cambia el proceso de garantía."
       }
     },
     "CORREOS": {
@@ -467,11 +467,13 @@
       "ACT_PROCESO_AVANZADO": "Proceso de garantía avanzado",
       "ACT_ANSWERED": "Respuesta enviada",
       "ACT_EVIDENCIA_ADJUNTADA": "Evidencia adjuntada",
-      "ACT_CORREO_ENVIADO": "Correo de proceso enviado",
-      "ACT_CORREO_NO_ENVIADO": "Correo de proceso no enviado",
+      "ACT_CORREO_ENVIADO": "Correo enviado al cliente",
+      "ACT_CORREO_NO_ENVIADO": "Correo al cliente no enviado",
       "ACT_CORREO_MOTIVO_SIN_CORREO": "El cliente no tiene un correo registrado",
-      "ACT_CORREO_MOTIVO_SMTP_ERROR": "El servidor de correo lo rechazó; se reintenta en el próximo cambio",
-      "ACT_CORREO_MOTIVO_SMTP_NO_CONFIGURADO": "El envío de correos todavía no está configurado",
+      "ACT_CORREO_MOTIVO_SMTP_ERROR": "Gmail lo rechazó",
+      "ACT_CORREO_MOTIVO_BANDEJA_NO_CONFIGURADA": "La bandeja de envío (crm@) no está conectada",
+      "ACT_CORREO_MOTIVO_CORREOS_DESACTIVADOS": "Los correos al cliente están apagados",
+      "ACT_CORREO_MOTIVO_GARANTIA_NEGADA": "Un producto terminó en Garantía negada",
       "ACT_BY_AGENT": "Agente IA",
       "ACT_BY_TEAM": "Equipo Only Home",
       "SIN_CORREO_NOTICE": "Este cliente no tiene un correo registrado (ni en los datos del caso ni en el contacto de la conversación): avanzar un proceso de garantía no va a poder notificarle automáticamente.",
