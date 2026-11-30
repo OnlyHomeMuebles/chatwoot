@@ -5,6 +5,9 @@ en:
     catalogos:
       referenciado: 'This entry is used by existing cases and cannot be deleted. Deactivate it instead.'
       tipo_desconocido: 'Unknown catalog.'
+    correos:
+      bandeja_no_configurada: 'The sending inbox is not connected. Check that the Email - CRM inbox (bandeja_correo parameter) is connected to Google.'
+      smtp_error: 'Gmail rejected the email: %{detalle}'
     parametros:
       plazo_respuesta_pqr: 'PQR response deadline'
       plazo_total_garantia: 'Total warranty deadline'

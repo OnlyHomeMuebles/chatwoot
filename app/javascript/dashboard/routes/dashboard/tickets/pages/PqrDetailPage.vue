@@ -163,6 +163,14 @@ const clasificacionEsIA = computed(() =>
 const ciudad = computed(() => expediente.value?.datos?.ciudad?.valor || null);
 
 const garantia = computed(() => expediente.value?.garantia || null);
+
+// COR-05: aviso antes de avanzar un proceso si el cliente no tiene un correo
+// valido registrado (ni en la ficha ni en el contacto de la conversacion) --
+// el envio automatico (COR-02) no va a poder notificarlo. Solo aplica con
+// garantia abierta: una PQR sin garantia no dispara estos correos.
+const sinCorreoCliente = computed(
+  () => !!garantia.value && !expediente.value?.correo_cliente
+);
 // El % y la barra los calcula el componente compartido Helic3BudgetBar (VIS-04);
 // aqui solo queda el color del punto del encabezado.
 const presupuestoDotClass = computed(
@@ -270,7 +278,17 @@ const avanzarItem = async (item, procesoId) => {
       procesoId,
     });
     await store.dispatch('pqrInbox/fetchOne', props.id);
-    useAlert(t('TICKETS.WARRANTY.ADVANCED'));
+    // COR-05: el envio del correo es asincrono (job), asi que el toast solo
+    // puede avisar lo que ya se sabe en este momento -- si hay a donde
+    // notificar o no. El resultado real (enviado/por que no) queda en la
+    // bitacora cuando el job corra.
+    useAlert(
+      t(
+        expediente.value?.correo_cliente
+          ? 'TICKETS.WARRANTY.ADVANCED_NOTIFICARA'
+          : 'TICKETS.WARRANTY.ADVANCED_SIN_CORREO'
+      )
+    );
   } catch (error) {
     refreshKey.value += 1;
     useAlert(
@@ -672,6 +690,21 @@ const TITULOS_EVENTO = {
   formato_generado: 'TICKETS.DETAIL.ACT_FORMATO_GENERADO',
   etapa_cambiada: 'TICKETS.DETAIL.ACT_ETAPA_CAMBIADA',
   garantia_finalizada: 'TICKETS.DETAIL.ACT_GARANTIA_FINALIZADA',
+  // COR-05: el correo al cliente tambien queda en la bitacora, con la razon
+  // exacta cuando no salio.
+  correo_enviado: 'TICKETS.DETAIL.ACT_CORREO_ENVIADO',
+  correo_no_enviado: 'TICKETS.DETAIL.ACT_CORREO_NO_ENVIADO',
+};
+
+// claves i18n literales para el motivo de un correo_no_enviado (el linter no
+// admite claves dinamicas); mismos motivos que Helic3::Correos::NotificarCliente::MOTIVOS.
+const MOTIVOS_CORREO_NO_ENVIADO = {
+  sin_correo: 'TICKETS.DETAIL.ACT_CORREO_MOTIVO_SIN_CORREO',
+  smtp_error: 'TICKETS.DETAIL.ACT_CORREO_MOTIVO_SMTP_ERROR',
+  bandeja_no_configurada:
+    'TICKETS.DETAIL.ACT_CORREO_MOTIVO_BANDEJA_NO_CONFIGURADA',
+  correos_desactivados: 'TICKETS.DETAIL.ACT_CORREO_MOTIVO_CORREOS_DESACTIVADOS',
+  garantia_negada: 'TICKETS.DETAIL.ACT_CORREO_MOTIVO_GARANTIA_NEGADA',
 };
 
 // ACT-01: un solo historial con los eventos del sistema y las actividades de
@@ -683,6 +716,13 @@ const actividad = computed(() => {
     key: `evento-${evento.id}`,
     id: evento.id,
     titulo: t(TITULOS_EVENTO[evento.tipo] || evento.tipo),
+    detalle:
+      evento.tipo === 'correo_no_enviado'
+        ? t(
+            MOTIVOS_CORREO_NO_ENVIADO[evento.payload?.motivo] ||
+              evento.payload?.motivo
+          )
+        : null,
     autor:
       evento.actor?.name ||
       evento.payload?.actor_nombre ||
@@ -887,6 +927,14 @@ const formatFechaHora = valor =>
         {{
           t('TICKETS.DETAIL.ESCALATION_NOTICE', { escalation: escalamiento })
         }}
+      </section>
+      <section
+        v-if="sinCorreoCliente"
+        data-testid="aviso-sin-correo"
+        class="flex items-start gap-2 p-3 text-sm rounded-lg text-n-amber-11 bg-n-amber-3"
+      >
+        <Icon icon="i-lucide-mail-warning" class="mt-0.5 size-4 shrink-0" />
+        {{ t('TICKETS.DETAIL.SIN_CORREO_NOTICE') }}
       </section>
 
       <div class="grid grid-cols-1 gap-6 min-[1100px]:grid-cols-5">

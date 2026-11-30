@@ -40,8 +40,12 @@ class Helic3::Evento < ApplicationRecord
   # catalogo que Karen edite, por eso viven en codigo.
   TIPOS = %w[radicada clasificada resultado_propuesto resultado_aplicado
              garantia_abierta proceso_avanzado respondida evidencia_adjuntada
-             formato_generado etapa_cambiada garantia_finalizada].freeze
+             formato_generado etapa_cambiada garantia_finalizada correo_enviado correo_no_enviado].freeze
   ORIGENES = %w[humano agente].freeze
+  # COR-06 (T3): los cambios de estado que avisan al cliente por correo.
+  TIPOS_QUE_NOTIFICAN = %w[respondida etapa_cambiada garantia_abierta proceso_avanzado garantia_finalizada].freeze
+  # el cierre espera a que salga antes el correo del proceso del mismo movimiento.
+  ESPERA_CORREO_CIERRE = 30.seconds
 
   belongs_to :account
   belongs_to :ticket, class_name: 'Helic3::Ticket', inverse_of: :eventos
@@ -53,6 +57,10 @@ class Helic3::Evento < ApplicationRecord
   validates :origen, inclusion: { in: ORIGENES }
 
   scope :cronologicos, -> { order(:created_at, :id) }
+
+  # despues del commit de la transaccion mas externa: el job ve el caso ya
+  # guardado, y si la transaccion se revierte no sale correo.
+  after_create_commit :notificar_cliente, if: -> { TIPOS_QUE_NOTIFICAN.include?(tipo) }
 
   # unico punto de escritura: la cuenta se deriva del ticket para no repetirla
   # en cada llamador. El actor y la garantia son opcionales. Los parametros son
@@ -68,4 +76,11 @@ class Helic3::Evento < ApplicationRecord
             actor: actor, tipo: tipo, origen: origen.to_s, payload: payload)
   end
   # rubocop:enable Metrics/ParameterLists
+
+  private
+
+  def notificar_cliente
+    job = tipo == 'garantia_finalizada' ? Helic3::NotificarClienteJob.set(wait: ESPERA_CORREO_CIERRE) : Helic3::NotificarClienteJob
+    job.perform_later(id)
+  end
 end

@@ -3,6 +3,9 @@ es:
     catalogos:
       referenciado: 'Este registro lo usan expedientes existentes y no se puede borrar. Desactívalo en su lugar.'
       tipo_desconocido: 'Catálogo desconocido.'
+    correos:
+      bandeja_no_configurada: 'La bandeja de envío no está conectada. Revisa que la bandeja Email - CRM (parámetro bandeja_correo) esté conectada con Google.'
+      smtp_error: 'Gmail rechazó el correo: %{detalle}'
     parametros:
       plazo_respuesta_pqr: 'Plazo de respuesta de PQR'
       plazo_total_garantia: 'Plazo total de garantía'

@@ -233,9 +233,7 @@ describe('PqrTab.vue (IND-02)', () => {
 
     expect(wrapper.text()).toContain('2026-01');
     expect(wrapper.text()).toContain('2026-02');
-    expect(wrapper.text()).toContain(
-      'HELIC3_INDICADORES.PQR.BACK_TO_QUARTERS'
-    );
+    expect(wrapper.text()).toContain('HELIC3_INDICADORES.PQR.BACK_TO_QUARTERS');
   });
 
   // IND grupo B: además de la gráfica mensual, hay una segunda gráfica "por motivo"
@@ -278,8 +276,15 @@ describe('PqrTab.vue (IND-02)', () => {
   it('al hundir un trimestre de "Detalle trimestral", despliega sus meses y la gráfica; volver a hundirlo la cierra', async () => {
     pqrRef = {
       ...indicadoresVacios(),
-      kpis: { ...indicadoresVacios().kpis, radicadas: 3, respondidas: 2, pendientes: 1 },
-      trimestral: [{ periodo: '2026-T1', cantidad: 3, respondidas: 2, pendientes: 1 }],
+      kpis: {
+        ...indicadoresVacios().kpis,
+        radicadas: 3,
+        respondidas: 2,
+        pendientes: 1,
+      },
+      trimestral: [
+        { periodo: '2026-T1', cantidad: 3, respondidas: 2, pendientes: 1 },
+      ],
       mensual: [
         { periodo: '2026-01', cantidad: 2, respondidas: 1, pendientes: 1 },
         { periodo: '2026-02', cantidad: 1, respondidas: 1, pendientes: 0 },
@@ -298,7 +303,9 @@ describe('PqrTab.vue (IND-02)', () => {
     await botonTrimestre.trigger('click');
 
     // aparece el detalle con el título y la gráfica de los meses del trimestre
-    expect(wrapper.text()).toContain('HELIC3_INDICADORES.PQR.QUARTER_DETAIL_TITLE');
+    expect(wrapper.text()).toContain(
+      'HELIC3_INDICADORES.PQR.QUARTER_DETAIL_TITLE'
+    );
     expect(wrapper.findComponent(ComboBarLineChart).exists()).toBe(true);
 
     // volver a hundir el mismo trimestre lo cierra (toggle)

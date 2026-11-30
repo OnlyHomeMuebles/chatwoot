@@ -31,8 +31,6 @@ const ANIO_ACTUAL = new Date().getFullYear();
 const ANIOS = Array.from({ length: 5 }, (_, i) => ANIO_ACTUAL - i);
 const MESES = Array.from({ length: 12 }, (_, i) => i + 1);
 const ALTURA_GRAFICA = 240;
-const COLUMNAS_TRIMESTRE = [1, 2, 3, 4].map(trimestre => `T${trimestre}`);
-
 const filtros = reactive({
   anio: '',
   mes: '',
@@ -301,8 +299,12 @@ const motivoPorMesPivot = computed(() => {
   const delTrimestre = (datos.value?.motivo_por_mes || []).filter(
     fila => TRIMESTRES_NUMERO[trimestre] === trimestreDeMes(fila.periodo)
   );
-  const categorias = [...new Set(delTrimestre.map(fila => fila.periodo))].sort();
-  const nombres = [...new Set(delTrimestre.map(fila => fila.motivo ?? sinDato))];
+  const categorias = [
+    ...new Set(delTrimestre.map(fila => fila.periodo)),
+  ].sort();
+  const nombres = [
+    ...new Set(delTrimestre.map(fila => fila.motivo ?? sinDato)),
+  ];
   const series = nombres.map(nombre => ({
     nombre,
     valores: categorias.map(
@@ -357,7 +359,9 @@ const cantidadTrimestreDetalle = computed(() =>
 // Un decimal, igual que GarantiasTab y que el backend (porcentaje .round(1)).
 const pctRespondidasTrimestreDetalle = computed(() =>
   mesesTrimestreDetalle.value.map(fila =>
-    fila.cantidad ? Math.round((fila.respondidas / fila.cantidad) * 1000) / 10 : 0
+    fila.cantidad
+      ? Math.round((fila.respondidas / fila.cantidad) * 1000) / 10
+      : 0
   )
 );
 
@@ -716,7 +720,9 @@ const etiquetaDe = (seccionTitulo, etiqueta) => {
 
         <!-- Motivo por trimestre: matriz T1-T4 + gráfica de colores; al hundir
         un trimestre se despliega por mes (como Garantías/Devoluciones). -->
-        <div class="p-4 rounded-xl outline outline-1 outline-n-weak bg-n-solid-1">
+        <div
+          class="p-4 rounded-xl outline outline-1 outline-n-weak bg-n-solid-1"
+        >
           <div class="flex items-start justify-between gap-3">
             <div>
               <p class="font-semibold text-n-slate-12">

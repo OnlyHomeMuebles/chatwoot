@@ -45,7 +45,7 @@ class Helic3::Agents::LectorDeImagenes
   # Ruby, no un proceso externo), y al vencer cae al OCR por el mismo rescue de leer_con_vision.
   TIMEOUT_VISION = 25
   # Instruccion para el modelo de vision (cuando esta configurado). Texto plano, sin inventar.
-  PROMPT_VISION = <<~TXT.freeze
+  PROMPT_VISION = <<~TXT
     Eres el lector de evidencias de atencion al cliente de Only Home. Mira la imagen y responde en
     texto plano, SIN inventar nada:
     - Si es una FACTURA u orden: extrae lo que veas (nombre, cedula, ciudad, direccion, numero de

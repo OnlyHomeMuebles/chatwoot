@@ -135,4 +135,54 @@ RSpec.describe Helic3::Casos::AvanzarGarantia do
       expect(garantia.reload.cerrada_at).to be_present
     end
   end
+
+  # COR-02: el aviso al cliente sale del evento proceso_avanzado (COR-06: lo
+  # encola el propio evento al confirmarse). Estos specs cubren que se registre
+  # (o no) correctamente; el envio lo prueba Helic3::Correos::NotificarCliente.
+  describe 'evento proceso_avanzado (COR-02)' do
+    it 'registra el evento con el proceso anterior, el nuevo y el item, y encola el aviso' do
+      item = crear_item(visita)
+
+      expect { avanzar(item, recoleccion) }.to have_enqueued_job(Helic3::NotificarClienteJob)
+
+      evento = Helic3::Evento.find_by!(ticket: ticket, tipo: 'proceso_avanzado')
+      expect(evento.payload).to include('item_id' => item.id, 'proceso_id' => recoleccion.id,
+                                        'proceso_anterior_id' => visita.id)
+    end
+
+    it 'guarda el usuario y el origen en el evento' do
+      item = crear_item(visita)
+
+      described_class.new(item: item, proceso: recoleccion, usuario: usuario, origen: :agente).call
+
+      evento = Helic3::Evento.find_by!(ticket: ticket, tipo: 'proceso_avanzado')
+      expect(evento.actor).to eq(usuario)
+      expect(evento.origen).to eq('agente')
+    end
+
+    it 'un item sin proceso previo (recien creado) SI cuenta como cambio de proceso' do
+      item = garantia.items.create!(account: account, producto_nombre: 'Sofá')
+
+      expect { avanzar(item, visita) }.to change(Helic3::Evento, :count).by(1)
+    end
+
+    it 'no registra evento ni encola nada si el proceso no cambia (mover al mismo dos veces)' do
+      item = crear_item(visita)
+      avanzar(item, recoleccion)
+
+      expect { avanzar(item.reload, recoleccion) }.not_to change(Helic3::Evento, :count)
+      expect { avanzar(item.reload, recoleccion) }.not_to have_enqueued_job(Helic3::NotificarClienteJob)
+    end
+
+    it 'no encola el aviso si la transaccion se revierte (cierre sin observacion)' do
+      item = crear_item(visita)
+
+      expect do
+        avanzar(item, entrega, observacion: nil)
+      rescue described_class::ObservacionRequerida
+        nil
+      end.not_to have_enqueued_job(Helic3::NotificarClienteJob)
+      expect(Helic3::Evento.where(ticket: ticket)).to be_empty
+    end
+  end
 end

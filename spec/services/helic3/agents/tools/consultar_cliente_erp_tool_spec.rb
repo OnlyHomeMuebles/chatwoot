@@ -10,16 +10,6 @@ RSpec.describe Helic3::Agents::Tools::ConsultarClienteErpTool do
   subject(:tool) { described_class.new }
 
   let(:account) { create(:account) }
-  let(:tool_context) do
-    Agents::ToolContext.new(run_context: Agents::RunContext.new(
-      { account_id: account.id, state: { conversation_id: 1 } }
-    ))
-  end
-
-  def consultar(cedula)
-    tool.perform(tool_context, cedula: cedula)
-  end
-
   let(:cliente) do
     Helic3::Erp::Customer.new(cedula: '26478046', nombre: 'MAGDA LLANOS',
                               telefono: '3219222701', email: 'magda@correo.com',
@@ -28,6 +18,15 @@ RSpec.describe Helic3::Agents::Tools::ConsultarClienteErpTool do
   let(:factura) do
     Helic3::Erp::Invoice.new(numero: 'FV-974', fecha: '2023-04-03', total: 1_497_100.0, saldo: 0,
                              estado: 'pagada', centro_operacion: '012', items: [])
+  end
+  let(:tool_context) do
+    Agents::ToolContext.new(run_context: Agents::RunContext.new(
+      { account_id: account.id, state: { conversation_id: 1 } }
+    ))
+  end
+
+  def consultar(cedula)
+    tool.perform(tool_context, cedula: cedula)
   end
 
   before { allow(Helic3::Erp).to receive(:habilitado?).and_return(true) }

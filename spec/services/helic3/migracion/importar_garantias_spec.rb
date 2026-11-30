@@ -199,9 +199,9 @@ RSpec.describe Helic3::Migracion::ImportarGarantias do
   describe 'estados por etapa (revisión de Jhan)' do
     let(:header) do
       'Consecutivo,Fecha de creación,Prioridad,Centros de operacion,Etapa del Caso,Proceso PQR,Motivo,' \
-      'Detalle Tipificado,Telefono de contacto,Fecha de Finalizacion,productos,Seguimiento u/o Observaciones,' \
-      'Identificación,Nombre del Cliente,Apellido del Cliente,Correo Electrónico,Direccion,' \
-      'Factura / Pedido / Orden de Compra,nro factura,Ciudad,Fecha Última Compra,Tipo Identificación'
+        'Detalle Tipificado,Telefono de contacto,Fecha de Finalizacion,productos,Seguimiento u/o Observaciones,' \
+        'Identificación,Nombre del Cliente,Apellido del Cliente,Correo Electrónico,Direccion,' \
+        'Factura / Pedido / Orden de Compra,nro factura,Ciudad,Fecha Última Compra,Tipo Identificación'
     end
 
     it 'acepta un Nuevo sin proceso como garantía abierta sin proceso' do

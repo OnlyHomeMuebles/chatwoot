@@ -25,7 +25,11 @@ class GenerarFormatoAPI extends ApiClient {
   vistaPrevia(ticketId, { formatoId, itemId, valoresProducto = {} }) {
     return axios.post(
       `${this.rutaFormatos(ticketId)}/vista_previa`,
-      { formato_id: formatoId, item_id: itemId, valores_producto: valoresProducto },
+      {
+        formato_id: formatoId,
+        item_id: itemId,
+        valores_producto: valoresProducto,
+      },
       { responseType: 'blob' }
     );
   }

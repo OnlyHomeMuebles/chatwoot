@@ -139,9 +139,9 @@ RSpec.describe Helic3::Indicadores::Pqr do
       por_motivo = llamar[:por_motivo]
 
       expect(por_motivo).to eq([
-        { etiqueta: 'Calidad', valor: motivo_calidad.id, cantidad: 2 },
-        { etiqueta: 'Entrega', valor: motivo_entrega.id, cantidad: 1 }
-      ])
+                                 { etiqueta: 'Calidad', valor: motivo_calidad.id, cantidad: 2 },
+                                 { etiqueta: 'Entrega', valor: motivo_entrega.id, cantidad: 1 }
+                               ])
     end
   end
 

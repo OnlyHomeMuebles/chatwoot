@@ -73,7 +73,7 @@ RSpec.describe Helic3::Agents::Tools::RadicarPqrTool do
     radicar
     Helic3::Ticket.last.update_columns(respondida_at: Time.current) # rubocop:disable Rails/SkipsModelValidations
 
-    expect { radicar }.not_to change { account.tickets.count }
+    expect { radicar }.not_to(change { account.tickets.count })
   end
 
   it 'en modo propone (el default sin parametro), la salida NO contiene el numero de radicado' do

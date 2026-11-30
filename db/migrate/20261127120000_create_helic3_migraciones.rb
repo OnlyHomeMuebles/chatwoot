@@ -56,6 +56,6 @@ class CreateHelic3Migraciones < ActiveRecord::Migration[7.2]
     end
     # idempotencia a nivel de datos: un consecutivo no se repite dentro de una corrida.
     add_index :helic3_migracion_casos, %i[migracion_id consecutivo], unique: true,
-              name: 'idx_h3_migracion_casos_unico'
+                                                                     name: 'idx_h3_migracion_casos_unico'
   end
 end

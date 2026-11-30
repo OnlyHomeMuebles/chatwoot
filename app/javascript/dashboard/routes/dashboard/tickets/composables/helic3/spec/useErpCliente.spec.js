@@ -149,7 +149,10 @@ describe('useErpCliente', () => {
   it('sinDato: con Terceros (solo nombre) avisa los campos que Siesa no trae', async () => {
     // Terceros trae el nombre pero no telefono/correo/ciudad/direccion.
     TicketsAPI.consultarErpCliente.mockResolvedValue({
-      data: { encontrado: true, cliente: { cedula: '1092852257', nombre: 'Samuel Marin' } },
+      data: {
+        encontrado: true,
+        cliente: { cedula: '1092852257', nombre: 'Samuel Marin' },
+      },
     });
     const form = nuevoForm();
     form.cedula = '1092852257';

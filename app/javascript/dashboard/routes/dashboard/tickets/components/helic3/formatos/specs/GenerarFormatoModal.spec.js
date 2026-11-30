@@ -144,9 +144,13 @@ describe('GenerarFormatoModal.vue (FMT-04)', () => {
     await flushPromises();
 
     expect(wrapper.find('[data-testid="campo-PRODUCTO"]').exists()).toBe(true);
-    expect(wrapper.find('[data-testid="campo-PRODUCTO_NUEVO"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="campo-PRODUCTO_NUEVO"]').exists()).toBe(
+      true
+    );
     // la plantilla de cambio no usa descripción, así que esa casilla no aparece
-    expect(wrapper.find('[data-testid="campo-PRODUCTO_DESCRIPCION"]').exists()).toBe(false);
+    expect(
+      wrapper.find('[data-testid="campo-PRODUCTO_DESCRIPCION"]').exists()
+    ).toBe(false);
   });
 
   it('prellena el producto original con el nombre del ítem [FMT-07]', async () => {
@@ -154,7 +158,9 @@ describe('GenerarFormatoModal.vue (FMT-04)', () => {
     await wrapper.find('[data-testid="formato-3"]').trigger('click');
     await flushPromises();
 
-    expect(wrapper.find('[data-testid="campo-PRODUCTO"]').element.value).toBe('Sofá');
+    expect(wrapper.find('[data-testid="campo-PRODUCTO"]').element.value).toBe(
+      'Sofá'
+    );
   });
 
   it('prellena con los últimos valores de una generación previa [FMT-07]', async () => {
@@ -163,15 +169,21 @@ describe('GenerarFormatoModal.vue (FMT-04)', () => {
       items: [
         {
           ...respuestaListar.data.items[0],
-          ultimos_valores: { cambio_producto: { PRODUCTO: 'Mesa', PRODUCTO_NUEVO: 'Mesa XL' } },
+          ultimos_valores: {
+            cambio_producto: { PRODUCTO: 'Mesa', PRODUCTO_NUEVO: 'Mesa XL' },
+          },
         },
       ],
     });
     await wrapper.find('[data-testid="formato-3"]').trigger('click');
     await flushPromises();
 
-    expect(wrapper.find('[data-testid="campo-PRODUCTO"]').element.value).toBe('Mesa');
-    expect(wrapper.find('[data-testid="campo-PRODUCTO_NUEVO"]').element.value).toBe('Mesa XL');
+    expect(wrapper.find('[data-testid="campo-PRODUCTO"]').element.value).toBe(
+      'Mesa'
+    );
+    expect(
+      wrapper.find('[data-testid="campo-PRODUCTO_NUEVO"]').element.value
+    ).toBe('Mesa XL');
   });
 
   it('deshabilita generar mientras una casilla obligatoria esté vacía [FMT-07]', async () => {
@@ -180,10 +192,16 @@ describe('GenerarFormatoModal.vue (FMT-04)', () => {
     await flushPromises();
 
     // PRODUCTO prellenado pero PRODUCTO_NUEVO vacío -> no se puede generar
-    expect(wrapper.findComponent(Dialog).props('disableConfirmButton')).toBe(true);
+    expect(wrapper.findComponent(Dialog).props('disableConfirmButton')).toBe(
+      true
+    );
 
-    await wrapper.find('[data-testid="campo-PRODUCTO_NUEVO"]').setValue('Sofá Turín');
-    expect(wrapper.findComponent(Dialog).props('disableConfirmButton')).toBe(false);
+    await wrapper
+      .find('[data-testid="campo-PRODUCTO_NUEVO"]')
+      .setValue('Sofá Turín');
+    expect(wrapper.findComponent(Dialog).props('disableConfirmButton')).toBe(
+      false
+    );
   });
 
   it('deja previsualizar aunque falte una casilla obligatoria [FMT-07]', async () => {
@@ -192,7 +210,9 @@ describe('GenerarFormatoModal.vue (FMT-04)', () => {
     await flushPromises();
 
     // PRODUCTO_NUEVO vacío: generar bloqueado, pero la vista previa SÍ disponible
-    expect(wrapper.findComponent(Dialog).props('disableConfirmButton')).toBe(true);
+    expect(wrapper.findComponent(Dialog).props('disableConfirmButton')).toBe(
+      true
+    );
     const btnPrevia = wrapper.find('[data-testid="btn-previa"]');
     expect(btnPrevia.exists()).toBe(true);
     // type="button": si fuera submit, enviaría el form del Dialog y generaría en vez de previsualizar
@@ -203,7 +223,9 @@ describe('GenerarFormatoModal.vue (FMT-04)', () => {
     const wrapper = await montarYAbrir();
     await wrapper.find('[data-testid="formato-3"]').trigger('click');
     await flushPromises();
-    await wrapper.find('[data-testid="campo-PRODUCTO_NUEVO"]').setValue('Sofá Turín');
+    await wrapper
+      .find('[data-testid="campo-PRODUCTO_NUEVO"]')
+      .setValue('Sofá Turín');
 
     await wrapper.findComponent(Dialog).vm.$emit('confirm');
     await flushPromises();

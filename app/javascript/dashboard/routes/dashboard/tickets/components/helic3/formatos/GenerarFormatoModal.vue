@@ -47,8 +47,10 @@ const etiquetaDe = (clave, usaNuevo) => {
       ? t('TICKETS.GENERAR_FORMATO.PRODUCTO_ORIGINAL_LABEL')
       : t('TICKETS.GENERAR_FORMATO.PRODUCTO_LABEL');
   }
-  if (clave === 'PRODUCTO_DESCRIPCION') return t('TICKETS.GENERAR_FORMATO.DESCRIPCION_LABEL');
-  if (clave === 'PRODUCTO_NUEVO') return t('TICKETS.GENERAR_FORMATO.PRODUCTO_NUEVO_LABEL');
+  if (clave === 'PRODUCTO_DESCRIPCION')
+    return t('TICKETS.GENERAR_FORMATO.DESCRIPCION_LABEL');
+  if (clave === 'PRODUCTO_NUEVO')
+    return t('TICKETS.GENERAR_FORMATO.PRODUCTO_NUEVO_LABEL');
   // marcador editable nuevo que el front aun no traduce: usa la etiqueta del backend.
   return marcadoresEditables.value[clave]?.etiqueta || clave;
 };
@@ -82,9 +84,7 @@ const puedePrevia = computed(
 );
 
 // generar ademas exige que las casillas obligatorias esten llenas.
-const puedeGenerar = computed(
-  () => puedePrevia.value && camposCompletos.value
-);
+const puedeGenerar = computed(() => puedePrevia.value && camposCompletos.value);
 
 // aviso amarillo: SOLO los marcadores que NO se editan aqui (cedula, ciudad...);
 // los editables se corrigen en las casillas de arriba, no en «Datos del caso».
@@ -92,14 +92,16 @@ const faltantes = computed(() => {
   const usados = formatoActual.value?.plantilla_activa?.marcadores || [];
   const vacios = itemActual.value?.marcadores_vacios || [];
   return usados.filter(
-    marcador => vacios.includes(marcador) && !marcadoresEditables.value[marcador]
+    marcador =>
+      vacios.includes(marcador) && !marcadoresEditables.value[marcador]
   );
 });
 
 // prellena las casillas: si ya se genero este mismo formato antes, con los valores
 // de esa ultima vez; si no, PRODUCTO con el producto del item y el resto vacio.
 const sembrarCampos = () => {
-  const ultimos = itemActual.value?.ultimos_valores?.[formatoActual.value?.codigo] || {};
+  const ultimos =
+    itemActual.value?.ultimos_valores?.[formatoActual.value?.codigo] || {};
   const nuevos = {};
   camposEditables.value.forEach(({ clave }) => {
     if (ultimos[clave]) {
@@ -307,7 +309,9 @@ defineExpose({ open });
         data-testid="campos-producto"
         class="flex flex-col gap-3 pt-3 border-t border-n-weak"
       >
-        <span class="text-xs font-medium tracking-wide uppercase text-n-slate-11">
+        <span
+          class="text-xs font-medium tracking-wide uppercase text-n-slate-11"
+        >
           {{ t('TICKETS.GENERAR_FORMATO.PRODUCTO_SECCION') }}
         </span>
         <label
