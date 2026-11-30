@@ -186,7 +186,8 @@
         "ALL_TYPES": "All types",
         "ALL_STAGES": "All stages",
         "ALL_ASSIGNEES": "All assignees",
-        "OVERDUE": "Overdue only"
+        "OVERDUE": "Overdue only",
+        "ALL_WARRANTY_PROCESSES": "All warranty processes"
       },
       "COLUMNS": {
         "CLIENT": "Client",
@@ -196,7 +197,8 @@
         "CLOCK": "Due date",
         "ASSIGNEE": "Assignee",
         "MOTIVE": "Motive",
-        "WARRANTY": "Warranty"
+        "WARRANTY": "Warranty",
+        "STAGE_PQR": "PQR stage"
       },
       "CLOCK": {
         "FROZEN": "Frozen",
@@ -213,11 +215,30 @@
         "ALL": "All",
         "UNANSWERED": "Unanswered",
         "IN_REVIEW": "In review",
-        "ANSWERED": "Answered"
+        "ANSWERED": "Answered",
+        "LABEL": "PQR"
       },
       "NEW": "New PQR",
       "EXPORT": "Export",
-      "EXPORT_DISABLED": "Export is coming in a future release"
+      "EXPORT_DISABLED": "Export is coming in a future release",
+      "WARRANTY_TABS": {
+        "LABEL": "Warranty",
+        "ALL": "All",
+        "IN_PROGRESS": "In progress",
+        "FINISHED": "Finished"
+      },
+      "WARRANTY_STATE": {
+        "IN_PROGRESS": "In progress",
+        "FINISHED": "Finished",
+        "NO_PROCESS": "No process",
+        "SUMMARY": "{numero} · {estado}"
+      },
+      "SORT": {
+        "ASC": "Lowest to highest",
+        "DESC": "Highest to lowest",
+        "DEFAULT": "Default",
+        "ARIA": "Sort by {column}"
+      }
     },
     "AGENT_INBOX": {
       "TITLE": "Agent inbox",

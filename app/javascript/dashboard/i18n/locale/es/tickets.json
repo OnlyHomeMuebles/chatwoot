@@ -186,7 +186,8 @@
         "ALL_TYPES": "Todos los tipos",
         "ALL_STAGES": "Todas las etapas",
         "ALL_ASSIGNEES": "Todos los responsables",
-        "OVERDUE": "Solo vencidas"
+        "OVERDUE": "Solo vencidas",
+        "ALL_WARRANTY_PROCESSES": "Todos los procesos de garantía"
       },
       "COLUMNS": {
         "CLIENT": "Cliente",
@@ -196,7 +197,8 @@
         "CLOCK": "Vencimiento",
         "ASSIGNEE": "Responsable",
         "MOTIVE": "Motivo",
-        "WARRANTY": "Garantía"
+        "WARRANTY": "Garantía",
+        "STAGE_PQR": "Etapa PQR"
       },
       "CLOCK": {
         "FROZEN": "Congelado",
@@ -213,11 +215,30 @@
         "ALL": "Todas",
         "UNANSWERED": "Sin responder",
         "IN_REVIEW": "En gestión",
-        "ANSWERED": "Solucionadas"
+        "ANSWERED": "Solucionadas",
+        "LABEL": "PQR"
       },
       "NEW": "Nueva PQR",
       "EXPORT": "Exportar",
-      "EXPORT_DISABLED": "Exportar llegará en una próxima entrega"
+      "EXPORT_DISABLED": "Exportar llegará en una próxima entrega",
+      "WARRANTY_TABS": {
+        "LABEL": "Garantía",
+        "ALL": "Todas",
+        "IN_PROGRESS": "En proceso",
+        "FINISHED": "Finalizadas"
+      },
+      "WARRANTY_STATE": {
+        "IN_PROGRESS": "En proceso",
+        "FINISHED": "Finalizada",
+        "NO_PROCESS": "Sin proceso",
+        "SUMMARY": "{numero} · {estado}"
+      },
+      "SORT": {
+        "ASC": "De menor a mayor",
+        "DESC": "De mayor a menor",
+        "DEFAULT": "Por defecto",
+        "ARIA": "Ordenar por {column}"
+      }
     },
     "AGENT_INBOX": {
       "TITLE": "Bandeja del agente",

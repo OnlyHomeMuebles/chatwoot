@@ -75,6 +75,45 @@ class Helic3::Garantia < ApplicationRecord
     rezagado&.proceso
   end
 
+  # BAN-03: el proceso que la bandeja muestra en la columna Garantia. Mientras
+  # haya productos pendientes es el proceso_visible (el mas atrasado); cuando
+  # todos resolvieron, es el proceso terminal con el que cerro el ultimo producto
+  # (Entrega de producto, Garantia negada, Garantia finalizada...). proceso_visible
+  # NO cambia: el reloj del presupuesto sigue leyendo solo los pendientes.
+  def proceso_actual
+    return proceso_visible if items_pendientes.any?
+
+    items.select(&:resuelto?).max_by { |item| [item.resuelto_at || Time.zone.at(0), item.id.to_i] }&.proceso
+  end
+
+  # BAN-03: la misma regla de proceso_actual en SQL, para filtrar y ordenar la
+  # bandeja sin cargar los items en memoria. Devuelve el id del proceso de la
+  # garantia `tabla` (alias o nombre de la tabla helic3_garantias). Orden: primero
+  # los items NO terminales por posicion (un item sin proceso es el mas atrasado
+  # y deja el resultado en NULL, igual que proceso_visible); si no queda ninguno,
+  # el terminal resuelto mas reciente.
+  #
+  # El ORDER BY interno NO lleva ASC/DESC/NULLS a proposito: cuando la bandeja
+  # ordena con el buscador activo, Rails arma un SELECT DISTINCT y borra esas
+  # palabras de TODA la expresion de orden (columns_for_distinct), incluida esta
+  # subconsulta, y Postgres la rechaza. Todo va ascendente (nulos al final por
+  # defecto); lo "descendente" se logra negando el valor.
+  def self.sql_proceso_actual(tabla = table_name)
+    terminal = 'COALESCE(h3_pg.es_terminal, FALSE)'
+    <<~SQL.squish
+      (SELECT h3_gi.proceso_id
+         FROM helic3_garantia_items h3_gi
+         LEFT JOIN helic3_catalogo_procesos_garantia h3_pg ON h3_pg.id = h3_gi.proceso_id
+        WHERE h3_gi.garantia_id = #{tabla}.id
+        ORDER BY #{terminal},
+                 CASE WHEN #{terminal} THEN NULL ELSE COALESCE(h3_pg.posicion, -1) END,
+                 -EXTRACT(EPOCH FROM h3_gi.resuelto_at),
+                 CASE WHEN #{terminal} THEN -h3_gi.id END,
+                 h3_gi.id
+        LIMIT 1)
+    SQL
+  end
+
   # Cierra cuando TODOS los productos estan resueltos (proceso es_terminal):
   # ni cuando se resuelve el principal, ni cuando se resuelve el primero.
   def resuelta?

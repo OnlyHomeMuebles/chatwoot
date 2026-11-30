@@ -48,12 +48,17 @@ json.escalamiento ticket.pqrs_metadata&.dig('escalamiento')
 
 # Garantia (GAR-02): el radicado que cuelga del expediente y su proceso vigente,
 # o nulo si la PQR no abrio garantia. El presupuesto NO va aqui (calcula dias
-# habiles y festivos): la columna solo muestra numero y proceso.
+# habiles y festivos): la columna solo muestra numero, proceso y estado.
+# BAN-03: el proceso es proceso_actual (incluye el terminal con el que cerro, antes
+# la celda quedaba vacia al cerrar) y el estado sale de cerrada_at, la misma
+# fuente que usan el expediente y los Indicadores.
 if ticket.garantia
   json.garantia do
     json.numero_radicado ticket.garantia.numero_radicado
-    proceso = ticket.garantia.proceso_visible
+    proceso = ticket.garantia.proceso_actual
     json.proceso proceso&.nombre
+    json.proceso_codigo proceso&.codigo
+    json.estado ticket.garantia.cerrada? ? 'finalizada' : 'en_proceso'
   end
 else
   json.garantia nil

@@ -16,7 +16,7 @@ class Api::V1::Accounts::Helic3::PqrController < Api::V1::Accounts::BaseControll
 
   def index
     filtrados = aplicar_filtros(expedientes_de_la_cuenta)
-    @pqr = filtrados.order(created_at: :desc).page(pagina_actual).per(RESULTS_PER_PAGE)
+    @pqr = ordenar(filtrados).page(pagina_actual).per(RESULTS_PER_PAGE)
     @total = @pqr.total_count
     @umbrales = umbrales_pqr
     # Decision (VIS-02, resuelta en revision): las metricas SI respetan el mismo
@@ -106,7 +106,76 @@ class Api::V1::Accounts::Helic3::PqrController < Api::V1::Accounts::BaseControll
     scope = filtrar_por_texto(scope)
     scope = solo_sin_responder(scope)
     scope = solo_vencidas(scope)
+    scope = filtrar_por_estado_garantia(scope)
+    scope = filtrar_por_proceso_garantia(scope)
     filtrar_por_origen(scope)
+  end
+
+  # BAN-03: estado de la garantia, independiente de la etapa de la PQR (una PQR
+  # solucionada puede tener su garantia aun en proceso). El estado sale de
+  # cerrada_at, como en el expediente y en Indicadores. Subconsulta por ticket_id:
+  # no agrega JOIN, asi que no infla los conteos de las metricas.
+  ESTADOS_GARANTIA = %w[en_proceso finalizada].freeze
+
+  def filtrar_por_estado_garantia(scope)
+    estado = params[:garantia_estado].to_s
+    return scope unless ESTADOS_GARANTIA.include?(estado)
+
+    garantias = Helic3::Garantia.where(account_id: Current.account.id)
+    garantias = estado == 'en_proceso' ? garantias.where(cerrada_at: nil) : garantias.where.not(cerrada_at: nil)
+    scope.where(id: garantias.select(:ticket_id))
+  end
+
+  # BAN-03: el proceso que muestra la columna (proceso_actual, en SQL).
+  def filtrar_por_proceso_garantia(scope)
+    return scope if params[:garantia_proceso_id].blank?
+
+    garantias = Helic3::Garantia.where(account_id: Current.account.id)
+                                .where("#{Helic3::Garantia.sql_proceso_actual} = ?", params[:garantia_proceso_id].to_i)
+    scope.where(id: garantias.select(:ticket_id))
+  end
+
+  # BAN-03: orden por columna desde el encabezado. Lista blanca de expresiones (el
+  # parametro nunca se interpola). Cada una es una subconsulta escalar sobre la
+  # fila, no un JOIN: no choca con el includes ni con el LEFT JOIN del buscador.
+  # Los vacios (sin motivo, sin garantia, sin asignar) siempre van al final, en
+  # ambas direcciones. Sin orden pedido, el de siempre: lo mas reciente primero.
+  GARANTIA_DEL_TICKET = 'FROM helic3_garantias h3_g WHERE h3_g.ticket_id = helic3_tickets.id LIMIT 1'.freeze
+
+  def orden_garantia_sql
+    procesos = 'helic3_catalogo_procesos_garantia'
+    [
+      # primero las que siguen en proceso, luego las finalizadas
+      "(SELECT CASE WHEN h3_g.cerrada_at IS NULL THEN 0 ELSE 1 END #{GARANTIA_DEL_TICKET})",
+      # dentro de cada estado, por avance del proceso en el catalogo
+      "(SELECT (SELECT h3_p.posicion FROM #{procesos} h3_p " \
+      "WHERE h3_p.id = #{Helic3::Garantia.sql_proceso_actual('h3_g')}) #{GARANTIA_DEL_TICKET})",
+      "(SELECT h3_g.display_id #{GARANTIA_DEL_TICKET})"
+    ]
+  end
+
+  def ordenes_por_columna
+    {
+      'cliente' => ['LOWER(COALESCE((SELECT contacts.name FROM conversations ' \
+                    'INNER JOIN contacts ON contacts.id = conversations.contact_id ' \
+                    'WHERE conversations.id = helic3_tickets.conversation_id), helic3_tickets.title))'],
+      'radicado' => ['helic3_tickets.display_id'],
+      'motivo' => ['(SELECT LOWER(h3_m.nombre) FROM helic3_catalogo_motivos_pqr h3_m ' \
+                   'WHERE h3_m.id = helic3_tickets.motivo_pqr_id)'],
+      'etapa' => ['(SELECT h3_e.posicion FROM helic3_catalogo_etapas_pqr h3_e WHERE h3_e.id = helic3_tickets.etapa_id)'],
+      'garantia' => orden_garantia_sql,
+      'vencimiento' => ['helic3_tickets.plazo_respuesta_vence_at'],
+      'responsable' => ['(SELECT LOWER(users.name) FROM users WHERE users.id = helic3_tickets.assignee_id)']
+    }
+  end
+
+  def ordenar(scope)
+    expresiones = ordenes_por_columna[params[:sort].to_s]
+    return scope.order(created_at: :desc) unless expresiones
+
+    direccion = params[:direction].to_s.casecmp('desc').zero? ? 'DESC' : 'ASC'
+    clausulas = expresiones.map { |sql| "#{sql} #{direccion} NULLS LAST" }
+    scope.order(Arel.sql(clausulas.join(', ')), created_at: :desc, id: :desc)
   end
 
   # Tab "Sin responder" (VIS-02): sin sello de respuesta. Columna directa, en SQL.
