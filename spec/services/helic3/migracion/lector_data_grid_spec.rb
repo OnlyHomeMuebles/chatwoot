@@ -51,11 +51,13 @@ RSpec.describe Helic3::Migracion::LectorDataGrid do
     expect(caso[:ajustes]).to include(a_string_matching(/solucionado sin proceso/))
   end
 
-  it 'rellena motivo vacío, quita la fecha de finalización en gestión y marca el producto vacío' do
+  it 'cierra una En gestión con fecha (sin borrar la fecha) y rellena motivo y producto' do
     caso = resultado[:casos].find { |c| c[:consecutivo] == 400 }
     expect(caso[:motivo]).to eq('Calidad - Producto Comprado')
-    expect(caso[:fecha_finalizacion]).to be_nil
+    expect(caso[:cerrada]).to be(true)
+    expect(caso[:fecha_finalizacion]).to eq('30/9/2026')
     expect(caso[:productos].first[:nombre]).to eq('Producto no registrado en la migración')
+    expect(caso[:ajustes]).to include(a_string_matching(/En gestión con fecha/))
     expect(caso[:ajustes].size).to eq(3)
   end
 
@@ -69,6 +71,44 @@ RSpec.describe Helic3::Migracion::LectorDataGrid do
     res = described_class.leer(sin_columna)
     expect(res[:columnas_ok]).to be(false)
     expect(res[:columnas_faltantes]).to include('ciudad')
+  end
+
+  describe 'estados por etapa y limpieza de contacto (revisión de Jhan)' do
+    let(:casos) do
+      csv = <<~CSV
+        Consecutivo,Fecha de creación,Prioridad,Centros de operacion,Etapa del Caso,Proceso PQR,Motivo,Detalle Tipificado,Telefono de contacto,Fecha de Finalizacion,productos,Seguimiento u/o Observaciones,Identificación,Nombre del Cliente,Apellido del Cliente,Correo Electrónico,Direccion,Factura / Pedido / Orden de Compra,nro factura,Ciudad,Fecha Última Compra,Tipo Identificación
+        500,"10/09/2026, 11:00",Media,OH CALI,En gestión,CAMBIO PRODUCTO,Calidad - Producto Comprado,Producto desajustado,3001112233,,MESA,Caso,1,Ana,Perez,a@mail.com,Calle,,,Cali,,Cedula de ciudadania
+        501,"10/09/2026, 11:00",Media,OH CALI,En gestión,CAMBIO PRODUCTO,Calidad - Producto Comprado,Producto desajustado,3001112233,30/09/2026,MESA,Caso,1,Ana,Perez,a@mail.com,Calle,,,Cali,,Cedula de ciudadania
+        502,"10/09/2026, 11:00",Media,OH CALI,Nuevo,,Calidad - Producto Comprado,Producto desajustado,3001112233,,MESA,Caso,1,Ana,Perez,a@mail.com,Calle,,,Cali,,Cedula de ciudadania
+        503,"10/09/2026, 11:00",Media,OH CALI,Solucionado,PQR FINALIZADA,Calidad - Producto Comprado,Producto desajustado,3001112233,,MESA,Caso,1,Ana,Perez,a@mail.com,Calle,,,Cali,,Cedula de ciudadania
+        504,"10/09/2026, 11:00",Media,OH CALI,En gestión,CAMBIO PRODUCTO,Calidad - Producto Comprado,Producto desajustado,3001112233 3136141853,,MESA,Caso,1,Ana,Perez,a@mail.com a@mail.com,Calle,,,Cali,,Cedula de ciudadania
+      CSV
+      described_class.leer(csv)[:casos].index_by { |c| c[:consecutivo] }
+    end
+
+    it 'deja abierta una En gestión sin fecha' do
+      expect(casos[500][:cerrada]).to be(false)
+    end
+
+    it 'cierra una En gestión con fecha y conserva la fecha' do
+      expect(casos[501]).to include(cerrada: true, fecha_finalizacion: '30/09/2026')
+      expect(casos[501][:ajustes]).to include(a_string_matching(/En gestión con fecha/))
+    end
+
+    it 'deja abierta y marcada una Nuevo, aunque no traiga proceso' do
+      expect(casos[502]).to include(cerrada: false, nuevo: true)
+      expect(casos[502][:ajustes]).to include('etapa Nuevo → Gestión')
+    end
+
+    it 'cierra una Solucionado sin fecha (el importador calcula el cierre)' do
+      expect(casos[503][:cerrada]).to be(true)
+      expect(casos[503][:ajustes]).to include('Solucionado sin fecha → cierre calculado')
+    end
+
+    it 'separa dos teléfonos con " - " y deja un solo correo repetido' do
+      expect(casos[504][:telefono]).to eq('3001112233 - 3136141853')
+      expect(casos[504][:correo]).to eq('a@mail.com')
+    end
   end
 
   describe 'casos puntuales de MIG-01' do
@@ -95,6 +135,32 @@ RSpec.describe Helic3::Migracion::LectorDataGrid do
     it 'deja el 3249 abierto en Recolección' do
       expect(casos[3249]).to include(etapa_caso: 'En gestión', proceso: 'RECOLECCION')
       expect(casos[3249][:ajustes]).to include('corrección MIG-01: abierta en Recolección')
+    end
+  end
+
+  describe 'limpiar_telefono' do
+    # allocate: prueba el método sin parsear un CSV
+    let(:lector) { described_class.allocate }
+
+    {
+      '3001234567 3109876543' => '3001234567 - 3109876543',
+      '3001234567-3109876543' => '3001234567 - 3109876543',
+      '300 1234567' => '3001234567',
+      '300 123 4567' => '3001234567',
+      '(606) 7451234' => '6067451234',
+      '3001234567 / 7451234' => '3001234567 - 7451234',
+      '+57 3001234567' => '3001234567',
+      '7451234' => '7451234',
+      '12345' => '12345',
+      '311 3138302' => '3113138302',
+      '7511547 3118787539' => '7511547 - 3118787539',
+      '30086124153506793593' => '3008612415 - 3506793593',
+      '3001234567 3109876543 7451234' => '3001234567 - 3109876543 - 7451234',
+      '3122590622  31173159' => '3122590622 - 31173159'
+    }.each do |entrada, esperado|
+      it "#{entrada.inspect} → #{esperado.inspect}" do
+        expect(lector.send(:limpiar_telefono, entrada)).to eq(esperado)
+      end
     end
   end
 end

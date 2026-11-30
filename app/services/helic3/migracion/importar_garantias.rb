@@ -41,6 +41,7 @@ class Helic3::Migracion::ImportarGarantias
     return fallar!("faltan en catálogos: #{faltas.join(', ')}") if faltas.any?
 
     @totales = Hash.new(0)
+    @erp_por_cedula = preconsultar_erp
     subir_secuencias_antes
     @casos.each { |caso| migrar_uno(caso) }
     @secuencias.dejar_en_max
@@ -54,15 +55,17 @@ class Helic3::Migracion::ImportarGarantias
     consecutivo = caso[:consecutivo]
     return registrar(caso, 'omitido', 'ya migrado en una corrida anterior') if ya_migrado?(consecutivo)
     return registrar(caso, 'fallido', 'número ocupado por un caso no migrado') if numero_ocupado?(consecutivo)
-    # MIG-01: una garantía abierta nunca queda con el proceso vacío en silencio.
-    if @catalogos.abierta?(caso) && @catalogos.proceso_para(caso).nil?
+    # MIG-01: una garantía abierta nunca queda con el proceso vacío en silencio, salvo los
+    # que venían como Nuevo (regla 1.3: se aceptan abiertos aunque no traigan proceso).
+    if @catalogos.abierta?(caso) && !caso[:nuevo] && @catalogos.proceso_para(caso).nil?
       return registrar(caso, 'fallido', "garantía abierta con proceso '#{caso[:proceso]}' fuera de la Tabla 4 de MIG-01")
     end
 
+    fuentes_erp = completar_caso_desde_erp(caso)
     ids = {}
     Helic3::Ticket.transaction(requires_new: true) do
       ticket = crear_pqr(caso, consecutivo)
-      crear_ficha(ticket, caso)
+      crear_ficha(ticket, caso, fuentes_erp)
       garantia = crear_garantia(ticket, caso)
       crear_actividad(ticket, caso)
       fijar_numeros(ticket, garantia, consecutivo)
@@ -100,7 +103,7 @@ class Helic3::Migracion::ImportarGarantias
     )
   end
 
-  def crear_ficha(ticket, caso)
+  def crear_ficha(ticket, caso, fuentes_erp)
     campos = {
       cedula: caso[:cedula], cliente_nombre: caso[:cliente_nombre], cliente_telefono: caso[:telefono],
       cliente_email: caso[:correo], direccion: caso[:direccion], ciudad: caso[:ciudad],
@@ -109,12 +112,89 @@ class Helic3::Migracion::ImportarGarantias
       detalle_tipificado_id: @catalogos.detalle_para(caso[:productos].first[:detalle])&.id
     }.compact_blank
     campos[:factura_fecha] = parse_fecha(caso[:fecha_compra]) if caso[:fecha_compra].present?
+    fuentes = campos.keys.index_with { |campo| fuentes_erp.include?(campo) ? 'erp' : 'migracion' }
 
     ticket.create_datos!(
       account: @account,
       productos: caso[:productos].map { |p| { 'nombre' => p[:nombre] } },
-      fuentes: campos.keys.index_with { 'migracion' }, **campos
+      fuentes: fuentes, **campos
     )
+  end
+
+  # El ERP SOLO llena los datos del cliente que el DataGrid dejó vacíos; nunca pisa lo
+  # que vino del DataGrid (Karen avisó que Siesa suele estar desactualizado). NO completa
+  # la fecha de compra (se queda la del DataGrid) ni el producto. Cada entrada es:
+  # campo de la ficha => [clave en el caso, atributo del ERP].
+  CLIENTE_ERP = {
+    cliente_nombre: %i[cliente_nombre nombre],
+    cliente_telefono: %i[telefono telefono],
+    cliente_email: %i[correo email],
+    direccion: %i[direccion direccion],
+    ciudad: %i[ciudad ciudad]
+  }.freeze
+
+  # Consulta el ERP FUERA de la transacción del caso y NUNCA en simulación: Siesa cobra
+  # por consulta y el rollback de la simulación borraría el caché. Solo consulta las
+  # cédulas de casos que (a) no estén ya migrados (se van a omitir) y (b) les falte al
+  # menos un dato del cliente; una sola vez por cédula. Si el ERP falla para una cédula,
+  # queda fuera del mapa y la migración sigue con lo del DataGrid.
+  def preconsultar_erp
+    return {} if @simulacion
+
+    migrados = consecutivos_ya_migrados
+    cedulas = @casos.filter_map do |caso|
+      next if migrados.include?(caso[:consecutivo].to_s)
+      next unless falta_dato_cliente?(caso)
+
+      Helic3::Erp.normalizar_cedula(caso[:cedula]) if caso[:cedula].present?
+    end.uniq
+    cedulas.index_with { |cedula| consultar_erp(cedula) }.compact
+  end
+
+  # Una sola consulta para todos los consecutivos ya migrados (en vez de una por caso).
+  def consecutivos_ya_migrados
+    Helic3::Ticket.where(account: @account)
+                  .where("pqrs_metadata->>'migrado' = 'true'")
+                  .pluck(Arel.sql("pqrs_metadata->>'consecutivo_anterior'"))
+                  .to_set
+  end
+
+  def falta_dato_cliente?(caso)
+    CLIENTE_ERP.each_value.any? { |clave_caso, _attr_erp| caso[clave_caso].blank? }
+  end
+
+  def consultar_erp(cedula)
+    Helic3::Erp::Cache.consultar(account: @account, cedula: cedula)
+  rescue StandardError => e
+    Rails.logger.warn("[Helic3][migracion] ERP no disponible para la cédula #{cedula}: #{e.message}")
+    nil
+  end
+
+  # Llena en el `caso` los datos del cliente que quedaron vacíos, con la pre-consulta del
+  # ERP. Se hace ANTES de crear la PQR y la garantía para que el título use el nombre y la
+  # cobertura use la ciudad que trajo el ERP. Devuelve las claves de la ficha que se
+  # llenaron desde el ERP (para marcarlas fuente 'erp'). En simulación el mapa está vacío
+  # → no llena nada.
+  def completar_caso_desde_erp(caso)
+    cliente = cliente_erp_de(caso)
+    return [] unless cliente
+
+    llenados = CLIENTE_ERP.filter_map do |campo_ficha, (clave_caso, attr_erp)|
+      next if caso[clave_caso].present?
+
+      valor = cliente.public_send(attr_erp)
+      next if valor.blank?
+
+      caso[clave_caso] = valor
+      campo_ficha
+    end
+    caso[:ajustes] << "completados desde el ERP: #{llenados.join(', ')}" if llenados.any?
+    llenados
+  end
+
+  def cliente_erp_de(caso)
+    cedula = Helic3::Erp.normalizar_cedula(caso[:cedula]) if caso[:cedula].present?
+    (cedula && @erp_por_cedula[cedula])&.cliente
   end
 
   def crear_garantia(ticket, caso)
@@ -125,8 +205,8 @@ class Helic3::Migracion::ImportarGarantias
     )
     proceso = @catalogos.proceso_para(caso)
     motivo = @catalogos.motivo_para(caso)
-    cerrada = !@catalogos.abierta?(caso)
-    cierre = cerrada ? fin_de_dia(caso[:fecha_finalizacion]) : nil
+    cerrada = caso[:cerrada]
+    cierre = cerrada ? fecha_cierre(caso) : nil
 
     caso[:productos].each do |prod|
       garantia.items.create!(
@@ -238,6 +318,29 @@ class Helic3::Migracion::ImportarGarantias
   def fin_de_dia(texto)
     fecha = parse_fecha(texto)
     fecha && zona.local(fecha.year, fecha.month, fecha.day, 23, 59)
+  end
+
+  # Fecha de cierre de la garantía: la de finalización del DataGrid a las 23:59; si una
+  # cerrada no la trae (Solucionado sin fecha, regla 1.4), se calcula como la apertura +
+  # el plazo de garantía en días hábiles, sin pasar de hoy.
+  def fecha_cierre(caso)
+    fin_de_dia(caso[:fecha_finalizacion]) || cierre_calculado(caso)
+  end
+
+  def cierre_calculado(caso)
+    apertura = parse_fecha_hora(caso[:fecha_creacion])
+    return nil unless apertura
+
+    calendario = Helic3::CalendarioHabil.new
+    fecha = calendario.sumar_dias_habiles(apertura.in_time_zone(ZONA).to_date, plazo_garantia_dias)
+    hoy = Helic3::CalendarioHabil.hoy
+    fecha = hoy if fecha > hoy
+    zona.local(fecha.year, fecha.month, fecha.day, 23, 59)
+  end
+
+  def plazo_garantia_dias
+    @plazo_garantia_dias ||= Helic3::Catalogo::Parametro.find_by(account_id: @account.id,
+                                                                 clave: 'plazo_total_garantia')&.valor_entero || 30
   end
 
   def vencimiento(radicada)

@@ -30,8 +30,6 @@ class Helic3::Migracion::Catalogos
     'derecho de retracto' => 'derecho_de_retracto'
   }.freeze
 
-  ETAPAS_ABIERTAS = ['en gestion', 'nuevo'].freeze
-
   # catálogos fijos que todo caso usa: [clase, código].
   FIJOS = {
     tipo: [Helic3::Catalogo::Tipo, 'garantia'],
@@ -50,8 +48,10 @@ class Helic3::Migracion::Catalogos
     @coberturas = indexar(Helic3::Catalogo::CoberturaCiudad, :nombre, norm: true)
   end
 
+  # El estado (abierta/cerrada) sale de la regla única, derivada de la etapa y la fecha
+  # de finalización (no se duplica aquí ni se depende de un flag del lector).
   def abierta?(caso)
-    ETAPAS_ABIERTAS.include?(normalizar(caso[:etapa_caso]))
+    Helic3::Migracion::Reglas.abierta?(caso)
   end
 
   # código de proceso del ítem según la Tabla 4; nil si la columna no mapea (p.ej.

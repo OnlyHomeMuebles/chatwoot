@@ -51,6 +51,99 @@ RSpec.describe Helic3::Migracion::ImportarGarantias do
 
   let(:corrida) { Helic3::Migracion::Corrida.create!(account: account, tipo: 'migracion', estado: 'simulando') }
 
+  describe 'completar huecos desde el ERP' do
+    # caso con teléfono, correo, dirección, ciudad y fecha de compra VACÍOS (con cédula)
+    let(:csv) do
+      <<~CSV
+        Consecutivo,Fecha de creación,Prioridad,Centros de operacion,Etapa del Caso,Proceso PQR,Motivo,Detalle Tipificado,Telefono de contacto,Fecha de Finalizacion,productos,Seguimiento u/o Observaciones,Identificación,Nombre del Cliente,Apellido del Cliente,Correo Electrónico,Direccion,Factura / Pedido / Orden de Compra,nro factura,Ciudad,Fecha Última Compra,Tipo Identificación
+        300,"19/08/2026, 9:00",Alta,OH CALI,Solucionado,PQR FINALIZADA,Calidad - Producto Comprado,Producto desajustado,,19/08/2026,MESA,Caso,30280717,Pedro,Gomez,,,,FVE-00000828,,,Cedula de ciudadania
+      CSV
+    end
+    let(:cliente_erp) do
+      Helic3::Erp::Customer.new(cedula: '30280717', nombre: 'IGNORAR', telefono: '3009998877',
+                                email: 'erp@mail.com', ciudad: 'Cali', direccion: 'Cra 1 ERP')
+    end
+
+    before do
+      allow(Helic3::Erp::Cache).to receive(:consultar)
+        .and_return(Helic3::Erp::Cache::Resultado.new(cliente: cliente_erp, compras: []))
+    end
+
+    context 'en la migración real (simulacion: false)' do
+      before { described_class.new(corrida: corrida, csv: csv, simulacion: false).call }
+
+      let(:datos) { Helic3::Ticket.find_by(account: account, display_id: 300).datos }
+
+      it 'rellena los campos vacíos del cliente con los del ERP, marcados como fuente erp' do
+        expect(datos.ciudad).to eq('Cali')
+        expect(datos.cliente_telefono).to eq('3009998877')
+        expect(datos.cliente_email).to eq('erp@mail.com')
+        expect(datos.direccion).to eq('Cra 1 ERP')
+        expect(datos.fuentes['ciudad']).to eq('erp')
+        expect(datos.fuentes['cliente_telefono']).to eq('erp')
+      end
+
+      it 'NO pisa lo que el DataGrid sí trae (el nombre queda con fuente migracion)' do
+        expect(datos.cliente_nombre).to eq('Pedro Gomez')
+        expect(datos.fuentes['cliente_nombre']).to eq('migracion')
+      end
+
+      it 'NO completa la fecha de compra desde el ERP (se queda como en el DataGrid)' do
+        expect(datos.factura_fecha).to be_nil
+      end
+
+      it 'usa la ciudad que trajo el ERP para la cobertura de la garantía' do
+        gar = Helic3::Ticket.find_by(account: account, display_id: 300).garantia
+        expect(gar.cobertura_ciudad).to eq(cob_cali)
+      end
+    end
+
+    it 'no consulta el ERP en la simulación (Siesa cobra y el rollback borraría el caché)' do
+      described_class.new(corrida: corrida, csv: csv, simulacion: true).call
+      expect(Helic3::Erp::Cache).not_to have_received(:consultar)
+    end
+
+    it 'consulta el ERP una sola vez por cédula, aunque se repita en varios casos' do
+      otra = '301,"19/08/2026, 9:00",Alta,OH CALI,Solucionado,PQR FINALIZADA,Calidad - Producto Comprado,' \
+             'Producto desajustado,,19/08/2026,SILLA,Caso,30280717,Pedro,Gomez,,,,FVE-00000900,,,Cedula de ciudadania'
+      described_class.new(corrida: corrida, csv: "#{csv.chomp}\n#{otra}\n", simulacion: false).call
+      expect(Helic3::Erp::Cache).to have_received(:consultar).once
+    end
+
+    it 'usa el nombre del ERP en el título cuando el DataGrid no trae nombre' do
+      sin_nombre = csv.sub(',Pedro,Gomez,', ',,,')
+      described_class.new(corrida: corrida, csv: sin_nombre, simulacion: false).call
+      expect(Helic3::Ticket.find_by(account: account, display_id: 300).title).to include('IGNORAR')
+    end
+
+    it 'si el ERP falla, la migración sigue con lo del DataGrid (no bloquea)' do
+      allow(Helic3::Erp::Cache).to receive(:consultar).and_raise(StandardError, 'Siesa caído')
+      described_class.new(corrida: corrida, csv: csv, simulacion: false).call
+
+      datos = Helic3::Ticket.find_by(account: account, display_id: 300).datos
+      expect(datos.cliente_nombre).to eq('Pedro Gomez') # lo del DataGrid
+      expect(datos.ciudad).to be_blank                  # el ERP no completó (falló)
+    end
+
+    it 'no consulta el ERP si al caso no le falta ningún dato del cliente' do
+      completo = <<~CSV
+        Consecutivo,Fecha de creación,Prioridad,Centros de operacion,Etapa del Caso,Proceso PQR,Motivo,Detalle Tipificado,Telefono de contacto,Fecha de Finalizacion,productos,Seguimiento u/o Observaciones,Identificación,Nombre del Cliente,Apellido del Cliente,Correo Electrónico,Direccion,Factura / Pedido / Orden de Compra,nro factura,Ciudad,Fecha Última Compra,Tipo Identificación
+        300,"19/08/2026, 9:00",Alta,OH CALI,Solucionado,PQR FINALIZADA,Calidad - Producto Comprado,Producto desajustado,3001112233,19/08/2026,MESA,Caso,30280717,Pedro,Gomez,p@mail.com,Calle 1,,FVE-00000828,Cali,,Cedula de ciudadania
+      CSV
+      described_class.new(corrida: corrida, csv: completo, simulacion: false).call
+      expect(Helic3::Erp::Cache).not_to have_received(:consultar)
+    end
+
+    it 'no vuelve a consultar el ERP para un caso ya migrado (se omite)' do
+      described_class.new(corrida: corrida, csv: csv, simulacion: false).call
+      otra = Helic3::Migracion::Corrida.create!(account: account, tipo: 'migracion', estado: 'confirmando')
+      described_class.new(corrida: otra, csv: csv, simulacion: false).call
+
+      # solo la primera corrida consultó; la segunda omitió el 300 sin pagar Siesa
+      expect(Helic3::Erp::Cache).to have_received(:consultar).once
+    end
+  end
+
   describe 'migración real (simulacion: false)' do
     let!(:resultado_corrida) { described_class.new(corrida: corrida, csv: csv, simulacion: false).call }
 
@@ -100,6 +193,37 @@ RSpec.describe Helic3::Migracion::ImportarGarantias do
       expect(corrida.total_ok).to eq(2)
       expect(corrida.casos.creados.pluck(:consecutivo)).to contain_exactly(100, 200)
       expect(corrida.casos.find_by(consecutivo: 100).ticket_id).to be_present
+    end
+  end
+
+  describe 'estados por etapa (revisión de Jhan)' do
+    let(:header) do
+      'Consecutivo,Fecha de creación,Prioridad,Centros de operacion,Etapa del Caso,Proceso PQR,Motivo,' \
+      'Detalle Tipificado,Telefono de contacto,Fecha de Finalizacion,productos,Seguimiento u/o Observaciones,' \
+      'Identificación,Nombre del Cliente,Apellido del Cliente,Correo Electrónico,Direccion,' \
+      'Factura / Pedido / Orden de Compra,nro factura,Ciudad,Fecha Última Compra,Tipo Identificación'
+    end
+
+    it 'acepta un Nuevo sin proceso como garantía abierta sin proceso' do
+      fila = '600,"10/09/2026, 11:00",Media,OH CALI,Nuevo,,Calidad - Producto Comprado,Producto desajustado,' \
+             '3001112233,,MESA,Caso,30280717,Ana,Perez,a@mail.com,Calle,,,Cali,,Cedula de ciudadania'
+      described_class.new(corrida: corrida, csv: "#{header}\n#{fila}\n", simulacion: false).call
+
+      gar = Helic3::Ticket.find_by(account: account, display_id: 600).garantia
+      expect(gar.cerrada?).to be(false)
+      expect(gar.items.first.proceso).to be_nil
+    end
+
+    it 'cierra una Solucionado sin fecha con la fecha calculada (creación + plazo de garantía)' do
+      Helic3::Catalogo::Parametro.create!(account: account, clave: 'plazo_total_garantia', valor: '30', unidad: 'dias_habiles')
+      fila = '601,"01/06/2026, 9:00",Media,OH CALI,Solucionado,PQR FINALIZADA,Calidad - Producto Comprado,' \
+             'Producto desajustado,3001112233,,MESA,Caso,30280717,Ana,Perez,a@mail.com,Calle,,,Cali,,Cedula de ciudadania'
+      described_class.new(corrida: corrida, csv: "#{header}\n#{fila}\n", simulacion: false).call
+
+      gar = Helic3::Ticket.find_by(account: account, display_id: 601).garantia
+      esperado = Helic3::CalendarioHabil.new.sumar_dias_habiles(Date.new(2026, 6, 1), 30)
+      expect(gar.cerrada?).to be(true)
+      expect(gar.cerrada_at.in_time_zone('America/Bogota').to_date).to eq(esperado)
     end
   end
 
