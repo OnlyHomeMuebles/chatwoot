@@ -13,8 +13,12 @@ import Helic3BudgetBar from 'dashboard/components-next/helic3/Helic3BudgetBar.vu
 import Helic3SourceBadge from 'dashboard/components-next/helic3/Helic3SourceBadge.vue';
 // FMT-04: modal para generar formatos desde la garantia del expediente.
 import GenerarFormatoModal from '../components/helic3/formatos/GenerarFormatoModal.vue';
+import NuevaActividadModal from '../components/helic3/NuevaActividadModal.vue';
+import AvisoVigenciaGarantia from '../components/helic3/AvisoVigenciaGarantia.vue';
+import { fechaDMY } from 'dashboard/helper/helic3/fecha';
 // MAN-03: mismo dialogo de garantia del panel del chat, reusado en el detalle.
 import GarantiaFormDialog from 'dashboard/components/widgets/conversation/GarantiaFormDialog.vue';
+import FinalizarGarantiaModal from 'dashboard/components/widgets/conversation/helic3/FinalizarGarantiaModal.vue';
 
 // Detalle del expediente (DET-01 + VIS-03). Consume el show (GET helic3/tickets/:id)
 // que trae los dos relojes separados (PQR legal y garantia), la clasificacion, los
@@ -215,10 +219,58 @@ const itemEstado = item =>
         cls: 'bg-n-blue-3 text-n-blue-11',
       };
 
+// GAR-08: modal de la observacion de cierre (finalizar / agregar / editar).
+const finalizarModalRef = ref(null);
+
+// El movimiento CIERRA el radicado si el proceso elegido es terminal y este es el
+// ultimo producto pendiente (los demas ya resolvieron). Es el gate del modal; el
+// backend es la red de seguridad (422). Espeja Garantia#resuelta? del backend.
+const movimientoCierra = (item, procesoId) => {
+  const proceso = (garantia.value?.procesos || []).find(
+    p => p.id === procesoId
+  );
+  if (!proceso?.es_terminal) return false;
+  const otrosPendientes = (garantia.value?.items || []).filter(
+    i => i.id !== item.id && !i.resuelto_at
+  );
+  return otrosPendientes.length === 0;
+};
+
+// El error (p.ej. 422) se deja subir para que el modal lo muestre y no se cierre.
+const avanzarConObservacion = async (item, procesoId, observacion) => {
+  await store.dispatch('tickets/avanzarGarantia', {
+    garantiaId: garantia.value.id,
+    itemId: item.id,
+    procesoId,
+    observacion,
+  });
+  await store.dispatch('pqrInbox/fetchOne', props.id);
+  useAlert(t('TICKETS.WARRANTY.ADVANCED'));
+};
+
 // Avanzar un producto de proceso: misma llamada del panel (GAR-03). Al terminar,
 // se refresca el expediente con datos del servidor (no se recalcula en cliente).
 const avanzarItem = async (item, procesoId) => {
   if (!procesoId || procesoId === item.proceso?.id) return;
+  // GAR-08: si cierra, pedir primero la observacion obligatoria en el modal.
+  if (movimientoCierra(item, procesoId)) {
+    // Se difiere a la siguiente macrotarea: abrir el modal directamente desde el
+    // evento 'change' del <select> nativo hace que el clic que lo dispara llegue
+    // al detector de clic-afuera del Dialog y lo cierre en el acto. Al diferir,
+    // ese clic se evalua con el modal aun cerrado (no-op) y luego abre limpio.
+    setTimeout(() => {
+      finalizarModalRef.value?.open({
+        title: t('TICKETS.GARANTIA_CIERRE.TITLE'),
+        onConfirm: observacion =>
+          avanzarConObservacion(item, procesoId, observacion),
+        // cancelar deja el producto donde estaba: revertir el selector a su valor real
+        onCancel: () => {
+          refreshKey.value += 1;
+        },
+      });
+    }, 0);
+    return;
+  }
   try {
     await store.dispatch('tickets/avanzarGarantia', {
       garantiaId: garantia.value.id,
@@ -246,6 +298,30 @@ const avanzarItem = async (item, procesoId) => {
     );
   }
 };
+
+// Anexar/corregir la observacion de una garantia YA cerrada (figura 2 y 3). El
+// error se deja subir al modal.
+const anexarObservacionCierre = async observacion => {
+  await store.dispatch('tickets/agregarObservacionCierreGarantia', {
+    garantiaId: garantia.value.id,
+    observacion,
+  });
+  await store.dispatch('pqrInbox/fetchOne', props.id);
+  useAlert(t('TICKETS.GARANTIA_CIERRE.SAVED'));
+};
+
+const abrirAgregarObservacion = () =>
+  finalizarModalRef.value?.open({
+    title: t('TICKETS.GARANTIA_CIERRE.TITLE_ADD'),
+    onConfirm: anexarObservacionCierre,
+  });
+
+const abrirEditarObservacion = () =>
+  finalizarModalRef.value?.open({
+    title: t('TICKETS.GARANTIA_CIERRE.TITLE_EDIT'),
+    texto: garantia.value?.observacion_cierre || '',
+    onConfirm: anexarObservacionCierre,
+  });
 
 // === MAN-03: resolver la PQR desde el detalle + editar la ficha ===
 // Reutiliza tickets/resolver y GarantiaFormDialog (lo mismo que el panel del chat),
@@ -298,9 +374,16 @@ const onResultadoElegido = resultadoId => {
   if (resultado?.abre_garantia) {
     const d = expediente.value?.datos || {};
     garantiaDialogRef.value?.open(expediente.value, resultadoId, {
+      // ERP-15: una fila por producto de la ficha; fallback al producto unico si no hay lista.
+      productos: d.productos || [],
       producto_nombre: d.producto_nombre?.valor || '',
       producto_referencia: d.producto_referencia?.valor || '',
       ciudad_nombre: d.ciudad?.valor || '',
+      // GAR-06: contexto de solo lectura; el detalle ya no se pide en el modal.
+      detalle_nombre: d.detalle_tipificado?.valor?.nombre || '',
+      radicado: expediente.value?.numero_radicado || '',
+      cliente_nombre: d.cliente_nombre?.valor || '',
+      resultado_nombre: resultado.nombre,
     });
   } else {
     resolver(resultadoId);
@@ -359,11 +442,23 @@ const CAMPOS_FICHA = [
     label: 'TICKETS.DATA.FIELDS.PRODUCTO_REFERENCIA',
     type: 'text',
   },
+  {
+    key: 'centro_operacion_nombre',
+    label: 'TICKETS.DATA.FIELDS.CENTRO_OPERACION',
+    type: 'text',
+  },
 ];
 // Etiquetas ya traducidas (reactivas al idioma), para que la plantilla no use una
 // clave i18n dinamica — mismo criterio que datosLista.
 const camposFichaEdit = computed(() =>
   CAMPOS_FICHA.map(c => ({ ...c, label: t(c.label) }))
+);
+// GAR-06: la garantia no se abre sin detalle tipificado, asi que se puede elegir aqui.
+const detalleOptions = computed(() =>
+  (catalogos.value.detalles_tipificados || []).map(d => ({
+    value: d.id,
+    label: d.nombre,
+  }))
 );
 const editandoFicha = ref(false);
 const guardandoFicha = ref(false); // la accion vive en el store tickets, no en pqrInbox
@@ -371,9 +466,14 @@ const fichaEdit = ref({});
 const fichaOriginal = ref({}); // snapshot al abrir, para mandar SOLO lo que cambió
 const abrirEdicionFicha = () => {
   const d = expediente.value?.datos || {};
-  const snapshot = Object.fromEntries(
-    CAMPOS_FICHA.map(c => [c.key, d[c.key]?.valor || ''])
-  );
+  const snapshot = {
+    ...Object.fromEntries(
+      CAMPOS_FICHA.map(c => [c.key, d[c.key]?.valor || ''])
+    ),
+    detalle_tipificado_id: d.detalle_tipificado?.valor?.id || '',
+    // DET-02: la observacion es ticket.description (no un campo de la ficha).
+    observacion: expediente.value?.description || '',
+  };
   fichaEdit.value = { ...snapshot };
   fichaOriginal.value = snapshot;
   editandoFicha.value = true;
@@ -390,13 +490,31 @@ const guardarFicha = async () => {
       .map(k => [k, (fichaEdit.value[k] ?? '').trim()])
       .filter(([k, v]) => v && v !== fichaOriginal.value[k])
   );
-  if (!Object.keys(datos).length) {
+  // GAR-06: el detalle es catalogo (id, no texto): se manda solo si se eligio otro.
+  const detalleId = fichaEdit.value.detalle_tipificado_id;
+  if (detalleId && detalleId !== fichaOriginal.value.detalle_tipificado_id) {
+    datos.detalle_tipificado_id = detalleId;
+  }
+  // DET-02: la observacion es ticket.description; se guarda por tickets/update
+  // (otro endpoint), solo si cambió, igual que los campos de la ficha.
+  const obsNueva = (fichaEdit.value.observacion ?? '').trim();
+  const obsCambio = obsNueva !== (fichaOriginal.value.observacion ?? '');
+
+  if (!Object.keys(datos).length && !obsCambio) {
     editandoFicha.value = false; // no cambió nada: no molestamos al backend
     return;
   }
   guardandoFicha.value = true;
   try {
-    await store.dispatch('tickets/registrarDatos', { id: props.id, datos });
+    if (Object.keys(datos).length) {
+      await store.dispatch('tickets/registrarDatos', { id: props.id, datos });
+    }
+    if (obsCambio) {
+      await store.dispatch('tickets/update', {
+        id: props.id,
+        description: obsNueva,
+      });
+    }
     await refrescar();
     editandoFicha.value = false;
     useAlert(t('TICKETS.DATA.SAVED'));
@@ -484,6 +602,25 @@ const clasificacion = computed(() => {
 const formatFechaSolo = iso =>
   iso ? new Date(`${iso}T00:00:00`).toLocaleDateString() : null;
 
+// GAR-09: vigencia de la garantía calculada por el backend; el aviso de "Datos del
+// caso" solo la pinta. null cuando el expediente no es de garantía o falta el parámetro.
+const vigenciaGarantia = computed(
+  () => expediente.value?.vigencia_garantia || null
+);
+
+// GAR-09: etiqueta junto a la fila "Fecha de compra" (color por estado).
+const TAGS_VIGENCIA = {
+  dentro: { key: 'TICKETS.DATA.VIGENCIA.DENTRO_TAG', clase: 'text-n-teal-11' },
+  fuera: { key: 'TICKETS.DATA.VIGENCIA.FUERA_TAG', clase: 'text-n-ruby-11' },
+  sin_fecha_compra: {
+    key: 'TICKETS.DATA.VIGENCIA.SIN_FECHA_TAG',
+    clase: 'text-n-amber-11',
+  },
+};
+const vigenciaTag = computed(
+  () => TAGS_VIGENCIA[vigenciaGarantia.value?.estado] || null
+);
+
 // Datos del caso con procedencia (DAT-01): cada campo trae { valor, fuente }.
 // El badge lo pinta Helic3SourceBadge (VIS-04), extraido del panel para que el
 // panel, la bandeja y el expediente no lo copien cada uno por su lado.
@@ -506,8 +643,13 @@ const datosLista = computed(() => {
       key: 'producto_referencia',
       label: t('TICKETS.DATA.FIELDS.PRODUCTO_REFERENCIA'),
     },
+    {
+      key: 'centro_operacion_nombre',
+      label: t('TICKETS.DATA.FIELDS.CENTRO_OPERACION'),
+    },
   ];
   const filas = campos.map(c => ({
+    key: c.key,
     label: c.label,
     valor:
       c.key === 'factura_fecha'
@@ -516,11 +658,8 @@ const datosLista = computed(() => {
     // '' y no null: Helic3SourceBadge tipa fuente como String.
     fuente: d[c.key]?.fuente ?? '',
   }));
-  filas.push({
-    label: t('TICKETS.DATA.FIELDS.DETALLE'),
-    valor: d.detalle_tipificado?.valor?.nombre ?? null,
-    fuente: d.detalle_tipificado?.fuente ?? '',
-  });
+  // DET-02: la fila "Detalle" se reemplaza por la observacion del caso, que se
+  // muestra en su propio bloque de ancho completo (ver template), no como fila.
   return filas;
 });
 
@@ -548,23 +687,30 @@ const TITULOS_EVENTO = {
   proceso_avanzado: 'TICKETS.DETAIL.ACT_PROCESO_AVANZADO',
   respondida: 'TICKETS.DETAIL.ACT_ANSWERED',
   evidencia_adjuntada: 'TICKETS.DETAIL.ACT_EVIDENCIA_ADJUNTADA',
-  // COR-05: el correo del cambio de proceso (COR-02) tambien queda en la
-  // bitacora, con la razon exacta cuando no salio.
+  formato_generado: 'TICKETS.DETAIL.ACT_FORMATO_GENERADO',
+  etapa_cambiada: 'TICKETS.DETAIL.ACT_ETAPA_CAMBIADA',
+  garantia_finalizada: 'TICKETS.DETAIL.ACT_GARANTIA_FINALIZADA',
+  // COR-05: el correo al cliente tambien queda en la bitacora, con la razon
+  // exacta cuando no salio.
   correo_enviado: 'TICKETS.DETAIL.ACT_CORREO_ENVIADO',
   correo_no_enviado: 'TICKETS.DETAIL.ACT_CORREO_NO_ENVIADO',
 };
 
 // claves i18n literales para el motivo de un correo_no_enviado (el linter no
-// admite claves dinamicas); mismos tres motivos que Helic3::Correos::NotificarCambioProceso::MOTIVOS.
+// admite claves dinamicas); mismos motivos que Helic3::Correos::NotificarCambioProceso::MOTIVOS.
 const MOTIVOS_CORREO_NO_ENVIADO = {
   sin_correo: 'TICKETS.DETAIL.ACT_CORREO_MOTIVO_SIN_CORREO',
   smtp_error: 'TICKETS.DETAIL.ACT_CORREO_MOTIVO_SMTP_ERROR',
   smtp_no_configurado: 'TICKETS.DETAIL.ACT_CORREO_MOTIVO_SMTP_NO_CONFIGURADO',
 };
 
+// ACT-01: un solo historial con los eventos del sistema y las actividades de
+// seguimiento que registran las personas, del mas nuevo al mas antiguo. La key
+// es tipo + id: dos filas con el mismo titulo (dos "Resultado aplicado", dos
+// llamadas) son filas distintas.
 const actividad = computed(() => {
-  const eventos = expediente.value?.eventos ?? [];
-  return eventos.map((evento, indice) => ({
+  const eventos = (expediente.value?.eventos ?? []).map(evento => ({
+    key: `evento-${evento.id}`,
     id: evento.id,
     titulo: t(TITULOS_EVENTO[evento.tipo] || evento.tipo),
     detalle:
@@ -576,15 +722,49 @@ const actividad = computed(() => {
         : null,
     autor:
       evento.actor?.name ||
+      evento.payload?.actor_nombre ||
       t(
         evento.origen === 'agente'
           ? 'TICKETS.DETAIL.ACT_BY_AGENT'
           : 'TICKETS.DETAIL.ACT_BY_TEAM'
       ),
     at: evento.created_at,
-    ultimo: indice === eventos.length - 1,
+    seguimiento: false,
   }));
+  const seguimientos = (expediente.value?.actividades ?? []).map(act => ({
+    key: `actividad-${act.id}`,
+    id: act.id,
+    titulo: act.titulo,
+    detalle: act.detalle,
+    autor: act.autor_nombre || t('TICKETS.DETAIL.ACT_BY_TEAM'),
+    at: act.created_at,
+    seguimiento: true,
+  }));
+  return [...eventos, ...seguimientos].sort(
+    (a, b) => new Date(b.at) - new Date(a.at) || b.id - a.id
+  );
 });
+
+// Cerrada muestra las mas recientes; clic en el titulo (o en "Ver las N") despliega todas.
+const ACTIVIDAD_VISIBLES = 4;
+const actividadAbierta = ref(false);
+const actividadVisible = computed(() =>
+  actividadAbierta.value
+    ? actividad.value
+    : actividad.value.slice(0, ACTIVIDAD_VISIBLES)
+);
+const alternarActividad = () => {
+  actividadAbierta.value = !actividadAbierta.value;
+};
+// el detalle de un seguimiento va cortado a dos lineas; clic en la fila lo muestra completo
+const detallesAbiertos = ref(new Set());
+const alternarDetalle = key => {
+  const abiertos = new Set(detallesAbiertos.value);
+  if (abiertos.has(key)) abiertos.delete(key);
+  else abiertos.add(key);
+  detallesAbiertos.value = abiertos;
+};
+const nuevaActividadRef = ref(null);
 
 // Documentos (EVI-03, 7.1): el formato de garantia sigue siendo un renglon
 // derivado y deshabilitado (su generacion es la Semana 3); los documentos
@@ -656,6 +836,15 @@ const subirArchivo = async event => {
 
 const formatFecha = valor =>
   valor ? new Date(valor).toLocaleDateString() : '—';
+
+// el historial muestra fecha y hora: dos gestiones del mismo dia se distinguen
+const formatFechaHora = valor =>
+  valor
+    ? new Date(valor).toLocaleString(undefined, {
+        dateStyle: 'short',
+        timeStyle: 'short',
+      })
+    : '—';
 </script>
 
 <template>
@@ -1082,24 +1271,95 @@ const formatFecha = valor =>
                 </div>
                 <!-- Avanzar de proceso: misma llamada del panel (GAR-03). Solo si
                      la garantia no esta cerrada. -->
-                <Select
+                <label
                   v-if="!garantiaCerrada && procesoOptions.length"
-                  :key="`proc-${item.id}-${refreshKey}`"
-                  :options="procesoOptions"
-                  :model-value="item.proceso?.id ?? ''"
-                  :placeholder="t('TICKETS.WARRANTY.PROCESS_PLACEHOLDER')"
-                  @update:model-value="
-                    procesoId => avanzarItem(item, procesoId)
-                  "
-                />
+                  class="flex flex-col gap-1"
+                >
+                  <span class="text-sm font-semibold text-n-slate-12">
+                    {{ t('TICKETS.WARRANTY.PROCESS_LABEL') }}
+                  </span>
+                  <Select
+                    :key="`proc-${item.id}-${refreshKey}`"
+                    :options="procesoOptions"
+                    :model-value="item.proceso?.id ?? ''"
+                    :placeholder="t('TICKETS.WARRANTY.PROCESS_PLACEHOLDER')"
+                    @update:model-value="
+                      procesoId => avanzarItem(item, procesoId)
+                    "
+                  />
+                </label>
               </div>
               <p v-if="!garantiaCerrada" class="mb-0 text-xs text-n-amber-11">
                 {{ t('TICKETS.DETAIL.BUDGET_NO_RESET') }}
               </p>
             </div>
 
+            <!-- GAR-08: observacion de finalizacion de la garantia cerrada.
+                 Con texto -> figura 2 (bloque + editar); sin texto (cerrada antes
+                 del despliegue) -> figura 3 (agregar). -->
+            <div
+              v-if="garantiaCerrada"
+              class="flex flex-col gap-1.5 p-3 border rounded-lg"
+              :class="
+                garantia.observacion_cierre
+                  ? 'border-n-teal-6 bg-n-teal-2'
+                  : 'border-dashed border-n-amber-6 bg-n-amber-2'
+              "
+            >
+              <div class="flex items-center justify-between gap-2">
+                <span
+                  class="text-xs font-semibold"
+                  :class="
+                    garantia.observacion_cierre
+                      ? 'text-n-teal-11'
+                      : 'text-n-amber-11'
+                  "
+                >
+                  {{
+                    garantia.observacion_cierre
+                      ? t('TICKETS.WARRANTY.OBS_BLOCK_TITLE')
+                      : t('TICKETS.WARRANTY.OBS_NONE_TITLE')
+                  }}
+                </span>
+                <button
+                  type="button"
+                  data-testid="btn-observacion-cierre"
+                  class="text-xs font-medium shrink-0 text-n-blue-11 hover:underline"
+                  @click="
+                    garantia.observacion_cierre
+                      ? abrirEditarObservacion()
+                      : abrirAgregarObservacion()
+                  "
+                >
+                  {{
+                    garantia.observacion_cierre
+                      ? t('TICKETS.WARRANTY.OBS_EDIT')
+                      : t('TICKETS.WARRANTY.OBS_ADD')
+                  }}
+                </button>
+              </div>
+              <template v-if="garantia.observacion_cierre">
+                <p class="mb-0 text-sm whitespace-pre-line text-n-slate-12">
+                  {{ garantia.observacion_cierre }}
+                </p>
+                <span class="text-xs text-n-slate-10">
+                  {{
+                    t('TICKETS.WARRANTY.OBS_META', {
+                      autor: garantia.observacion_cierre_por || '—',
+                      fecha: formatFechaHora(garantia.observacion_cierre_at),
+                    })
+                  }}
+                </span>
+              </template>
+              <p v-else class="mb-0 text-xs text-n-slate-11">
+                {{ t('TICKETS.WARRANTY.OBS_NONE_HINT') }}
+              </p>
+            </div>
+
             <!-- FMT-04: modal de generacion; se abre con el boton de arriba. -->
             <GenerarFormatoModal ref="generarModalRef" :ticket-id="props.id" />
+            <!-- GAR-08: modal de la observacion de cierre (finalizar/agregar/editar). -->
+            <FinalizarGarantiaModal ref="finalizarModalRef" />
           </section>
 
           <!-- Aviso cuando la PQR no abrio garantia (abre_garantia: nunca) -->
@@ -1194,6 +1454,12 @@ const formatFecha = valor =>
               />
             </div>
 
+            <!-- GAR-09: aviso de vigencia de garantía, solo en modo lectura. -->
+            <AvisoVigenciaGarantia
+              v-if="!editandoFicha"
+              :vigencia="vigenciaGarantia"
+            />
+
             <!-- Lectura -->
             <dl v-if="!editandoFicha" class="grid grid-cols-2 gap-x-4 gap-y-3">
               <div
@@ -1203,7 +1469,7 @@ const formatFecha = valor =>
               >
                 <dt class="text-xs text-n-slate-10">{{ dato.label }}</dt>
                 <dd
-                  class="flex items-center gap-2 mb-0 text-sm font-medium text-n-slate-12"
+                  class="flex flex-wrap items-center gap-2 mb-0 text-sm font-medium text-n-slate-12"
                 >
                   <template v-if="dato.valor">
                     <span class="min-w-0 break-words">{{ dato.valor }}</span>
@@ -1211,6 +1477,58 @@ const formatFecha = valor =>
                   </template>
                   <span v-else class="text-n-slate-11">
                     {{ t('TICKETS.INBOX.PENDING') }}
+                  </span>
+                  <!-- GAR-09: etiqueta de vigencia junto a la fecha de compra. -->
+                  <span
+                    v-if="dato.key === 'factura_fecha' && vigenciaTag"
+                    class="text-xs font-medium"
+                    :class="vigenciaTag.clase"
+                  >
+                    {{ t(vigenciaTag.key) }}
+                  </span>
+                </dd>
+                <!-- GAR-09: dos líneas de contexto bajo la fecha de compra. -->
+                <div
+                  v-if="dato.key === 'factura_fecha' && vigenciaGarantia"
+                  class="text-xs leading-snug text-n-slate-10"
+                >
+                  <template
+                    v-if="vigenciaGarantia.estado === 'sin_fecha_compra'"
+                  >
+                    {{ t('TICKETS.DATA.VIGENCIA.SIN_FECHA_SUB') }}
+                  </template>
+                  <template v-else>
+                    <p class="mb-0">
+                      {{
+                        t('TICKETS.DATA.VIGENCIA.AMPARO_HASTA', {
+                          hasta: fechaDMY(vigenciaGarantia.amparo_hasta),
+                        })
+                      }}
+                    </p>
+                    <p class="mb-0">
+                      {{
+                        t('TICKETS.DATA.VIGENCIA.RADICADO', {
+                          fecha: fechaDMY(vigenciaGarantia.fecha_radicacion),
+                        })
+                      }}
+                    </p>
+                  </template>
+                </div>
+              </div>
+              <!-- DET-02: la observacion (ticket.description) ocupa toda la fila,
+                   con el texto completo y los saltos de linea, sin badge. -->
+              <div class="flex flex-col gap-0.5 min-w-0 col-span-2">
+                <dt class="text-xs text-n-slate-10">
+                  {{ t('TICKETS.DATA.FIELDS.OBSERVACION') }}
+                </dt>
+                <dd
+                  class="mb-0 text-sm font-medium break-words text-n-slate-12 whitespace-pre-line"
+                >
+                  <template v-if="expediente?.description">
+                    {{ expediente.description }}
+                  </template>
+                  <span v-else class="text-n-slate-11">
+                    {{ t('TICKETS.DATA.SIN_OBSERVACION') }}
                   </span>
                 </dd>
               </div>
@@ -1232,6 +1550,30 @@ const formatFecha = valor =>
                 :max="campo.type === 'date' ? hoyISO : ''"
                 size="sm"
               />
+              <label class="flex flex-col gap-1">
+                <span class="text-sm font-medium text-n-slate-12">
+                  {{ t('TICKETS.DATA.FIELDS.DETALLE') }}
+                </span>
+                <Select
+                  v-model="fichaEdit.detalle_tipificado_id"
+                  data-testid="select-detalle-ficha"
+                  class="!w-full [&>select]:w-full"
+                  :options="detalleOptions"
+                  :placeholder="t('TICKETS.DATA.DETAIL_PLACEHOLDER')"
+                />
+              </label>
+              <!-- DET-02: corregir la observacion del caso (ticket.description). -->
+              <label class="flex flex-col gap-1">
+                <span class="text-sm font-medium text-n-slate-12">
+                  {{ t('TICKETS.DATA.FIELDS.OBSERVACION') }}
+                </span>
+                <textarea
+                  v-model="fichaEdit.observacion"
+                  data-testid="textarea-observacion"
+                  rows="3"
+                  class="p-2 text-sm border rounded border-n-weak bg-n-alpha-black1"
+                />
+              </label>
               <div class="flex justify-end gap-2">
                 <Button
                   :label="t('TICKETS.DATA.CANCEL')"
@@ -1250,33 +1592,129 @@ const formatFecha = valor =>
             </form>
           </section>
 
-          <!-- Actividad: sellos reales (EVT-01, de esta entrega, la reemplaza) -->
+          <!-- Actividad (EVT-01 + ACT-01): eventos del sistema y seguimiento de las
+               personas en un solo historial. Siempre visible: es donde vive el +. -->
           <section
-            v-if="actividad.length"
+            data-testid="seccion-actividad"
             class="flex flex-col gap-3 p-4 border rounded-xl border-n-weak bg-n-solid-1"
           >
-            <h3
-              class="mb-0 text-sm font-semibold text-n-slate-12 pb-3 -mx-4 px-4 border-b border-n-weak"
+            <div
+              class="flex items-center justify-between gap-2 pb-3 -mx-4 px-4 border-b border-n-weak"
             >
-              {{ t('TICKETS.DETAIL.ACTIVITY') }}
-            </h3>
-            <ol class="flex flex-col gap-3">
-              <li v-for="hito in actividad" :key="hito.id" class="flex gap-2.5">
+              <button
+                type="button"
+                data-testid="titulo-actividad"
+                class="flex items-center gap-1.5 p-0 text-sm font-semibold bg-transparent border-0 text-n-slate-12"
+                :aria-expanded="actividadAbierta"
+                @click="alternarActividad"
+              >
+                {{ t('TICKETS.DETAIL.ACTIVITY') }}
                 <span
-                  class="mt-1 rounded-full size-2 shrink-0"
-                  :class="hito.ultimo ? 'bg-n-brand' : 'bg-n-teal-9'"
+                  v-if="actividad.length"
+                  class="font-normal text-n-slate-10 tabular-nums"
+                >
+                  {{
+                    t('TICKETS.DETAIL.ACTIVITY_COUNT', { n: actividad.length })
+                  }}
+                </span>
+                <Icon
+                  v-if="actividad.length > ACTIVIDAD_VISIBLES"
+                  icon="i-lucide-chevron-down"
+                  class="transition-transform size-4 text-n-slate-10"
+                  :class="{ 'rotate-180': actividadAbierta }"
                 />
-                <div class="flex flex-col gap-0.5 min-w-0">
-                  <span class="text-sm text-n-slate-12">{{ hito.titulo }}</span>
-                  <span v-if="hito.detalle" class="text-xs text-n-amber-11">
+              </button>
+              <Button
+                data-testid="btn-nueva-actividad"
+                icon="i-lucide-plus"
+                color="blue"
+                faded
+                sm
+                :aria-label="t('TICKETS.ACTIVIDAD.NEW_TITLE')"
+                @click="nuevaActividadRef.open()"
+              />
+            </div>
+
+            <p v-if="!actividad.length" class="mb-0 text-sm text-n-slate-11">
+              {{ t('TICKETS.DETAIL.ACTIVITY_EMPTY') }}
+            </p>
+            <ol v-else class="flex flex-col gap-3 mb-0">
+              <li
+                v-for="hito in actividadVisible"
+                :key="hito.key"
+                data-testid="hito"
+                class="flex gap-2.5"
+              >
+                <span
+                  class="mt-1.5 rounded-full size-2 shrink-0"
+                  :class="hito.seguimiento ? 'bg-n-blue-9' : 'bg-n-teal-9'"
+                />
+                <div
+                  class="flex flex-col gap-0.5 min-w-0"
+                  :class="{
+                    'cursor-pointer rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-brand':
+                      hito.seguimiento,
+                  }"
+                  :role="hito.seguimiento ? 'button' : undefined"
+                  :tabindex="hito.seguimiento ? 0 : undefined"
+                  :aria-expanded="
+                    hito.seguimiento
+                      ? detallesAbiertos.has(hito.key)
+                      : undefined
+                  "
+                  @click="hito.seguimiento && alternarDetalle(hito.key)"
+                  @keydown.enter.prevent="
+                    hito.seguimiento && alternarDetalle(hito.key)
+                  "
+                  @keydown.space.prevent="
+                    hito.seguimiento && alternarDetalle(hito.key)
+                  "
+                >
+                  <span
+                    class="flex flex-wrap items-center gap-1.5 text-sm text-n-slate-12"
+                  >
+                    <span class="min-w-0 break-words">{{ hito.titulo }}</span>
+                    <span
+                      v-if="hito.seguimiento"
+                      class="px-1.5 py-0.5 text-xs rounded-md bg-n-blue-3 text-n-blue-11"
+                    >
+                      {{ t('TICKETS.DETAIL.ACTIVITY_FOLLOW_UP') }}
+                    </span>
+                  </span>
+                  <span
+                    v-if="hito.detalle"
+                    data-testid="hito-detalle"
+                    class="text-sm whitespace-pre-line break-words text-n-slate-11"
+                    :class="{ 'line-clamp-2': !detallesAbiertos.has(hito.key) }"
+                  >
                     {{ hito.detalle }}
                   </span>
-                  <span class="text-xs text-n-slate-11">
-                    {{ hito.autor }} · {{ formatFecha(hito.at) }}
+                  <span class="text-xs text-n-slate-10">
+                    {{ hito.autor }} · {{ formatFechaHora(hito.at) }}
                   </span>
                 </div>
               </li>
             </ol>
+            <Button
+              v-if="actividad.length > ACTIVIDAD_VISIBLES"
+              data-testid="ver-todas-actividad"
+              link
+              sm
+              color="blue"
+              class="self-start"
+              :label="
+                actividadAbierta
+                  ? t('TICKETS.DETAIL.ACTIVITY_SHOW_LESS')
+                  : t('TICKETS.DETAIL.ACTIVITY_SHOW_ALL', {
+                      n: actividad.length,
+                    })
+              "
+              @click="alternarActividad"
+            />
+            <NuevaActividadModal
+              ref="nuevaActividadRef"
+              :ticket-id="props.id"
+            />
           </section>
 
           <!-- Documentos (EVI-03): evidencias del cliente + cargas del operador,

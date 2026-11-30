@@ -31,11 +31,21 @@ class Helic3::Casos::AbrirGarantia
       ticket: @ticket,
       cobertura_ciudad: @cobertura_ciudad
     )
-    @items.each { |datos| crear_item(garantia, datos) }
+    items_a_crear.each { |datos| crear_item(garantia, datos) }
     garantia
   end
 
   private
+
+  # ERP-15 (B3): si la resolucion no trajo productos, se abren los que quedaron en la ficha
+  # desde el selector del ERP (cada producto elegido en la radicacion -> un item de garantia).
+  def items_a_crear
+    return @items if @items.present?
+
+    Array(@ticket.datos&.productos).map do |producto|
+      { producto_nombre: producto['nombre'], producto_referencia: producto['referencia'] }
+    end
+  end
 
   # sin ciudad de cobertura no hay a donde enrutar la garantia: se rechaza con un
   # mensaje claro (ArgumentError -> 422 en el controlador) en vez de crear un
@@ -57,13 +67,17 @@ class Helic3::Casos::AbrirGarantia
           "el motivo '#{motivo.codigo}' tiene abre_garantia: nunca, pero el resultado abre garantia"
   end
 
+  # GAR-06: el detalle tipificado se pide una sola vez, al radicar (queda en la ficha). Si el
+  # item no trae uno explicito (el modal ya no lo pide), hereda el de la ficha, porque los
+  # indicadores de garantias y el formato PDF ([DETALLE]) lo leen del item. Un detalle
+  # explicito (el del agente) gana. Sin detalle en la ficha, el item queda sin detalle.
   def crear_item(garantia, datos)
     garantia.items.create!(
       account: @ticket.account,
       producto_nombre: datos[:producto_nombre],
       producto_referencia: datos[:producto_referencia],
       motivo_garantia: datos[:motivo_garantia],
-      detalle_tipificado: datos[:detalle_tipificado],
+      detalle_tipificado: datos[:detalle_tipificado] || @ticket.datos&.detalle_tipificado,
       proceso: proceso_inicial
     )
   end

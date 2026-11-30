@@ -71,11 +71,17 @@ class Helic3::Ticket < ApplicationRecord
   # tiene a lo sumo una. La garantia guarda su belongs_to :ticket desde GAR-01.
   has_one :garantia, class_name: 'Helic3::Garantia', dependent: :destroy, inverse_of: :ticket
 
+  # el radicado de devolucion (IND-06), expediente hermano de garantia.
+  has_one :devolucion, class_name: 'Helic3::Devolucion', dependent: :destroy, inverse_of: :ticket
+
   # la ficha de datos del caso (DAT-01): 1:1, con la procedencia por campo.
   has_one :datos, class_name: 'Helic3::TicketDato', dependent: :destroy, inverse_of: :ticket
 
   # la bitacora de transiciones del expediente (EVT-01).
   has_many :eventos, class_name: 'Helic3::Evento', dependent: :destroy, inverse_of: :ticket
+
+  # el seguimiento que registran las personas (ACT-01), aparte de la bitacora del sistema.
+  has_many :actividades, class_name: 'Helic3::Actividad', dependent: :destroy, inverse_of: :ticket
 
   # el archivo documental del expediente (EVI-01): evidencias del cliente y,
   # desde la Semana 3, los formatos de garantia.

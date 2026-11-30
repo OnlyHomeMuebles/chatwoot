@@ -51,6 +51,14 @@ const GarantiaStub = {
   methods: { open: garantiaOpen },
 };
 
+// ACT-01: stub del modal de nueva actividad con un open() espiable.
+const actividadOpen = vi.fn();
+const NuevaActividadStub = {
+  name: 'NuevaActividadModal',
+  template: '<div />',
+  methods: { open: actividadOpen },
+};
+
 const expedienteBase = {
   id: 7,
   title: 'Sofá rayado',
@@ -79,7 +87,12 @@ const conGarantia = {
 const montar = () =>
   shallowMount(PqrDetailPage, {
     props: { id: 7 },
-    global: { stubs: { GarantiaFormDialog: GarantiaStub } },
+    global: {
+      stubs: {
+        GarantiaFormDialog: GarantiaStub,
+        NuevaActividadModal: NuevaActividadStub,
+      },
+    },
   });
 
 // Busca el <Select> de "Resolver PQR" por su placeholder (único en la vista).
@@ -95,6 +108,7 @@ beforeEach(() => {
   dispatch.mockClear();
   dispatch.mockImplementation(() => Promise.resolve());
   garantiaOpen.mockClear();
+  actividadOpen.mockClear();
   routerPush.mockClear();
   alert.mockClear();
 });
@@ -261,13 +275,173 @@ describe('PqrDetailPage.vue — actividad desde la bitácora real (EVI-03, cobro
     expect(wrapper.text()).toContain('TICKETS.DETAIL.ACT_EVIDENCIA_ADJUNTADA');
     expect(wrapper.text()).toContain('TICKETS.DETAIL.ACT_BY_AGENT');
   });
+});
 
-  it('no pinta la tarjeta de actividad cuando el expediente no tiene eventos', () => {
-    expedienteRef.value = { ...expedienteBase, garantia: null, eventos: [] };
+describe('PqrDetailPage.vue — actividades de seguimiento (ACT-01)', () => {
+  const evento = (id, tipo, at) => ({
+    id,
+    tipo,
+    origen: 'humano',
+    actor: { id: 3, name: 'Ana Torres' },
+    created_at: at,
+  });
+  const seguimiento = (id, titulo, at, detalle = 'Detalle') => ({
+    id,
+    titulo,
+    detalle,
+    autor_nombre: 'Karen Vanegas',
+    created_at: at,
+  });
+  const boton = (wrapper, testid) => {
+    const el = wrapper.find(`[data-testid="${testid}"]`).element;
+    return wrapper.findAllComponents(Button).find(b => b.element === el);
+  };
+  const titulosVisibles = wrapper =>
+    wrapper.findAll('[data-testid="hito"]').map(li => li.text());
+
+  it('sin eventos ni actividades la seccion se ve igual, con el + y un aviso', async () => {
+    expedienteRef.value = {
+      ...expedienteBase,
+      garantia: null,
+      eventos: [],
+      actividades: [],
+    };
 
     const wrapper = montar();
 
-    expect(wrapper.text()).not.toContain('TICKETS.DETAIL.ACTIVITY');
+    expect(wrapper.find('[data-testid="seccion-actividad"]').exists()).toBe(
+      true
+    );
+    expect(wrapper.text()).toContain('TICKETS.DETAIL.ACTIVITY_EMPTY');
+    await boton(wrapper, 'btn-nueva-actividad').vm.$emit('click');
+    expect(actividadOpen).toHaveBeenCalled();
+  });
+
+  it('mezcla eventos y seguimientos del mas nuevo al mas antiguo, con la etiqueta Seguimiento', () => {
+    expedienteRef.value = {
+      ...expedienteBase,
+      garantia: null,
+      eventos: [
+        evento(1, 'radicada', '2026-11-10T09:00:00Z'),
+        evento(2, 'formato_generado', '2026-11-12T09:00:00Z'),
+      ],
+      actividades: [
+        seguimiento(5, 'Llamada al cliente', '2026-11-13T10:42:00Z'),
+        seguimiento(4, 'WhatsApp de seguimiento', '2026-11-11T08:00:00Z'),
+      ],
+    };
+
+    const filas = titulosVisibles(montar());
+
+    expect(filas).toHaveLength(4);
+    expect(filas[0]).toContain('Llamada al cliente');
+    expect(filas[0]).toContain('TICKETS.DETAIL.ACTIVITY_FOLLOW_UP');
+    expect(filas[0]).toContain('Karen Vanegas');
+    expect(filas[1]).toContain('TICKETS.DETAIL.ACT_FORMATO_GENERADO');
+    expect(filas[1]).not.toContain('TICKETS.DETAIL.ACTIVITY_FOLLOW_UP');
+    expect(filas[2]).toContain('WhatsApp de seguimiento');
+    expect(filas[3]).toContain('TICKETS.DETAIL.ACT_FILED');
+  });
+
+  it('cerrada muestra las 4 mas recientes; el titulo despliega todas y las vuelve a cerrar', async () => {
+    expedienteRef.value = {
+      ...expedienteBase,
+      garantia: null,
+      eventos: [],
+      actividades: [1, 2, 3, 4, 5, 6].map(n =>
+        seguimiento(n, `Gestion ${n}`, `2026-11-0${n}T10:00:00Z`)
+      ),
+    };
+
+    const wrapper = montar();
+    expect(titulosVisibles(wrapper)).toHaveLength(4);
+    expect(titulosVisibles(wrapper)[0]).toContain('Gestion 6');
+    expect(boton(wrapper, 'ver-todas-actividad').props('label')).toBe(
+      'TICKETS.DETAIL.ACTIVITY_SHOW_ALL {"n":6}'
+    );
+
+    await wrapper.find('[data-testid="titulo-actividad"]').trigger('click');
+    expect(titulosVisibles(wrapper)).toHaveLength(6);
+
+    await wrapper.find('[data-testid="titulo-actividad"]').trigger('click');
+    expect(titulosVisibles(wrapper)).toHaveLength(4);
+
+    await boton(wrapper, 'ver-todas-actividad').vm.$emit('click');
+    expect(titulosVisibles(wrapper)).toHaveLength(6);
+  });
+
+  it('con 4 o menos no muestra "Ver las N"', () => {
+    expedienteRef.value = {
+      ...expedienteBase,
+      garantia: null,
+      eventos: [evento(1, 'radicada', '2026-11-10T09:00:00Z')],
+      actividades: [],
+    };
+
+    expect(montar().find('[data-testid="ver-todas-actividad"]').exists()).toBe(
+      false
+    );
+  });
+
+  it('dos actividades con el mismo titulo se ven las dos', () => {
+    expedienteRef.value = {
+      ...expedienteBase,
+      garantia: null,
+      eventos: [
+        evento(1, 'resultado_aplicado', '2026-11-10T09:00:00Z'),
+        evento(2, 'resultado_aplicado', '2026-11-10T10:00:00Z'),
+      ],
+      actividades: [
+        seguimiento(1, 'Llamada', '2026-11-11T09:00:00Z'),
+        seguimiento(2, 'Llamada', '2026-11-11T10:00:00Z'),
+      ],
+    };
+
+    const filas = titulosVisibles(montar());
+
+    expect(filas.filter(f => f.includes('Llamada'))).toHaveLength(2);
+    expect(
+      filas.filter(f => f.includes('TICKETS.DETAIL.ACT_RESULTADO_APLICADO'))
+    ).toHaveLength(2);
+  });
+
+  it('el detalle va cortado a dos lineas y un clic lo muestra completo', async () => {
+    expedienteRef.value = {
+      ...expedienteBase,
+      garantia: null,
+      eventos: [],
+      actividades: [
+        seguimiento(1, 'Llamada', '2026-11-11T09:00:00Z', 'Texto largo'),
+      ],
+    };
+
+    const wrapper = montar();
+    const detalle = () => wrapper.find('[data-testid="hito-detalle"]');
+    expect(detalle().classes()).toContain('line-clamp-2');
+
+    await detalle().trigger('click');
+    expect(detalle().classes()).not.toContain('line-clamp-2');
+  });
+
+  it('el detalle tambien se despliega con el teclado', async () => {
+    expedienteRef.value = {
+      ...expedienteBase,
+      garantia: null,
+      eventos: [],
+      actividades: [seguimiento(1, 'Llamada', '2026-11-11T09:00:00Z')],
+    };
+
+    const wrapper = montar();
+    const fila = wrapper.find('[data-testid="hito"] [role="button"]');
+    expect(fila.attributes('tabindex')).toBe('0');
+    expect(fila.attributes('aria-expanded')).toBe('false');
+
+    await fila.trigger('keydown', { key: 'Enter' });
+
+    expect(fila.attributes('aria-expanded')).toBe('true');
+    expect(
+      wrapper.find('[data-testid="hito-detalle"]').classes()
+    ).not.toContain('line-clamp-2');
   });
 
   it('un correo_no_enviado muestra el motivo exacto (COR-05)', () => {
@@ -546,9 +720,14 @@ describe('PqrDetailPage.vue — resolver la PQR desde el detalle (MAN-03)', () =
       expect.objectContaining({ id: 7 }),
       20,
       {
+        productos: [],
         producto_nombre: 'Sofá Modular',
         producto_referencia: 'SOF-123',
         ciudad_nombre: 'Manizales',
+        detalle_nombre: '',
+        radicado: '#3',
+        cliente_nombre: '',
+        resultado_nombre: 'Procede garantía',
       }
     );
   });
@@ -683,5 +862,86 @@ describe('PqrDetailPage.vue — ficha editable (MAN-03)', () => {
       'tickets/registrarDatos',
       expect.anything()
     );
+  });
+
+  // GAR-06: la garantia no se abre sin detalle, asi que se completa aqui.
+  it('guarda el detalle tipificado elegido del catalogo (GAR-06)', async () => {
+    catalogosRef.value = {
+      resultados: [],
+      detalles_tipificados: [{ id: 3, nombre: 'Producto mal pintado' }],
+    };
+    expedienteRef.value = { ...expedienteBase, garantia: null, datos: {} };
+
+    const wrapper = montar();
+    await abrirYCampo(wrapper, 'TICKETS.DATA.FIELDS.CEDULA');
+    const selectDetalle = wrapper.find('[data-testid="select-detalle-ficha"]');
+    await wrapper
+      .findAllComponents(Select)
+      .find(s => s.element === selectDetalle.element)
+      .vm.$emit('update:modelValue', 3);
+    await wrapper.find('form').trigger('submit');
+    await flushPromises();
+
+    expect(dispatch).toHaveBeenCalledWith('tickets/registrarDatos', {
+      id: 7,
+      datos: { detalle_tipificado_id: 3 },
+    });
+  });
+});
+
+describe('PqrDetailPage.vue — observación del caso (DET-02)', () => {
+  const abrirEdicion = async wrapper => {
+    const btn = wrapper
+      .findAllComponents(Button)
+      .find(b => b.props('label') === 'TICKETS.DATA.EDIT');
+    await btn.vm.$emit('click');
+    await wrapper.vm.$nextTick();
+  };
+
+  it('muestra la observación (description) y ya no la fila "Detalle"', () => {
+    expedienteRef.value = {
+      ...expedienteBase,
+      garantia: null,
+      description: 'Llegó rayado\nen el cabecero',
+      datos: {},
+    };
+
+    const texto = montar().text();
+    expect(texto).toContain('TICKETS.DATA.FIELDS.OBSERVACION');
+    expect(texto).toContain('Llegó rayado');
+    expect(texto).not.toContain('TICKETS.DATA.FIELDS.DETALLE'); // la fila Detalle desapareció
+  });
+
+  it('sin observación muestra "Sin observación"', () => {
+    expedienteRef.value = {
+      ...expedienteBase,
+      garantia: null,
+      description: '',
+      datos: {},
+    };
+
+    expect(montar().text()).toContain('TICKETS.DATA.SIN_OBSERVACION');
+  });
+
+  it('editar la observación la guarda por tickets/update (solo si cambió)', async () => {
+    expedienteRef.value = {
+      ...expedienteBase,
+      garantia: null,
+      description: 'vieja',
+      datos: {},
+    };
+
+    const wrapper = montar();
+    await abrirEdicion(wrapper);
+    await wrapper
+      .find('[data-testid="textarea-observacion"]')
+      .setValue('nueva observación');
+    await wrapper.find('form').trigger('submit');
+    await flushPromises();
+
+    expect(dispatch).toHaveBeenCalledWith('tickets/update', {
+      id: 7,
+      description: 'nueva observación',
+    });
   });
 });

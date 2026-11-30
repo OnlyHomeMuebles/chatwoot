@@ -31,19 +31,49 @@ class TicketsAPI extends ApiClient {
     return axios.patch(`${this.url}/${ticketId}/datos`, { datos });
   }
 
+  // Registra una actividad de seguimiento (ACT-01). El autor y la fecha los pone
+  // el servidor; responde el expediente.
+  crearActividad(ticketId, actividad) {
+    return axios.post(`${this.url}/${ticketId}/actividades`, { actividad });
+  }
+
   // Avanza un producto de la garantia de proceso (GAR-03). El radicado cierra
   // solo cuando todos los productos resuelven; eso lo decide el backend.
-  avanzarGarantia(garantiaId, itemId, procesoId) {
+  // GAR-08: cuando el movimiento cierra, observacion es obligatoria (el backend
+  // responde 422 si falta); en los demas movimientos va vacia y se ignora.
+  avanzarGarantia(garantiaId, itemId, procesoId, observacion = null) {
     const base = this.url.replace(/tickets$/, 'garantias');
     return axios.patch(`${base}/${garantiaId}/items/${itemId}`, {
       proceso_id: procesoId,
+      observacion,
     });
+  }
+
+  // GAR-08: anexa o corrige la observacion de una garantia YA cerrada (figura 3:
+  // cerradas antes del despliegue; figura 2: editar). Texto obligatorio.
+  agregarObservacionCierre(garantiaId, observacion) {
+    const base = this.url.replace(/tickets$/, 'garantias');
+    return axios.patch(`${base}/${garantiaId}/observacion`, { observacion });
   }
 
   // Catalogos de clasificacion (API-01) para poblar los selectores del panel.
   // Cuelgan del mismo namespace helic3, al lado de tickets.
   catalogos() {
     return axios.get(this.url.replace(/tickets$/, 'catalogos'));
+  }
+
+  // ERP-08/11: consulta un cliente por cedula para autocompletar el wizard de PQR
+  // manual. Acepta un AbortSignal para que una consulta nueva cancele la anterior
+  // (useAbortableRequest). Cuelga del mismo namespace helic3.
+  // En una sola consulta trae el cliente y sus facturas+productos (ERP-08/15). refrescar:
+  // true manda ?refrescar=1 para saltar el cache (ERP-14, "Volver a consultar").
+  consultarErpCliente(cedula, signal, { refrescar = false } = {}) {
+    const base = this.url.replace(/tickets$/, 'erp/clientes');
+    const params = refrescar ? { refrescar: 1 } : {};
+    return axios.get(`${base}/${encodeURIComponent(cedula)}`, {
+      signal,
+      params,
+    });
   }
 
   // Archivo documental del expediente (EVI-02/EVI-03): evidencias del cliente

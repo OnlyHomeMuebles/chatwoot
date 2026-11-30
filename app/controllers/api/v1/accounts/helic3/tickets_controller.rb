@@ -229,10 +229,30 @@ class Api::V1::Accounts::Helic3::TicketsController < Api::V1::Accounts::BaseCont
   # transaccion del create: si falla, se revierte todo (ni ticket, ni ficha, ni
   # evento radicada). RegistrarDatos ignora los vacios y los campos que no conoce.
   def registrar_datos_cliente_al_crear
+    # ERP-08/15/16: si el operador consulto el ERP, el backend relee del cache y marca la
+    # procedencia (erp lo que trajo Siesa, humano lo que el operador cambio/agrego), tanto para
+    # el cliente como para la compra, por el mismo servicio que usa el agente de IA. No confia
+    # en que el frontend diga que algo vino de Siesa.
+    if ActiveModel::Type::Boolean.new.cast(create_params[:consultado_erp])
+      Helic3::Casos::RegistrarDesdeErp.new(
+        ticket: @ticket, fuente: :humano,
+        # producto_nombre/referencia: lo escrito/editado a mano en "Compra" (si no cruza, humano)
+        datos: datos_cliente_params.to_h.merge(factura_numero: create_params[:numero_orden],
+                                               productos: productos_params)
+      ).call
+      return
+    end
+
     campos = datos_cliente_params.to_h.symbolize_keys.compact_blank
     return if campos.blank?
 
     Helic3::Casos::RegistrarDatos.new(ticket: @ticket, campos: campos, fuente: :humano).call
+  end
+
+  # ERP-15 (B3): los productos que el agente eligio en el selector (uno o varios de una factura).
+  # El backend los cruza contra el cache; aqui solo se permiten nombre y referencia por item.
+  def productos_params
+    params.require(:ticket).fetch(:datos, {}).permit(productos: %i[nombre referencia])[:productos] || []
   end
 
   # MAN-01: validacion de borde para la radicacion manual. Sin conversacion no hay
@@ -284,7 +304,7 @@ class Api::V1::Accounts::Helic3::TicketsController < Api::V1::Accounts::BaseCont
     @datos_cliente_params ||= params.require(:ticket).fetch(:datos, {}).permit(
       :cedula, :ciudad, :direccion, :producto_nombre,
       :cliente_nombre, :cliente_telefono, :cliente_email,
-      :producto_referencia, :factura_fecha
+      :producto_referencia, :factura_fecha, :centro_operacion_nombre
     )
   end
 
@@ -293,7 +313,7 @@ class Api::V1::Accounts::Helic3::TicketsController < Api::V1::Accounts::BaseCont
   def create_params
     params.require(:ticket).permit(:title, :description, :conversation_id,
                                    :tipo_id, :motivo_pqr_id, :detalle_tipificado_id,
-                                   :status, :assignee_id, :etapa_id, :numero_orden)
+                                   :status, :assignee_id, :etapa_id, :numero_orden, :consultado_erp)
   end
 
   # Update toca lo operativo: estado de Chatwoot, asignacion y la ETAPA de la PQR.
@@ -309,6 +329,8 @@ class Api::V1::Accounts::Helic3::TicketsController < Api::V1::Accounts::BaseCont
   # Corregir la clasificacion ya radicada (tipo/motivo/categoria) tambien queda
   # fuera: cambiaria la categoria y el plazo sin re-derivarlos (decision de negocio).
   def update_params
-    params.require(:ticket).permit(:status, :assignee_id, :etapa_id)
+    # DET-02: :description es la observacion del caso (lo que el agente/cliente
+    # reporto al crear la PQR); se puede corregir desde "Editar ficha". No es upstream.
+    params.require(:ticket).permit(:status, :assignee_id, :etapa_id, :description)
   end
 end

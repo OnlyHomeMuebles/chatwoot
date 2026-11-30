@@ -8,8 +8,9 @@
 # El indice unico de cada tabla es la red de seguridad final.
 #
 # Los nombres del correo se conservan LITERALES como los escribio el area
-# (incluidas posibles erratas como "Chapilla leventada"): corregirlos sin
-# confirmacion seria resolver por cuenta propia.
+# (incluidas posibles erratas como "Productos decolorado"): corregirlos sin
+# confirmacion seria resolver por cuenta propia. "Chapilla levantada" ya se
+# corrigio (MIG-01, requisito 8) conservando su codigo original.
 #
 # Lo que sigue sin confirmar esta en app/models/helic3/catalogo/PENDIENTES.md.
 #
@@ -103,12 +104,16 @@ class Helic3::Catalogo::SeederService
     'Referencia diferente a la solicitada', 'Referencia incorrecta', 'Falta de asesoría en la venta',
     'Producto roto en entrega', 'Entrega parcial', 'Falta de piezas o manuales', 'Entrega fuera de plazo',
     'Producto inestable / cojo', 'Producto desajustado', 'Producto fracturado o roto', 'Producto dilatado',
-    'Herraje oxidado o defectuoso', 'Producto mal pintado', 'Chapilla leventada', 'Baja densidad de espuma',
+    'Herraje oxidado o defectuoso', 'Producto mal pintado', 'Chapilla levantada', 'Baja densidad de espuma',
     'Tela destemplada', 'Falla en acabados o alineación', 'Producto rayado', 'Producto sucio',
     'Variación en el tono', 'Tonos diferentes entre productos', 'Productos decolorado', 'Tela motosa',
     'Tela o madera diferente', 'Producto con mal olor', 'Producto con hongos, insectos, humedad',
     'Desiste de la garantía', 'Cambio de patas', 'Golpes y rayones', 'Enfermedad en madera', 'Descosidos'
   ].freeze
+
+  # nombres corregidos despues de sembrados: conservan el codigo con que nacieron
+  # para no duplicar la fila en las cuentas que ya los tienen.
+  CODIGOS_HEREDADOS = { 'Chapilla levantada' => 'chapilla_leventada' }.freeze
 
   # los 7 estados de producto de la maquina de estados (insumos del Sprint 3,
   # lista del 19/08): el septimo es "Garantía negada", terminal desde el
@@ -142,6 +147,16 @@ class Helic3::Catalogo::SeederService
     { clave: 'umbral_confianza_agente', valor: '85', unidad: 'porcentaje' },
     { clave: 'exigir_direccion_confirmada', valor: 'true', unidad: 'booleano' },
     { clave: 'mostrar_solo_ticket_garantia', valor: 'true', unidad: 'booleano' },
+    # ERP-14: vigencia del cache del ERP (helic3_erp_consultas). Editable desde el panel.
+    { clave: 'erp_cache_horas', valor: '24', unidad: 'cantidad' },
+    # ERP-05: meses hacia atras que se traen compras del ERP. Valor de negocio (se amarra al
+    # periodo de garantia), editable desde el panel; lo lee el cache por cuenta.
+    { clave: 'erp_meses_compras', valor: '12', unidad: 'meses' },
+    # ERP-06/T2: ventana en la que una PQR recien respondida AUN bloquea una nueva
+    # radicacion en el mismo hilo (cubre el doble expediente agente radica ->
+    # resuelve -> radica). No existe la unidad "minutos" en UNIDADES, se usa
+    # "cantidad" igual que erp_cache_horas. La lee Helic3::Casos::ExpedienteVigente.
+    { clave: 'ventana_doble_radicacion_minutos', valor: '10', unidad: 'cantidad' },
     # H3A-12: bandera del runner de agentes editables. Apagada por defecto (L-09).
     # Se siembra aqui para que se pueda PRENDER desde el panel (update del parametro),
     # sin un INSERT por consola. La lee Helic3::Agents::FeatureFlag.
@@ -320,7 +335,7 @@ class Helic3::Catalogo::SeederService
     return unless tabla_lista?(modelo)
 
     nombres.each_with_index do |nombre, indice|
-      sembrar_fila(modelo, codigo_de(nombre), nombre: nombre, posicion: indice)
+      sembrar_fila(modelo, CODIGOS_HEREDADOS.fetch(nombre) { codigo_de(nombre) }, nombre: nombre, posicion: indice)
     end
   end
 

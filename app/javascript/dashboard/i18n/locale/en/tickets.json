@@ -75,8 +75,6 @@
         "TIPO_PH": "Select a type",
         "MOTIVO": "Reason",
         "MOTIVO_PH": "Select a reason",
-        "DETALLE": "Typified detail",
-        "DETALLE_PH": "Select a detail",
         "DESCRIPCION": "Request description",
         "DESCRIPCION_PH": "Describe what the customer requests and what happened with the product.",
         "RESPONSABLE": "Assignee",
@@ -106,7 +104,15 @@
         "TELEFONO": "Phone",
         "TELEFONO_PH": "Contact number",
         "CORREO": "Email",
-        "CORREO_PH": "email{'@'}example.com"
+        "CORREO_PH": "email{'@'}example.com",
+        "CONSULTAR_SIESA": "Query ERP",
+        "RECONSULTAR": "Query again",
+        "BADGE_SIESA": "ERP",
+        "BADGE_SIN_DATO": "Not provided by ERP",
+        "ERP_ENCONTRADO": "Customer found in ERP",
+        "ERP_NO_ENCONTRADO": "Not in ERP: fill in the data manually",
+        "ERP_NO_DISPONIBLE": "ERP is not responding now; you can continue manually",
+        "ERP_CEDULA_INVALIDA": "Check the ID number"
       },
       "COMPRA": {
         "TITLE": "Purchase and product",
@@ -116,13 +122,19 @@
         "PRODUCTO": "Product",
         "PRODUCTO_PH": "Product name",
         "REFERENCIA": "Reference",
-        "REFERENCIA_PH": "Product reference or code"
+        "REFERENCIA_PH": "Product reference or code",
+        "CENTRO": "Operation center",
+        "CENTRO_PH": "Branch or operation center of the purchase",
+        "SELECTOR_TITLE": "Invoices in ERP",
+        "SELECTOR_HINT": "Choose the invoice and one or more products being claimed. If they are not listed, type them below.",
+        "SELECTOR_ELEGIR": "Choose",
+        "SELECTOR_ELEGIDO": "Chosen",
+        "SELECTOR_CANT": "Qty: {n}"
       },
       "DIRECCION": {
-        "TITLE": "Current address",
-        "CIUDAD": "Current city",
+        "CIUDAD": "City",
         "CIUDAD_PH": "City where the product is",
-        "DIRECCION": "Current address",
+        "DIRECCION": "Address",
         "DIRECCION_PH": "Address, neighborhood and details"
       },
       "RESUMEN": {
@@ -174,7 +186,14 @@
         "ALL_TYPES": "All types",
         "ALL_STAGES": "All stages",
         "ALL_ASSIGNEES": "All assignees",
-        "OVERDUE": "Overdue only"
+        "OVERDUE": "Overdue only",
+        "LABEL": "Filter",
+        "CATEGORY": "Category",
+        "TYPE": "Type",
+        "WARRANTY": "Warranty",
+        "ASSIGNEE": "Assignee",
+        "CLEAR": "Clear filters",
+        "REMOVE": "Remove {filter} filter"
       },
       "COLUMNS": {
         "CLIENT": "Client",
@@ -184,7 +203,8 @@
         "CLOCK": "Due date",
         "ASSIGNEE": "Assignee",
         "MOTIVE": "Motive",
-        "WARRANTY": "Warranty"
+        "WARRANTY": "Warranty",
+        "STAGE_PQR": "PQR stage"
       },
       "CLOCK": {
         "FROZEN": "Frozen",
@@ -205,7 +225,28 @@
       },
       "NEW": "New PQR",
       "EXPORT": "Export",
-      "EXPORT_DISABLED": "Export is coming in a future release"
+      "EXPORT_DISABLED": "Export is coming in a future release",
+      "WARRANTY_STATE": {
+        "IN_PROGRESS": "In progress",
+        "FINISHED": "Finished",
+        "NO_PROCESS": "No process",
+        "SUMMARY": "{numero} · {estado}"
+      },
+      "SORT": {
+        "ASC": "Lowest to highest",
+        "DESC": "Highest to lowest",
+        "DEFAULT": "Default",
+        "ARIA": "Sort by {column}"
+      },
+      "WARRANTY_FILTER": {
+        "STATE": "Warranty status",
+        "PROCESS": "Current process",
+        "ALL": "All",
+        "IN_PROGRESS": "In progress",
+        "FINISHED": "Finished",
+        "NONE": "No warranty",
+        "ALL_PROCESSES": "All"
+      }
     },
     "AGENT_INBOX": {
       "TITLE": "Agent inbox",
@@ -270,6 +311,7 @@
         "DETALLES_TIPIFICADOS": "Typified detail",
         "MOTIVOS_GARANTIA": "Warranty motives",
         "PROCESOS_GARANTIA": "Warranty processes",
+        "MOTIVOS_DEVOLUCION": "Return motives",
         "COBERTURAS_CIUDAD": "City coverage",
         "PARAMETROS": "Parameters",
         "FORMATOS": "Formats",
@@ -280,7 +322,8 @@
       "INACTIVE": "Inactive",
       "GROUPS": {
         "PQR": "PQR",
-        "GARANTIA": "Warranty"
+        "GARANTIA": "Warranty",
+        "DEVOLUCION": "Return"
       },
       "DESC": {
         "CATEGORIAS": "First-level classification; decides whether the case is a real PQR before the SIC.",
@@ -291,6 +334,7 @@
         "DETALLES_TIPIFICADOS": "Standalone catalog of details; not tied to the motive.",
         "MOTIVOS_GARANTIA": "What happened to the product; can drive a date-based assignment rule.",
         "PROCESOS_GARANTIA": "Milestones within the same business-day budget; they do not reset the clock.",
+        "MOTIVOS_DEVOLUCION": "The underlying reason for the return (detail and process are reused from warranty).",
         "COBERTURAS_CIUDAD": "With an in-house technician the warranty starts with a visit; otherwise, with pickup.",
         "PARAMETROS": "Operational times and thresholds of the module.",
         "FORMATOS": ".docx templates for the warranty formats.",
@@ -353,6 +397,30 @@
       "REACTIVADO": "Format reactivated",
       "DESACTIVADO_BADGE": "Deactivated"
     },
+    "ACTIVIDAD": {
+      "NEW_TITLE": "New activity",
+      "ADD": "Add",
+      "CHAR_COUNT": "{n} / {max}",
+      "TITLE_LABEL": "Title *",
+      "TITLE_PLACEHOLDER": "E.g. Call the customer to schedule a visit",
+      "TITLE_TOO_LONG": "The title can't exceed 120 characters",
+      "DETAIL_LABEL": "Detail *",
+      "DETAIL_PLACEHOLDER": "What was done or agreed with the customer",
+      "AUTHOR_NOTE": "It's logged with your name and the current date and time.",
+      "SAVED": "Activity added",
+      "ERROR": "The activity could not be added"
+    },
+    "GARANTIA_CIERRE": {
+      "TITLE": "Finish warranty",
+      "TITLE_ADD": "Add closing note",
+      "TITLE_EDIT": "Edit closing note",
+      "HINT": "This change closes the warranty. Leave a note on how the case ended.",
+      "LABEL": "Closing note *",
+      "PLACEHOLDER": "E.g. The backrest was repaired at the factory and delivered on Nov 16; the customer signed off.",
+      "CONFIRM": "Finish warranty",
+      "SAVED": "Note saved",
+      "ERROR": "The note could not be saved"
+    },
     "DETAIL": {
       "TITLE": "Case detail",
       "NOT_FOUND": "Case not found",
@@ -407,6 +475,14 @@
       "ACT_BY_AGENT": "AI agent",
       "ACT_BY_TEAM": "Only Home team",
       "SIN_CORREO_NOTICE": "This client has no email on file (neither in the case data nor in the conversation contact): advancing a warranty process won't be able to notify them automatically.",
+      "ACT_FORMATO_GENERADO": "Form generated",
+      "ACT_ETAPA_CAMBIADA": "Stage changed",
+      "ACT_GARANTIA_FINALIZADA": "Warranty finished",
+      "ACTIVITY_COUNT": "· {n}",
+      "ACTIVITY_EMPTY": "No activity yet. Use + to log a follow-up.",
+      "ACTIVITY_FOLLOW_UP": "Follow-up",
+      "ACTIVITY_SHOW_ALL": "See all {n} activities",
+      "ACTIVITY_SHOW_LESS": "See less",
       "PRODUCTS": "Products",
       "TIMELINE": "Process line",
       "STEP_TERMINAL": "Closes",
@@ -482,17 +558,41 @@
       "ADVANCED_SIN_CORREO": "Process updated. The client has no email on file, so they won't be notified automatically.",
       "ERROR": "There was an error advancing the process",
       "PROCESS_PLACEHOLDER": "Change process",
+      "PROCESS_LABEL": "Warranty process",
+      "OBS_BLOCK_TITLE": "Closing note",
+      "OBS_EDIT": "Edit",
+      "OBS_META": "{autor} · {fecha}",
+      "OBS_NONE_TITLE": "No closing note",
+      "OBS_NONE_HINT": "This warranty was closed before the note became required.",
+      "OBS_ADD": "Add note",
       "FORM": {
         "TITLE": "Open warranty",
         "CONFIRM": "Open warranty",
-        "CITY": "Coverage city",
+        "HEADER_PQR": "PQR {radicado}",
+        "SECTION_COVERAGE": "Coverage",
+        "CITY": "Coverage city *",
         "CITY_PLACEHOLDER": "Select the city",
-        "PRODUCT": "Product {n}",
-        "PRODUCT_NAME": "Product name",
+        "CITY_HELP_TECH": "In-house technician: the warranty starts at {proceso}",
+        "CITY_HELP_NO_TECH": "No in-house technician: the warranty starts at {proceso}",
+        "SECTION_PRODUCTS": "Products under warranty ({n})",
+        "FROM_PQR": "From the PQR",
+        "MANUAL": "Added manually",
+        "REF": "Ref. {ref}",
+        "REMOVE": "Remove",
+        "PRODUCT_NAME": "Product name *",
+        "PRODUCT_NAME_PLACEHOLDER": "E.g. Modular Sofa",
         "PRODUCT_REF": "Reference (optional)",
-        "MOTIVE": "Warranty reason",
-        "DETAIL": "Typified detail",
-        "ADD_PRODUCT": "Add product",
+        "MOTIVE": "Warranty reason *",
+        "MOTIVE_PLACEHOLDER": "Select the reason",
+        "DETAIL": "Typified detail *",
+        "DETAIL_PLACEHOLDER": "Select the detail",
+        "ADD_PRODUCT": "Add another product",
+        "SUMMARY_ONE": "1 warranty will be opened with 1 product",
+        "SUMMARY_OTHER": "1 warranty will be opened with {n} products",
+        "MISSING_DETAIL": "Missing detail in product {n}",
+        "MISSING_CITY": "The coverage city is missing",
+        "MISSING_NAME": "The name is missing in product {n}",
+        "MISSING_MOTIVE": "The reason is missing in product {n}",
         "ERROR": "The warranty could not be opened"
       }
     },
@@ -503,6 +603,20 @@
       "EDIT": "Edit",
       "SAVE": "Save",
       "CANCEL": "Cancel",
+      "SIN_OBSERVACION": "No observation",
+      "DETAIL_PLACEHOLDER": "Select the detail",
+      "VIGENCIA": {
+        "DENTRO_TITLE": "Full warranty coverage",
+        "DENTRO_TAG": "Under warranty",
+        "FUERA_TITLE": "Warranty applies only for wood disease",
+        "FUERA_TAG": "Out of warranty",
+        "SIN_FECHA_TITLE": "Cannot validate the warranty period",
+        "SIN_FECHA_TEXT": "The purchase date is missing. Add it with Edit to know whether the case is within the warranty period.",
+        "SIN_FECHA_TAG": "Not validated",
+        "AMPARO_HASTA": "Warranty until {hasta}",
+        "RADICADO": "Filed on {fecha}",
+        "SIN_FECHA_SUB": "Without a date the warranty cannot be calculated"
+      },
       "SOURCE": {
         "IA": "AI",
         "ERP": "ERP",
@@ -520,7 +634,9 @@
         "FACTURA_FECHA": "Purchase date",
         "PRODUCTO_NOMBRE": "Product",
         "PRODUCTO_REFERENCIA": "Reference",
-        "DETALLE": "Detail"
+        "CENTRO_OPERACION": "Operation center",
+        "DETALLE": "Detail",
+        "OBSERVACION": "Observation"
       }
     },
     "RESOLVER": {
@@ -547,6 +663,12 @@
       "FORMATO_LABEL": "Format",
       "SUGERIDO": "Suggested",
       "SIN_PLANTILLA": "No active template",
+      "PRODUCTO_SECCION": "Product data for this format",
+      "PRODUCTO_LABEL": "Product name",
+      "PRODUCTO_ORIGINAL_LABEL": "Original product (the one the customer has)",
+      "DESCRIPCION_LABEL": "Description",
+      "PRODUCTO_NUEVO_LABEL": "New product",
+      "SOLO_ESTE_DOC": "For this document only: the PQR product does not change.",
       "FALTANTES_TITLE": "Missing data in the case sheet:",
       "SIN_GARANTIA": "This case has no warranty; there are no formats to generate.",
       "GUARDADO": "Format generated and saved to the case file",

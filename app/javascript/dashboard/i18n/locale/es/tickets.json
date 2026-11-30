@@ -75,8 +75,6 @@
         "TIPO_PH": "Selecciona un tipo",
         "MOTIVO": "Motivo",
         "MOTIVO_PH": "Selecciona un motivo",
-        "DETALLE": "Detalle tipificado",
-        "DETALLE_PH": "Selecciona un detalle",
         "DESCRIPCION": "Descripción de la solicitud",
         "DESCRIPCION_PH": "Describe qué solicita el cliente y qué ocurrió con el producto.",
         "RESPONSABLE": "Responsable",
@@ -106,7 +104,15 @@
         "TELEFONO": "Teléfono",
         "TELEFONO_PH": "Número de contacto",
         "CORREO": "Correo electrónico",
-        "CORREO_PH": "correo{'@'}ejemplo.com" 
+        "CORREO_PH": "correo{'@'}ejemplo.com",
+        "CONSULTAR_SIESA": "Consultar ERP",
+        "RECONSULTAR": "Volver a consultar",
+        "BADGE_SIESA": "ERP",
+        "BADGE_SIN_DATO": "El ERP no lo trae",
+        "ERP_ENCONTRADO": "Cliente encontrado en el ERP",
+        "ERP_NO_ENCONTRADO": "No está en el ERP: llena los datos a mano",
+        "ERP_NO_DISPONIBLE": "El ERP no responde ahora; puedes seguir a mano",
+        "ERP_CEDULA_INVALIDA": "Revisa la cédula"
       },
       "COMPRA": {
         "TITLE": "Compra y producto",
@@ -116,13 +122,19 @@
         "PRODUCTO": "Producto",
         "PRODUCTO_PH": "Nombre del producto",
         "REFERENCIA": "Referencia",
-        "REFERENCIA_PH": "Referencia o código del producto"
+        "REFERENCIA_PH": "Referencia o código del producto",
+        "CENTRO": "Centro de operación",
+        "CENTRO_PH": "Sucursal o centro de operación de la compra",
+        "SELECTOR_TITLE": "Facturas en el ERP",
+        "SELECTOR_HINT": "Elige la factura y uno o más productos que reclama. Si no están en la lista, escríbelos abajo.",
+        "SELECTOR_ELEGIR": "Elegir",
+        "SELECTOR_ELEGIDO": "Elegido",
+        "SELECTOR_CANT": "Cant: {n}"
       },
       "DIRECCION": {
-        "TITLE": "Dirección actual",
-        "CIUDAD": "Ciudad actual",
+        "CIUDAD": "Ciudad",
         "CIUDAD_PH": "Ciudad donde está el producto",
-        "DIRECCION": "Dirección actual",
+        "DIRECCION": "Dirección",
         "DIRECCION_PH": "Dirección, barrio y complemento"
       },
       "RESUMEN": {
@@ -174,7 +186,14 @@
         "ALL_TYPES": "Todos los tipos",
         "ALL_STAGES": "Todas las etapas",
         "ALL_ASSIGNEES": "Todos los responsables",
-        "OVERDUE": "Solo vencidas"
+        "OVERDUE": "Solo vencidas",
+        "LABEL": "Filtrar",
+        "CATEGORY": "Categoría",
+        "TYPE": "Tipo",
+        "WARRANTY": "Garantía",
+        "ASSIGNEE": "Responsable",
+        "CLEAR": "Limpiar filtros",
+        "REMOVE": "Quitar filtro de {filter}"
       },
       "COLUMNS": {
         "CLIENT": "Cliente",
@@ -184,7 +203,8 @@
         "CLOCK": "Vencimiento",
         "ASSIGNEE": "Responsable",
         "MOTIVE": "Motivo",
-        "WARRANTY": "Garantía"
+        "WARRANTY": "Garantía",
+        "STAGE_PQR": "Etapa PQR"
       },
       "CLOCK": {
         "FROZEN": "Congelado",
@@ -205,7 +225,28 @@
       },
       "NEW": "Nueva PQR",
       "EXPORT": "Exportar",
-      "EXPORT_DISABLED": "Exportar llegará en una próxima entrega"
+      "EXPORT_DISABLED": "Exportar llegará en una próxima entrega",
+      "WARRANTY_STATE": {
+        "IN_PROGRESS": "En proceso",
+        "FINISHED": "Finalizada",
+        "NO_PROCESS": "Sin proceso",
+        "SUMMARY": "{numero} · {estado}"
+      },
+      "SORT": {
+        "ASC": "De menor a mayor",
+        "DESC": "De mayor a menor",
+        "DEFAULT": "Por defecto",
+        "ARIA": "Ordenar por {column}"
+      },
+      "WARRANTY_FILTER": {
+        "STATE": "Estado de la garantía",
+        "PROCESS": "Proceso actual",
+        "ALL": "Todas",
+        "IN_PROGRESS": "En proceso",
+        "FINISHED": "Finalizadas",
+        "NONE": "Sin garantía",
+        "ALL_PROCESSES": "Todos"
+      }
     },
     "AGENT_INBOX": {
       "TITLE": "Bandeja del agente",
@@ -270,6 +311,7 @@
         "DETALLES_TIPIFICADOS": "Detalle tipificado",
         "MOTIVOS_GARANTIA": "Motivos de garantía",
         "PROCESOS_GARANTIA": "Procesos de garantía",
+        "MOTIVOS_DEVOLUCION": "Motivos de devolución",
         "COBERTURAS_CIUDAD": "Cobertura por ciudad",
         "PARAMETROS": "Parámetros",
         "FORMATOS": "Formatos",
@@ -280,7 +322,8 @@
       "INACTIVE": "Inactiva",
       "GROUPS": {
         "PQR": "PQR",
-        "GARANTIA": "Garantía"
+        "GARANTIA": "Garantía",
+        "DEVOLUCION": "Devolución"
       },
       "DESC": {
         "CATEGORIAS": "Clasificación de primer nivel; decide si el caso es una PQR real frente a la SIC.",
@@ -291,6 +334,7 @@
         "DETALLES_TIPIFICADOS": "Catálogo autónomo de detalles; no cuelga del motivo.",
         "MOTIVOS_GARANTIA": "Qué pasó con el producto; puede activar una regla de asignación por fecha.",
         "PROCESOS_GARANTIA": "Hitos dentro del mismo presupuesto de días hábiles; no reinician el reloj.",
+        "MOTIVOS_DEVOLUCION": "El porqué de fondo de la devolución (detalle y proceso se reusan de garantía).",
         "COBERTURAS_CIUDAD": "Con técnico propio la garantía arranca en visita; sin técnico, en recolección.",
         "PARAMETROS": "Tiempos y umbrales de operación del módulo.",
         "FORMATOS": "Plantillas .docx de los formatos de garantía.",
@@ -353,6 +397,30 @@
       "REACTIVADO": "Formato reactivado",
       "DESACTIVADO_BADGE": "Desactivado"
     },
+    "ACTIVIDAD": {
+      "NEW_TITLE": "Nueva actividad",
+      "ADD": "Agregar",
+      "CHAR_COUNT": "{n} / {max}",
+      "TITLE_LABEL": "Título *",
+      "TITLE_PLACEHOLDER": "Ej. Llamada al cliente para agendar visita",
+      "TITLE_TOO_LONG": "El título no puede pasar de 120 caracteres",
+      "DETAIL_LABEL": "Detalle *",
+      "DETAIL_PLACEHOLDER": "Qué se hizo o se acordó con el cliente",
+      "AUTHOR_NOTE": "Se registra con tu nombre y la fecha y hora de este momento.",
+      "SAVED": "Actividad agregada",
+      "ERROR": "No se pudo agregar la actividad"
+    },
+    "GARANTIA_CIERRE": {
+      "TITLE": "Finalizar garantía",
+      "TITLE_ADD": "Agregar observación de finalización",
+      "TITLE_EDIT": "Editar observación de finalización",
+      "HINT": "Este cambio cierra la garantía. Deja la observación de cómo terminó el caso.",
+      "LABEL": "Observación de finalización *",
+      "PLACEHOLDER": "Ej. Se reparó el espaldar en fábrica y se entregó al cliente el 16-nov; el cliente firmó conformidad.",
+      "CONFIRM": "Finalizar garantía",
+      "SAVED": "Observación guardada",
+      "ERROR": "No se pudo guardar la observación"
+    },
     "DETAIL": {
       "TITLE": "Detalle del expediente",
       "NOT_FOUND": "No se encontró el expediente",
@@ -407,6 +475,14 @@
       "ACT_BY_AGENT": "Agente IA",
       "ACT_BY_TEAM": "Equipo Only Home",
       "SIN_CORREO_NOTICE": "Este cliente no tiene un correo registrado (ni en los datos del caso ni en el contacto de la conversación): avanzar un proceso de garantía no va a poder notificarle automáticamente.",
+      "ACT_FORMATO_GENERADO": "Formato generado",
+      "ACT_ETAPA_CAMBIADA": "Etapa cambiada",
+      "ACT_GARANTIA_FINALIZADA": "Garantía finalizada",
+      "ACTIVITY_COUNT": "· {n}",
+      "ACTIVITY_EMPTY": "Aún no hay actividad. Usa + para registrar un seguimiento.",
+      "ACTIVITY_FOLLOW_UP": "Seguimiento",
+      "ACTIVITY_SHOW_ALL": "Ver las {n} actividades",
+      "ACTIVITY_SHOW_LESS": "Ver menos",
       "PRODUCTS": "Productos",
       "TIMELINE": "Línea de proceso",
       "STEP_TERMINAL": "Cierra",
@@ -482,17 +558,41 @@
       "ADVANCED_SIN_CORREO": "Proceso actualizado. El cliente no tiene un correo registrado; no se le podrá notificar automáticamente.",
       "ERROR": "Hubo un error al avanzar el proceso",
       "PROCESS_PLACEHOLDER": "Cambiar proceso",
+      "PROCESS_LABEL": "Proceso de garantía",
+      "OBS_BLOCK_TITLE": "Observación de finalización",
+      "OBS_EDIT": "Editar",
+      "OBS_META": "{autor} · {fecha}",
+      "OBS_NONE_TITLE": "Sin observación de finalización",
+      "OBS_NONE_HINT": "Esta garantía se cerró antes de que la observación fuera obligatoria.",
+      "OBS_ADD": "Agregar observación",
       "FORM": {
         "TITLE": "Abrir garantía",
         "CONFIRM": "Abrir garantía",
-        "CITY": "Ciudad de cobertura",
+        "HEADER_PQR": "PQR {radicado}",
+        "SECTION_COVERAGE": "Cobertura",
+        "CITY": "Ciudad de cobertura *",
         "CITY_PLACEHOLDER": "Selecciona la ciudad",
-        "PRODUCT": "Producto {n}",
-        "PRODUCT_NAME": "Nombre del producto",
+        "CITY_HELP_TECH": "Con técnico propio: la garantía arranca en {proceso}",
+        "CITY_HELP_NO_TECH": "Sin técnico propio: la garantía arranca en {proceso}",
+        "SECTION_PRODUCTS": "Productos en garantía ({n})",
+        "FROM_PQR": "Desde la PQR",
+        "MANUAL": "Agregado manualmente",
+        "REF": "Ref. {ref}",
+        "REMOVE": "Quitar",
+        "PRODUCT_NAME": "Nombre del producto *",
+        "PRODUCT_NAME_PLACEHOLDER": "Ej. Sofá Modular",
         "PRODUCT_REF": "Referencia (opcional)",
-        "MOTIVE": "Motivo de garantía",
-        "DETAIL": "Detalle tipificado",
-        "ADD_PRODUCT": "Agregar producto",
+        "MOTIVE": "Motivo de garantía *",
+        "MOTIVE_PLACEHOLDER": "Selecciona el motivo",
+        "DETAIL": "Detalle tipificado *",
+        "DETAIL_PLACEHOLDER": "Selecciona el detalle",
+        "ADD_PRODUCT": "Agregar otro producto",
+        "SUMMARY_ONE": "Se abrirá 1 garantía con 1 producto",
+        "SUMMARY_OTHER": "Se abrirá 1 garantía con {n} productos",
+        "MISSING_DETAIL": "Falta el detalle en el producto {n}",
+        "MISSING_CITY": "Falta la ciudad de cobertura",
+        "MISSING_NAME": "Falta el nombre en el producto {n}",
+        "MISSING_MOTIVE": "Falta el motivo en el producto {n}",
         "ERROR": "No se pudo abrir la garantía"
       }
     },
@@ -503,6 +603,20 @@
       "EDIT": "Editar",
       "SAVE": "Guardar",
       "CANCEL": "Cancelar",
+      "SIN_OBSERVACION": "Sin observación",
+      "DETAIL_PLACEHOLDER": "Selecciona el detalle",
+      "VIGENCIA": {
+        "DENTRO_TITLE": "Cubre garantía completa",
+        "DENTRO_TAG": "En garantía",
+        "FUERA_TITLE": "Cumple garantía exclusivamente por enfermedad en madera",
+        "FUERA_TAG": "Fuera de garantía",
+        "SIN_FECHA_TITLE": "No se puede validar el tiempo de garantía",
+        "SIN_FECHA_TEXT": "Falta la fecha de compra. Regístrala con Editar para saber si el caso está dentro del amparo de garantía.",
+        "SIN_FECHA_TAG": "Sin validar",
+        "AMPARO_HASTA": "Amparo hasta el {hasta}",
+        "RADICADO": "Radicado el {fecha}",
+        "SIN_FECHA_SUB": "Sin fecha no se calcula el amparo"
+      },
       "SOURCE": {
         "IA": "IA",
         "ERP": "ERP",
@@ -520,7 +634,9 @@
         "FACTURA_FECHA": "Fecha de compra",
         "PRODUCTO_NOMBRE": "Producto",
         "PRODUCTO_REFERENCIA": "Referencia",
-        "DETALLE": "Detalle"
+        "CENTRO_OPERACION": "Centro de operación",
+        "DETALLE": "Detalle",
+        "OBSERVACION": "Observación"
       }
     },
     "RESOLVER": {
@@ -547,6 +663,12 @@
       "FORMATO_LABEL": "Formato",
       "SUGERIDO": "Sugerido",
       "SIN_PLANTILLA": "Sin plantilla activa",
+      "PRODUCTO_SECCION": "Datos del producto para este formato",
+      "PRODUCTO_LABEL": "Nombre del producto",
+      "PRODUCTO_ORIGINAL_LABEL": "Producto original (el que tiene el cliente)",
+      "DESCRIPCION_LABEL": "Descripción",
+      "PRODUCTO_NUEVO_LABEL": "Producto nuevo",
+      "SOLO_ESTE_DOC": "Solo para este documento: el producto de la PQR no cambia.",
       "FALTANTES_TITLE": "Faltan datos en la ficha:",
       "SIN_GARANTIA": "Este caso no tiene garantía; no hay formatos para generar.",
       "GUARDADO": "Formato generado y guardado en el expediente",

@@ -347,6 +347,8 @@ Rails.application.routes.draw do
               end
               resource :resolucion, only: [:create], controller: 'resoluciones'
               resource :datos, only: [:update], controller: 'datos'
+              # ACT-01: seguimiento que registra una persona (titulo + detalle).
+              resources :actividades, only: [:create], controller: 'actividades'
               resources :documentos, only: [:index, :create], controller: 'documentos'
               # FMT-04: generar formatos desde el expediente. index = formatos con
               # plantilla activa + items con su sugerido y marcadores vacios;
@@ -357,8 +359,13 @@ Rails.application.routes.draw do
             end
             resources :garantias, only: [] do
               resources :items, only: [:update], controller: 'garantia_items'
+              # GAR-08: anexar/corregir la observacion de una garantia ya cerrada.
+              member { patch :observacion }
             end
             resource :catalogos, only: [:show]
+            # ERP-08/15: en una sola consulta, el cliente y sus facturas+productos para el
+            # wizard de PQR manual. El constraint deja pasar cedulas con puntos/guiones.
+            get 'erp/clientes/:cedula', to: 'erp_clientes#show', constraints: { cedula: %r{[^/]+} }
             # H3A-03: catalogo fijo de herramientas + reglas duras (solo lectura),
             # para que el panel de Agentes IA no duplique lo que vive en codigo.
             # Va ANTES del resources :agentes para que 'catalogo' no lo capture #show.
@@ -380,9 +387,28 @@ Rails.application.routes.draw do
             # Contadores livianos del rail (VIS-05): solo dos numeros con COUNT, sin
             # traer registros ni pisar el estado de la bandeja.
             get 'pqr/contadores', to: 'pqr#contadores'
-            # Indicadores (IND-01): lo que hoy se consulta en el Dash CX externo,
+            # Indicadores (IND-01/IND-02): lo que hoy se consulta en el Dash CX externo,
             # calculado con las tablas propias del modulo. Una ruta por pestana.
             get 'indicadores/garantias', to: 'indicadores#garantias'
+            # Detalle de clientes y casos (mockup v12): paginado, se pide aparte
+            # de la ruta de arriba para no recalcular los agregados en cada pagina.
+            get 'indicadores/garantias/casos', to: 'indicadores#garantias_casos'
+            get 'indicadores/pqr', to: 'indicadores#pqr'
+            get 'indicadores/todas', to: 'indicadores#todas'
+            get 'indicadores/devoluciones', to: 'indicadores#devoluciones'
+            get 'indicadores/devoluciones/casos', to: 'indicadores#devoluciones_casos'
+            # Descarga a Excel (IND-05): la misma tabla, con los mismos filtros,
+            # en CSV. Accion propia (no format: :csv sobre la de arriba) para no
+            # mezclar la respuesta jbuilder con el armado de filas del CSV.
+            # Segmento propio ('.../csv', no '....csv'): un sufijo .csv choca con
+            # el (.:format) implicito de la ruta de arriba y nunca llega aqui.
+            get 'indicadores/garantias/csv', to: 'indicadores#garantias_csv'
+            get 'indicadores/pqr/csv', to: 'indicadores#pqr_csv'
+            get 'indicadores/devoluciones/csv', to: 'indicadores#devoluciones_csv'
+            # Carga de Datos (IND-03, parcial): solo administradores.
+            get    'cargas',     to: 'cargas#index'
+            post   'cargas',     to: 'cargas#create'
+            delete 'cargas/:id', to: 'cargas#destroy'
             # Administracion de catalogos y parametros (ADM-01): lectura para
             # agentes, escritura solo administradores. El :tipo elige el catalogo.
             namespace :admin do
@@ -833,6 +859,21 @@ Rails.application.routes.draw do
 
       # resources that doesn't appear in primary navigation in super admin
       resources :account_users, only: [:new, :create, :show, :destroy]
+    end
+    # MIG-02: la pantalla de migración de garantías de Helic3. Controlador propio
+    # (Helic3::SuperAdmin::MigracionesController) porque tiene acciones (subir,
+    # simular, confirmar, vaciar), a diferencia de Agentes IA/ERP que solo editan config.
+    # Va bajo /helic3-admin (NO /super_admin) para que administrate no la tome como un
+    # recurso de su menú; la autenticación la da el controlador, no la ruta.
+    scope 'helic3-admin', module: 'helic3/super_admin', as: 'helic3_admin' do
+      resources :migraciones, only: %i[index show create destroy] do
+        member do
+          post :simular
+          post :confirmar
+          post :revertir
+        end
+        collection { post :vaciar }
+      end
     end
     authenticated :super_admin do
       mount Sidekiq::Web => '/monitoring/sidekiq'

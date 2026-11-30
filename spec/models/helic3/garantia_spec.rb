@@ -84,6 +84,52 @@ RSpec.describe Helic3::Garantia, type: :model do
     expect(garantia.reload.proceso_visible).to eq(visita)
   end
 
+  # BAN-03: la bandeja muestra el proceso tambien cuando la garantia ya cerro.
+  describe '#proceso_actual y .sql_proceso_actual' do
+    # la regla en SQL debe dar exactamente lo mismo que la de Ruby
+    def proceso_en_sql(garantia)
+      id = described_class.where(id: garantia.id).pick(Arel.sql(described_class.sql_proceso_actual))
+      id && Helic3::Catalogo::ProcesoGarantia.find(id)
+    end
+
+    it 'con productos pendientes es el proceso_visible (el mas atrasado)' do
+      garantia, cama, nochero = crear_garantia_con('Cama', 'Nochero')
+      cama.avanzar_a!(reparacion)
+      nochero.avanzar_a!(visita)
+
+      expect(garantia.reload.proceso_actual).to eq(visita)
+      expect(proceso_en_sql(garantia)).to eq(visita)
+    end
+
+    it 'un producto resuelto no cuenta mientras otro siga en proceso' do
+      garantia, cama, nochero = crear_garantia_con('Cama', 'Nochero')
+      cama.avanzar_a!(reparacion)
+      nochero.avanzar_a!(negada)
+
+      expect(garantia.reload.proceso_actual).to eq(reparacion)
+      expect(proceso_en_sql(garantia)).to eq(reparacion)
+    end
+
+    it 'cerrada: es el terminal del ultimo producto que resolvio (proceso_visible queda nil)' do
+      garantia, cama, nochero = crear_garantia_con('Cama', 'Nochero')
+      travel_to(2.days.ago) { cama.avanzar_a!(entrega) }
+      nochero.avanzar_a!(negada)
+      garantia.cerrar!
+
+      expect(garantia.reload.proceso_visible).to be_nil
+      expect(garantia.proceso_actual).to eq(negada)
+      expect(proceso_en_sql(garantia)).to eq(negada)
+    end
+
+    it 'un producto pendiente sin proceso deja el proceso en nil, igual que proceso_visible' do
+      garantia, cama, _nochero = crear_garantia_con('Cama', 'Nochero')
+      cama.avanzar_a!(visita)
+
+      expect(garantia.reload.proceso_actual).to be_nil
+      expect(proceso_en_sql(garantia)).to be_nil
+    end
+  end
+
   it 'el consecutivo arranca desde la semilla configurada, no desde 1 por defecto' do
     Helic3::Catalogo::Parametro.create!(account: account, clave: 'radicado_garantia_inicio',
                                         valor: '5000', unidad: 'cantidad')
@@ -116,6 +162,23 @@ RSpec.describe Helic3::Garantia, type: :model do
     parametros = Helic3::ParametrosGarantia.new(total_dias: 30, umbral_verde: 15, umbral_amarillo: 5)
     estado = garantia.presupuesto(parametros: parametros).estado
     expect(estado).to include(:consumidos, :saldo, :fecha_etapa_vigente, :semaforo)
+  end
+
+  it 'congela el reloj del presupuesto cuando la garantia ya esta cerrada' do
+    parametros = Helic3::ParametrosGarantia.new(total_dias: 30, umbral_verde: 15, umbral_amarillo: 5)
+    garantia, = crear_garantia_con('Cama')
+    # abierta y cerrada en fechas fijas del pasado (horario de oficina: sin borde de zona)
+    garantia.update_columns(abierta_at: Time.utc(2026, 2, 2, 15), cerrada_at: Time.utc(2026, 2, 11, 15))
+
+    consumidos = garantia.presupuesto(parametros: parametros).consumidos
+
+    calendario = Helic3::CalendarioHabil.new
+    congelado = calendario.dias_habiles_entre(Date.new(2026, 2, 2), Date.new(2026, 2, 11))
+    hasta_hoy = calendario.dias_habiles_entre(Date.new(2026, 2, 2), Helic3::CalendarioHabil.hoy)
+
+    # el reloj se detiene en la fecha de cierre, no sigue corriendo hasta hoy
+    expect(consumidos).to eq(congelado)
+    expect(consumidos).to be < hasta_hoy
   end
 
   it 'rechaza un ticket o un catalogo de otra cuenta' do
