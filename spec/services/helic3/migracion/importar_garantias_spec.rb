@@ -91,6 +91,11 @@ RSpec.describe Helic3::Migracion::ImportarGarantias do
       it 'NO completa la fecha de compra desde el ERP (se queda como en el DataGrid)' do
         expect(datos.factura_fecha).to be_nil
       end
+
+      it 'usa la ciudad que trajo el ERP para la cobertura de la garantía' do
+        gar = Helic3::Ticket.find_by(account: account, display_id: 300).garantia
+        expect(gar.cobertura_ciudad).to eq(cob_cali)
+      end
     end
 
     it 'no consulta el ERP en la simulación (Siesa cobra y el rollback borraría el caché)' do
@@ -103,6 +108,12 @@ RSpec.describe Helic3::Migracion::ImportarGarantias do
              'Producto desajustado,,19/08/2026,SILLA,Caso,30280717,Pedro,Gomez,,,,FVE-00000900,,,Cedula de ciudadania'
       described_class.new(corrida: corrida, csv: "#{csv.chomp}\n#{otra}\n", simulacion: false).call
       expect(Helic3::Erp::Cache).to have_received(:consultar).once
+    end
+
+    it 'usa el nombre del ERP en el título cuando el DataGrid no trae nombre' do
+      sin_nombre = csv.sub(',Pedro,Gomez,', ',,,')
+      described_class.new(corrida: corrida, csv: sin_nombre, simulacion: false).call
+      expect(Helic3::Ticket.find_by(account: account, display_id: 300).title).to include('IGNORAR')
     end
   end
 

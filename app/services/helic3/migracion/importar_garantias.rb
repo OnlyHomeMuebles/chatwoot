@@ -60,10 +60,11 @@ class Helic3::Migracion::ImportarGarantias
       return registrar(caso, 'fallido', "garantía abierta con proceso '#{caso[:proceso]}' fuera de la Tabla 4 de MIG-01")
     end
 
+    fuentes_erp = completar_caso_desde_erp(caso)
     ids = {}
     Helic3::Ticket.transaction(requires_new: true) do
       ticket = crear_pqr(caso, consecutivo)
-      crear_ficha(ticket, caso)
+      crear_ficha(ticket, caso, fuentes_erp)
       garantia = crear_garantia(ticket, caso)
       crear_actividad(ticket, caso)
       fijar_numeros(ticket, garantia, consecutivo)
@@ -101,7 +102,7 @@ class Helic3::Migracion::ImportarGarantias
     )
   end
 
-  def crear_ficha(ticket, caso)
+  def crear_ficha(ticket, caso, fuentes_erp)
     campos = {
       cedula: caso[:cedula], cliente_nombre: caso[:cliente_nombre], cliente_telefono: caso[:telefono],
       cliente_email: caso[:correo], direccion: caso[:direccion], ciudad: caso[:ciudad],
@@ -110,9 +111,7 @@ class Helic3::Migracion::ImportarGarantias
       detalle_tipificado_id: @catalogos.detalle_para(caso[:productos].first[:detalle])&.id
     }.compact_blank
     campos[:factura_fecha] = parse_fecha(caso[:fecha_compra]) if caso[:fecha_compra].present?
-    fuentes = campos.keys.index_with { 'migracion' }
-
-    completar_desde_erp(caso, campos, fuentes)
+    fuentes = campos.keys.index_with { |campo| fuentes_erp.include?(campo) ? 'erp' : 'migracion' }
 
     ticket.create_datos!(
       account: @account,
@@ -121,13 +120,16 @@ class Helic3::Migracion::ImportarGarantias
     )
   end
 
-  # El ERP SOLO llena los datos del cliente que el DataGrid dejó vacíos (nombre,
-  # teléfono, correo, dirección, ciudad); nunca pisa lo que vino del DataGrid (Karen
-  # avisó que Siesa suele estar desactualizado). NO completa la fecha de compra (se
-  # queda la del DataGrid, "Fecha Última Compra") ni el producto.
-  CAMPOS_CLIENTE_ERP = {
-    cliente_nombre: :nombre, cliente_telefono: :telefono, cliente_email: :email,
-    direccion: :direccion, ciudad: :ciudad
+  # El ERP SOLO llena los datos del cliente que el DataGrid dejó vacíos; nunca pisa lo
+  # que vino del DataGrid (Karen avisó que Siesa suele estar desactualizado). NO completa
+  # la fecha de compra (se queda la del DataGrid) ni el producto. Cada entrada es:
+  # campo de la ficha => [clave en el caso, atributo del ERP].
+  CLIENTE_ERP = {
+    cliente_nombre: %i[cliente_nombre nombre],
+    cliente_telefono: %i[telefono telefono],
+    cliente_email: %i[correo email],
+    direccion: %i[direccion direccion],
+    ciudad: %i[ciudad ciudad]
   }.freeze
 
   # Consulta el ERP FUERA de la transacción del caso y NUNCA en simulación: Siesa cobra
@@ -148,26 +150,31 @@ class Helic3::Migracion::ImportarGarantias
     nil
   end
 
-  # Rellena los huecos del cliente con lo que trajo la pre-consulta (mapa por cédula).
-  # En simulación el mapa está vacío, así que no completa nada (y no se tocó a Siesa).
-  def completar_desde_erp(caso, campos, fuentes)
-    return if CAMPOS_CLIENTE_ERP.keys.all? { |campo| campos[campo].present? }
+  # Llena en el `caso` los datos del cliente que quedaron vacíos, con la pre-consulta del
+  # ERP. Se hace ANTES de crear la PQR y la garantía para que el título use el nombre y la
+  # cobertura use la ciudad que trajo el ERP. Devuelve las claves de la ficha que se
+  # llenaron desde el ERP (para marcarlas fuente 'erp'). En simulación el mapa está vacío
+  # → no llena nada.
+  def completar_caso_desde_erp(caso)
+    cliente = cliente_erp_de(caso)
+    return [] unless cliente
 
-    cedula = Helic3::Erp.normalizar_cedula(caso[:cedula]) if caso[:cedula].present?
-    resultado = cedula && @erp_por_cedula[cedula]
-    return unless resultado
+    llenados = CLIENTE_ERP.filter_map do |campo_ficha, (clave_caso, attr_erp)|
+      next if caso[clave_caso].present?
 
-    CAMPOS_CLIENTE_ERP.each { |campo, attr| completar(campos, fuentes, campo, resultado.cliente&.public_send(attr)) }
+      valor = cliente.public_send(attr_erp)
+      next if valor.blank?
 
-    desde_erp = fuentes.select { |_, fuente| fuente == 'erp' }.keys
-    caso[:ajustes] << "completados desde el ERP: #{desde_erp.join(', ')}" if desde_erp.any?
+      caso[clave_caso] = valor
+      campo_ficha
+    end
+    caso[:ajustes] << "completados desde el ERP: #{llenados.join(', ')}" if llenados.any?
+    llenados
   end
 
-  def completar(campos, fuentes, campo, valor)
-    return if campos[campo].present? || valor.blank?
-
-    campos[campo] = valor
-    fuentes[campo] = 'erp'
+  def cliente_erp_de(caso)
+    cedula = Helic3::Erp.normalizar_cedula(caso[:cedula]) if caso[:cedula].present?
+    (cedula && @erp_por_cedula[cedula])&.cliente
   end
 
   def crear_garantia(ticket, caso)
