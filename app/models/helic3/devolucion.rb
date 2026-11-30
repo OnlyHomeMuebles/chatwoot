@@ -77,11 +77,20 @@ class Helic3::Devolucion < ApplicationRecord
       fecha_inicio: abierta_at,
       plazo_etapa_vigente: proceso_visible&.plazo_dias_habiles || parametros.total_dias,
       parametros: parametros,
-      calendario: calendario
+      calendario: calendario,
+      hoy: fecha_corte_reloj
     )
   end
 
   private
+
+  # El reloj se detiene al cerrar la devolución (igual que Garantia, PR #183): desde
+  # cerrada_at ya no consume días. La fecha se lee en la zona de Colombia.
+  def fecha_corte_reloj
+    return Helic3::CalendarioHabil.hoy unless cerrada_at
+
+    cerrada_at.in_time_zone(Helic3::CalendarioHabil::ZONA).to_date
+  end
 
   def items_pendientes
     items.reject(&:resuelto?)

@@ -18,4 +18,16 @@ RSpec.describe Helic3::Devolucion, type: :model do
 
     expect(devolucion.presupuesto_dias_habiles).to eq(30)
   end
+
+  it 'congela el reloj del presupuesto cuando la devolución ya está cerrada' do
+    parametros = Helic3::ParametrosGarantia.new(total_dias: 30, umbral_verde: 15, umbral_amarillo: 5)
+    devolucion = described_class.create!(account: account, ticket: ticket)
+    devolucion.update!(abierta_at: Time.utc(2026, 2, 2, 15), cerrada_at: Time.utc(2026, 2, 11, 15))
+
+    consumidos = devolucion.presupuesto(parametros: parametros).consumidos
+
+    calendario = Helic3::CalendarioHabil.new
+    expect(consumidos).to eq(calendario.dias_habiles_entre(Date.new(2026, 2, 2), Date.new(2026, 2, 11)))
+    expect(consumidos).to be < calendario.dias_habiles_entre(Date.new(2026, 2, 2), Helic3::CalendarioHabil.hoy)
+  end
 end
