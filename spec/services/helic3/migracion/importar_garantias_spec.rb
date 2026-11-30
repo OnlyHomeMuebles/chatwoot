@@ -115,6 +115,15 @@ RSpec.describe Helic3::Migracion::ImportarGarantias do
       described_class.new(corrida: corrida, csv: sin_nombre, simulacion: false).call
       expect(Helic3::Ticket.find_by(account: account, display_id: 300).title).to include('IGNORAR')
     end
+
+    it 'si el ERP falla, la migración sigue con lo del DataGrid (no bloquea)' do
+      allow(Helic3::Erp::Cache).to receive(:consultar).and_raise(StandardError, 'Siesa caído')
+      described_class.new(corrida: corrida, csv: csv, simulacion: false).call
+
+      datos = Helic3::Ticket.find_by(account: account, display_id: 300).datos
+      expect(datos.cliente_nombre).to eq('Pedro Gomez') # lo del DataGrid
+      expect(datos.ciudad).to be_blank                  # el ERP no completó (falló)
+    end
   end
 
   describe 'migración real (simulacion: false)' do
