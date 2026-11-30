@@ -41,6 +41,7 @@ class Helic3::Migracion::ImportarGarantias
     return fallar!("faltan en catálogos: #{faltas.join(', ')}") if faltas.any?
 
     @totales = Hash.new(0)
+    @erp_por_cedula = preconsultar_erp
     subir_secuencias_antes
     @casos.each { |caso| migrar_uno(caso) }
     @secuencias.dejar_en_max
@@ -120,31 +121,46 @@ class Helic3::Migracion::ImportarGarantias
     )
   end
 
-  # Llena los datos del cliente y la fecha de compra que el DataGrid dejó vacíos,
-  # consultando el ERP por cédula (reusa Erp::Cache: cache por cédula + fallback; si
-  # Siesa falla, no bloquea la migración). SOLO rellena huecos, nunca pisa lo que vino
-  # del DataGrid (Karen avisó que Siesa suele estar desactualizado). El producto NO se
-  # completa: sin número de factura no se sabe cuál de las compras del cliente es la de
-  # esta garantía, y un producto equivocado es peor que "no registrado".
+  # El ERP SOLO llena los datos del cliente que el DataGrid dejó vacíos (nombre,
+  # teléfono, correo, dirección, ciudad); nunca pisa lo que vino del DataGrid (Karen
+  # avisó que Siesa suele estar desactualizado). NO completa la fecha de compra (se
+  # queda la del DataGrid, "Fecha Última Compra") ni el producto.
   CAMPOS_CLIENTE_ERP = {
     cliente_nombre: :nombre, cliente_telefono: :telefono, cliente_email: :email,
     direccion: :direccion, ciudad: :ciudad
   }.freeze
 
-  def completar_desde_erp(caso, campos, fuentes)
-    cedula = caso[:cedula].presence
-    return unless cedula
-    return if CAMPOS_CLIENTE_ERP.keys.all? { |campo| campos[campo].present? } && campos[:factura_fecha].present?
+  # Consulta el ERP FUERA de la transacción del caso y NUNCA en simulación: Siesa cobra
+  # por consulta y el rollback de la simulación borraría el caché. Una sola consulta por
+  # cédula única; si el ERP falla para una cédula, queda fuera del mapa y la migración
+  # sigue con lo del DataGrid.
+  def preconsultar_erp
+    return {} if @simulacion
 
-    resultado = Helic3::Erp::Cache.consultar(account: @account, cedula: Helic3::Erp.normalizar_cedula(cedula))
+    cedulas = @casos.filter_map { |caso| Helic3::Erp.normalizar_cedula(caso[:cedula]) if caso[:cedula].present? }.uniq
+    cedulas.index_with { |cedula| consultar_erp(cedula) }.compact
+  end
+
+  def consultar_erp(cedula)
+    Helic3::Erp::Cache.consultar(account: @account, cedula: cedula)
+  rescue StandardError => e
+    Rails.logger.warn("[Helic3][migracion] ERP no disponible para la cédula #{cedula}: #{e.message}")
+    nil
+  end
+
+  # Rellena los huecos del cliente con lo que trajo la pre-consulta (mapa por cédula).
+  # En simulación el mapa está vacío, así que no completa nada (y no se tocó a Siesa).
+  def completar_desde_erp(caso, campos, fuentes)
+    return if CAMPOS_CLIENTE_ERP.keys.all? { |campo| campos[campo].present? }
+
+    cedula = Helic3::Erp.normalizar_cedula(caso[:cedula]) if caso[:cedula].present?
+    resultado = cedula && @erp_por_cedula[cedula]
+    return unless resultado
+
     CAMPOS_CLIENTE_ERP.each { |campo, attr| completar(campos, fuentes, campo, resultado.cliente&.public_send(attr)) }
-    completar(campos, fuentes, :factura_fecha, fecha_compra_erp(caso, resultado.compras))
 
     desde_erp = fuentes.select { |_, fuente| fuente == 'erp' }.keys
     caso[:ajustes] << "completados desde el ERP: #{desde_erp.join(', ')}" if desde_erp.any?
-  rescue StandardError => e
-    # el ERP nunca bloquea la migración: sin él, la ficha queda con lo del DataGrid.
-    Rails.logger.warn("[Helic3][migracion] ERP no disponible para la cédula #{cedula}: #{e.message}")
   end
 
   def completar(campos, fuentes, campo, valor)
@@ -152,14 +168,6 @@ class Helic3::Migracion::ImportarGarantias
 
     campos[campo] = valor
     fuentes[campo] = 'erp'
-  end
-
-  # la fecha de la factura del caso (cruzada por número) o, si no viene número, la última compra
-  def fecha_compra_erp(caso, compras)
-    return if compras.blank?
-
-    cruzada = caso[:factura_numero].present? && compras.find { |f| f.numero == caso[:factura_numero] }
-    cruzada&.fecha || compras.filter_map(&:fecha).max
   end
 
   def crear_garantia(ticket, caso)
