@@ -40,7 +40,6 @@ class Helic3::Migracion::LectorDataGrid
   MOTIVO_POR_DEFECTO = 'Calidad - Producto Comprado'
   PROCESO_SIN_PROCESO = 'PQR FINALIZADA'
   PRODUCTO_SIN_REGISTRO = 'Producto no registrado en la migración'
-  ETAPAS_ABIERTAS = ['en gestion', 'nuevo'].freeze
 
   # Casos puntuales de MIG-01: el CSV los trae mal y el área confirmó su estado real.
   # Se aplican ANTES de las reglas generales, cada uno con su ajuste en el reporte.
@@ -101,7 +100,8 @@ class Helic3::Migracion::LectorDataGrid
     datos = {}
     @mapa_headers.each { |header, clave| datos[clave] = celda(fila[header]) }
     datos[:cedula] = sin_espacios(datos[:cedula])
-    datos[:telefono] = sin_espacios(datos[:telefono])
+    datos[:telefono] = limpiar_telefono(datos[:telefono])
+    datos[:correo] = limpiar_correo(datos[:correo])
     datos[:cruda] = fila.fields.map(&:to_s) # para detectar duplicados exactos
     datos
   end
@@ -116,6 +116,29 @@ class Helic3::Migracion::LectorDataGrid
 
   def sin_espacios(texto)
     texto&.gsub(/\s+/, '')
+  end
+
+  # Teléfono (regla 2.1): si la celda trae dos números (7+ dígitos cada uno), se guardan
+  # separados con " - "; un número partido por espacios se une; si no hay número
+  # reconocible, se deja el texto tal cual (incompleto o raro).
+  def limpiar_telefono(texto)
+    return nil if texto.blank?
+
+    grupos = texto.scan(/\d+/)
+    largos = grupos.select { |g| g.length >= 7 }
+    return largos.join(' - ') if largos.size >= 2
+    return grupos.join if largos.empty? && grupos.any?
+
+    largos.first || texto.strip
+  end
+
+  # Correo (regla 2.2): si la celda trae el mismo correo repetido, se deja uno solo; si
+  # trae varios distintos (o algo raro), se deja tal cual.
+  def limpiar_correo(texto)
+    return nil if texto.blank?
+
+    correos = texto.split(/[\s,;]+/).reject(&:blank?).uniq
+    correos.one? ? correos.first : texto.strip
   end
 
   # --- duplicados exactos ---
@@ -183,13 +206,9 @@ class Helic3::Migracion::LectorDataGrid
       caso[:ajustes] << "motivo vacío → #{MOTIVO_POR_DEFECTO}"
     end
 
-    abierta = ETAPAS_ABIERTAS.include?(normalizar(caso[:etapa_caso]))
-    if abierta && caso[:fecha_finalizacion].present?
-      caso[:fecha_finalizacion] = nil
-      caso[:ajustes] << 'fecha de finalización quitada (caso en gestión)'
-    end
+    resolver_estado!(caso)
 
-    if !abierta && caso[:proceso].blank?
+    if caso[:cerrada] && caso[:proceso].blank?
       caso[:proceso] = PROCESO_SIN_PROCESO
       caso[:ajustes] << "solucionado sin proceso → #{PROCESO_SIN_PROCESO}"
     end
@@ -200,6 +219,31 @@ class Helic3::Migracion::LectorDataGrid
       producto[:nombre] = PRODUCTO_SIN_REGISTRO
       caso[:ajustes] << "producto vacío → #{PRODUCTO_SIN_REGISTRO}"
     end
+  end
+
+  # Estado final del caso (regla única de MIG-01, revisión de Jhan): abierta = Nuevo
+  # o (En gestión SIN fecha de finalización); todo lo demás cierra. Marca caso[:cerrada]
+  # (lo leen Catalogos e ImportarGarantias) y caso[:nuevo] (los Nuevos se aceptan abiertos
+  # aunque no traigan proceso). El cierre calculado de un Solucionado sin fecha lo pone el
+  # importador, que tiene el plazo del catálogo.
+  def resolver_estado!(caso)
+    etapa = normalizar(caso[:etapa_caso])
+    tiene_fecha = caso[:fecha_finalizacion].present?
+
+    if etapa == 'nuevo'
+      caso[:ajustes] << 'etapa Nuevo → Gestión'
+      if tiene_fecha
+        caso[:fecha_finalizacion] = nil
+        caso[:ajustes] << 'Nuevo traía fecha de finalización: se dejó abierta (revisar)'
+      end
+    elsif etapa == 'en gestion' && tiene_fecha
+      caso[:ajustes] << 'En gestión con fecha → cerrada en Garantía Finalizada'
+    elsif etapa != 'en gestion' && !tiene_fecha
+      caso[:ajustes] << 'Solucionado sin fecha → cierre calculado'
+    end
+
+    caso[:nuevo] = Helic3::Migracion::Reglas.nuevo?(caso)
+    caso[:cerrada] = !Helic3::Migracion::Reglas.abierta?(caso)
   end
 
   # sin tildes, minúsculas, espacios colapsados

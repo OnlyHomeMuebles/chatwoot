@@ -55,8 +55,9 @@ class Helic3::Migracion::ImportarGarantias
     consecutivo = caso[:consecutivo]
     return registrar(caso, 'omitido', 'ya migrado en una corrida anterior') if ya_migrado?(consecutivo)
     return registrar(caso, 'fallido', 'número ocupado por un caso no migrado') if numero_ocupado?(consecutivo)
-    # MIG-01: una garantía abierta nunca queda con el proceso vacío en silencio.
-    if @catalogos.abierta?(caso) && @catalogos.proceso_para(caso).nil?
+    # MIG-01: una garantía abierta nunca queda con el proceso vacío en silencio, salvo los
+    # que venían como Nuevo (regla 1.3: se aceptan abiertos aunque no traigan proceso).
+    if @catalogos.abierta?(caso) && !caso[:nuevo] && @catalogos.proceso_para(caso).nil?
       return registrar(caso, 'fallido', "garantía abierta con proceso '#{caso[:proceso]}' fuera de la Tabla 4 de MIG-01")
     end
 
@@ -185,8 +186,8 @@ class Helic3::Migracion::ImportarGarantias
     )
     proceso = @catalogos.proceso_para(caso)
     motivo = @catalogos.motivo_para(caso)
-    cerrada = !@catalogos.abierta?(caso)
-    cierre = cerrada ? fin_de_dia(caso[:fecha_finalizacion]) : nil
+    cerrada = caso[:cerrada]
+    cierre = cerrada ? fecha_cierre(caso) : nil
 
     caso[:productos].each do |prod|
       garantia.items.create!(
@@ -298,6 +299,29 @@ class Helic3::Migracion::ImportarGarantias
   def fin_de_dia(texto)
     fecha = parse_fecha(texto)
     fecha && zona.local(fecha.year, fecha.month, fecha.day, 23, 59)
+  end
+
+  # Fecha de cierre de la garantía: la de finalización del DataGrid a las 23:59; si una
+  # cerrada no la trae (Solucionado sin fecha, regla 1.4), se calcula como la apertura +
+  # el plazo de garantía en días hábiles, sin pasar de hoy.
+  def fecha_cierre(caso)
+    fin_de_dia(caso[:fecha_finalizacion]) || cierre_calculado(caso)
+  end
+
+  def cierre_calculado(caso)
+    apertura = parse_fecha_hora(caso[:fecha_creacion])
+    return nil unless apertura
+
+    calendario = Helic3::CalendarioHabil.new
+    fecha = calendario.sumar_dias_habiles(apertura.in_time_zone(ZONA).to_date, plazo_garantia_dias)
+    hoy = Helic3::CalendarioHabil.hoy
+    fecha = hoy if fecha > hoy
+    zona.local(fecha.year, fecha.month, fecha.day, 23, 59)
+  end
+
+  def plazo_garantia_dias
+    @plazo_garantia_dias ||= Helic3::Catalogo::Parametro.find_by(account_id: @account.id,
+                                                                 clave: 'plazo_total_garantia')&.valor_entero || 30
   end
 
   def vencimiento(radicada)

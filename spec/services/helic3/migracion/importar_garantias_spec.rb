@@ -169,6 +169,37 @@ RSpec.describe Helic3::Migracion::ImportarGarantias do
     end
   end
 
+  describe 'estados por etapa (revisión de Jhan)' do
+    let(:header) do
+      'Consecutivo,Fecha de creación,Prioridad,Centros de operacion,Etapa del Caso,Proceso PQR,Motivo,' \
+      'Detalle Tipificado,Telefono de contacto,Fecha de Finalizacion,productos,Seguimiento u/o Observaciones,' \
+      'Identificación,Nombre del Cliente,Apellido del Cliente,Correo Electrónico,Direccion,' \
+      'Factura / Pedido / Orden de Compra,nro factura,Ciudad,Fecha Última Compra,Tipo Identificación'
+    end
+
+    it 'acepta un Nuevo sin proceso como garantía abierta sin proceso' do
+      fila = '600,"10/09/2026, 11:00",Media,OH CALI,Nuevo,,Calidad - Producto Comprado,Producto desajustado,' \
+             '3001112233,,MESA,Caso,30280717,Ana,Perez,a@mail.com,Calle,,,Cali,,Cedula de ciudadania'
+      described_class.new(corrida: corrida, csv: "#{header}\n#{fila}\n", simulacion: false).call
+
+      gar = Helic3::Ticket.find_by(account: account, display_id: 600).garantia
+      expect(gar.cerrada?).to be(false)
+      expect(gar.items.first.proceso).to be_nil
+    end
+
+    it 'cierra una Solucionado sin fecha con la fecha calculada (creación + plazo de garantía)' do
+      Helic3::Catalogo::Parametro.create!(account: account, clave: 'plazo_total_garantia', valor: '30', unidad: 'dias_habiles')
+      fila = '601,"01/06/2026, 9:00",Media,OH CALI,Solucionado,PQR FINALIZADA,Calidad - Producto Comprado,' \
+             'Producto desajustado,3001112233,,MESA,Caso,30280717,Ana,Perez,a@mail.com,Calle,,,Cali,,Cedula de ciudadania'
+      described_class.new(corrida: corrida, csv: "#{header}\n#{fila}\n", simulacion: false).call
+
+      gar = Helic3::Ticket.find_by(account: account, display_id: 601).garantia
+      esperado = Helic3::CalendarioHabil.new.sumar_dias_habiles(Date.new(2026, 6, 1), 30)
+      expect(gar.cerrada?).to be(true)
+      expect(gar.cerrada_at.in_time_zone('America/Bogota').to_date).to eq(esperado)
+    end
+  end
+
   describe 'simulación (simulacion: true)' do
     let!(:resultado_corrida) { described_class.new(corrida: corrida, csv: csv, simulacion: true).call }
 
