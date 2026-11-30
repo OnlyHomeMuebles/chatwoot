@@ -84,6 +84,52 @@ RSpec.describe Helic3::Garantia, type: :model do
     expect(garantia.reload.proceso_visible).to eq(visita)
   end
 
+  # BAN-03: la bandeja muestra el proceso tambien cuando la garantia ya cerro.
+  describe '#proceso_actual y .sql_proceso_actual' do
+    # la regla en SQL debe dar exactamente lo mismo que la de Ruby
+    def proceso_en_sql(garantia)
+      id = described_class.where(id: garantia.id).pick(Arel.sql(described_class.sql_proceso_actual))
+      id && Helic3::Catalogo::ProcesoGarantia.find(id)
+    end
+
+    it 'con productos pendientes es el proceso_visible (el mas atrasado)' do
+      garantia, cama, nochero = crear_garantia_con('Cama', 'Nochero')
+      cama.avanzar_a!(reparacion)
+      nochero.avanzar_a!(visita)
+
+      expect(garantia.reload.proceso_actual).to eq(visita)
+      expect(proceso_en_sql(garantia)).to eq(visita)
+    end
+
+    it 'un producto resuelto no cuenta mientras otro siga en proceso' do
+      garantia, cama, nochero = crear_garantia_con('Cama', 'Nochero')
+      cama.avanzar_a!(reparacion)
+      nochero.avanzar_a!(negada)
+
+      expect(garantia.reload.proceso_actual).to eq(reparacion)
+      expect(proceso_en_sql(garantia)).to eq(reparacion)
+    end
+
+    it 'cerrada: es el terminal del ultimo producto que resolvio (proceso_visible queda nil)' do
+      garantia, cama, nochero = crear_garantia_con('Cama', 'Nochero')
+      travel_to(2.days.ago) { cama.avanzar_a!(entrega) }
+      nochero.avanzar_a!(negada)
+      garantia.cerrar!
+
+      expect(garantia.reload.proceso_visible).to be_nil
+      expect(garantia.proceso_actual).to eq(negada)
+      expect(proceso_en_sql(garantia)).to eq(negada)
+    end
+
+    it 'un producto pendiente sin proceso deja el proceso en nil, igual que proceso_visible' do
+      garantia, cama, _nochero = crear_garantia_con('Cama', 'Nochero')
+      cama.avanzar_a!(visita)
+
+      expect(garantia.reload.proceso_actual).to be_nil
+      expect(proceso_en_sql(garantia)).to be_nil
+    end
+  end
+
   it 'el consecutivo arranca desde la semilla configurada, no desde 1 por defecto' do
     Helic3::Catalogo::Parametro.create!(account: account, clave: 'radicado_garantia_inicio',
                                         valor: '5000', unidad: 'cantidad')
