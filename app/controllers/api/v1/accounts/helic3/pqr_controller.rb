@@ -115,13 +115,17 @@ class Api::V1::Accounts::Helic3::PqrController < Api::V1::Accounts::BaseControll
   # solucionada puede tener su garantia aun en proceso). El estado sale de
   # cerrada_at, como en el expediente y en Indicadores. Subconsulta por ticket_id:
   # no agrega JOIN, asi que no infla los conteos de las metricas.
-  ESTADOS_GARANTIA = %w[en_proceso finalizada].freeze
+  # sin_garantia: las PQR que no abrieron garantia (ticket_id es NOT NULL, asi
+  # que el NOT IN no tropieza con nulos).
+  ESTADOS_GARANTIA = %w[en_proceso finalizada sin_garantia].freeze
 
   def filtrar_por_estado_garantia(scope)
     estado = params[:garantia_estado].to_s
     return scope unless ESTADOS_GARANTIA.include?(estado)
 
     garantias = Helic3::Garantia.where(account_id: Current.account.id)
+    return scope.where.not(id: garantias.select(:ticket_id)) if estado == 'sin_garantia'
+
     garantias = estado == 'en_proceso' ? garantias.where(cerrada_at: nil) : garantias.where.not(cerrada_at: nil)
     scope.where(id: garantias.select(:ticket_id))
   end

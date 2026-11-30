@@ -93,19 +93,87 @@ describe('TicketsPage.vue — orden y filtro por garantía (BAN-03)', () => {
     expect(ultimoFetch()[1]).toEqual({ page: 1 });
   });
 
-  it('la pestaña "En proceso" de garantía filtra por garantia_estado', async () => {
-    const wrapper = montar();
-    const boton = wrapper
-      .findAll('button')
-      .find(b => b.text() === 'TICKETS.INBOX.WARRANTY_TABS.IN_PROGRESS');
+  // FiltroChip real (no stub) para poder abrir el panel de garantía.
+  const montarConChips = () =>
+    shallowMount(TicketsPage, {
+      global: {
+        directives: { tooltip: {}, onClickaway: {} },
+        stubs: { FiltroChip: false },
+      },
+    });
 
-    await boton.trigger('click');
+  const chipGarantia = wrapper =>
+    wrapper
+      .findAllComponents({ name: 'FiltroChip' })
+      .find(c => c.props('label') === 'TICKETS.INBOX.FILTERS.WARRANTY');
+
+  const botonConTexto = (wrapper, texto) =>
+    wrapper.findAll('button').find(b => b.text() === texto);
+
+  it('el chip Garantía filtra por estado y muestra el resumen', async () => {
+    catalogosRef.value = {
+      procesos_garantia: [
+        { id: 3, codigo: 'recoleccion', nombre: 'Recolección' },
+      ],
+    };
+    const wrapper = montarConChips();
+    await chipGarantia(wrapper).find('button').trigger('click');
+
+    await botonConTexto(
+      wrapper,
+      'TICKETS.INBOX.WARRANTY_FILTER.IN_PROGRESS'
+    ).trigger('click');
+    await botonConTexto(wrapper, 'Recolección').trigger('click');
     await nextTick();
 
     expect(ultimoFetch()[1]).toEqual({
       page: 1,
       garantia_estado: 'en_proceso',
+      garantia_proceso_id: 3,
     });
+    expect(chipGarantia(wrapper).props('resumen')).toBe(
+      'TICKETS.INBOX.WARRANTY_FILTER.IN_PROGRESS · Recolección'
+    );
+  });
+
+  it('"Sin garantía" quita el proceso elegido (no tienen sentido juntos)', async () => {
+    catalogosRef.value = {
+      procesos_garantia: [
+        { id: 3, codigo: 'recoleccion', nombre: 'Recolección' },
+      ],
+    };
+    const wrapper = montarConChips();
+    await chipGarantia(wrapper).find('button').trigger('click');
+    await botonConTexto(wrapper, 'Recolección').trigger('click');
+
+    await botonConTexto(wrapper, 'TICKETS.INBOX.WARRANTY_FILTER.NONE').trigger(
+      'click'
+    );
+    await nextTick();
+
+    expect(ultimoFetch()[1]).toEqual({
+      page: 1,
+      garantia_estado: 'sin_garantia',
+    });
+  });
+
+  it('"Limpiar filtros" aparece con un filtro activo y los quita todos', async () => {
+    const wrapper = montarConChips();
+    expect(
+      botonConTexto(wrapper, 'TICKETS.INBOX.FILTERS.CLEAR')
+    ).toBeUndefined();
+
+    await chipGarantia(wrapper).find('button').trigger('click');
+    await botonConTexto(
+      wrapper,
+      'TICKETS.INBOX.WARRANTY_FILTER.FINISHED'
+    ).trigger('click');
+    await botonConTexto(wrapper, 'TICKETS.INBOX.FILTERS.CLEAR').trigger(
+      'click'
+    );
+    await nextTick();
+
+    expect(ultimoFetch()[1]).toEqual({ page: 1 });
   });
 
   it('muestra el proceso de una garantía finalizada (antes la celda quedaba vacía)', () => {
@@ -123,20 +191,13 @@ describe('TicketsPage.vue — orden y filtro por garantía (BAN-03)', () => {
     expect(wrapper.text()).toContain('TICKETS.INBOX.WARRANTY_STATE.FINISHED');
   });
 
-  it('ofrece los procesos de garantía del catálogo como filtro', () => {
-    catalogosRef.value = {
-      procesos_garantia: [
-        { id: 3, codigo: 'recoleccion', nombre: 'Recolección' },
-      ],
-    };
-    const wrapper = montar();
+  it('los chips de lista usan el catálogo y marcan la opción elegida', () => {
+    catalogosRef.value = { tipos: [{ id: 5, nombre: 'Reclamo' }] };
+    const wrapper = montarConChips();
 
-    const selects = wrapper.findAllComponents({ name: 'Select' });
-    const procesos = selects.find(s =>
-      s.props('options').some(o => o.label === 'Recolección')
-    );
-    expect(procesos.props('options')[0].label).toBe(
-      'TICKETS.INBOX.FILTERS.ALL_WARRANTY_PROCESSES'
-    );
+    const tipo = wrapper
+      .findAllComponents({ name: 'FiltroChip' })
+      .find(c => c.props('label') === 'TICKETS.INBOX.FILTERS.TYPE');
+    expect(tipo.props('resumen')).toBe('');
   });
 });

@@ -64,6 +64,12 @@ RSpec.describe 'Helic3 Bandeja de PQR: orden y filtro por garantia (BAN-03)', ty
       expect(garantia['proceso_codigo']).to eq('entrega_producto')
     end
 
+    it 'sin_garantia trae solo las PQR que no abrieron garantia' do
+      get_pqr(garantia_estado: 'sin_garantia')
+
+      expect(ids).to eq([sin_garantia.id])
+    end
+
     it 'un valor desconocido no filtra' do
       get_pqr(garantia_estado: 'cualquiera')
 

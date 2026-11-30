@@ -187,7 +187,13 @@
         "ALL_STAGES": "Todas las etapas",
         "ALL_ASSIGNEES": "Todos los responsables",
         "OVERDUE": "Solo vencidas",
-        "ALL_WARRANTY_PROCESSES": "Todos los procesos de garantía"
+        "LABEL": "Filtrar",
+        "CATEGORY": "Categoría",
+        "TYPE": "Tipo",
+        "WARRANTY": "Garantía",
+        "ASSIGNEE": "Responsable",
+        "CLEAR": "Limpiar filtros",
+        "REMOVE": "Quitar filtro de {filter}"
       },
       "COLUMNS": {
         "CLIENT": "Cliente",
@@ -215,18 +221,11 @@
         "ALL": "Todas",
         "UNANSWERED": "Sin responder",
         "IN_REVIEW": "En gestión",
-        "ANSWERED": "Solucionadas",
-        "LABEL": "PQR"
+        "ANSWERED": "Solucionadas"
       },
       "NEW": "Nueva PQR",
       "EXPORT": "Exportar",
       "EXPORT_DISABLED": "Exportar llegará en una próxima entrega",
-      "WARRANTY_TABS": {
-        "LABEL": "Garantía",
-        "ALL": "Todas",
-        "IN_PROGRESS": "En proceso",
-        "FINISHED": "Finalizadas"
-      },
       "WARRANTY_STATE": {
         "IN_PROGRESS": "En proceso",
         "FINISHED": "Finalizada",
@@ -238,6 +237,15 @@
         "DESC": "De mayor a menor",
         "DEFAULT": "Por defecto",
         "ARIA": "Ordenar por {column}"
+      },
+      "WARRANTY_FILTER": {
+        "STATE": "Estado de la garantía",
+        "PROCESS": "Proceso actual",
+        "ALL": "Todas",
+        "IN_PROGRESS": "En proceso",
+        "FINISHED": "Finalizadas",
+        "NONE": "Sin garantía",
+        "ALL_PROCESSES": "Todos"
       }
     },
     "AGENT_INBOX": {

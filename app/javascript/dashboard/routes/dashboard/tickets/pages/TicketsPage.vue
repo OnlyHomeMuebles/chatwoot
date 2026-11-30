@@ -8,9 +8,10 @@ import Avatar from 'dashboard/components-next/avatar/Avatar.vue';
 import Button from 'dashboard/components-next/button/Button.vue';
 import Icon from 'dashboard/components-next/icon/Icon.vue';
 import Input from 'dashboard/components-next/input/Input.vue';
-import Select from 'dashboard/components-next/select/Select.vue';
+import DropdownMenu from 'dashboard/components-next/dropdown-menu/DropdownMenu.vue';
 import Spinner from 'dashboard/components-next/spinner/Spinner.vue';
 import OrdenColumna from '../components/helic3/OrdenColumna.vue';
+import FiltroChip from '../components/helic3/FiltroChip.vue';
 
 // Bandeja de PQR (BAN-01 + VIS-02). Usa su store propio (pqrInbox), NO el del panel
 // de conversacion. Los filtros, la paginacion y las metricas se resuelven en el
@@ -142,38 +143,117 @@ const irAlDetalle = fila => {
   });
 };
 
-const emptyOption = label => ({ value: '', label });
+// BAN-03 (opción A): cada filtro es un chip con su menú. Las opciones llevan la
+// de "todos" primero (valor vacío) y marcan la elegida.
+const opcionesMenu = (todos, lista, actual) =>
+  [{ value: '', label: todos }, ...lista].map(op => ({
+    ...op,
+    action: 'filtrar',
+    isSelected: String(op.value) === String(actual),
+  }));
+const nombreDe = (lista, valor) =>
+  valor === ''
+    ? ''
+    : lista.find(x => String(x.value) === String(valor))?.label || '';
 
 // La categoria viene embebida en los motivos (API-01); se derivan las unicas.
-const categoriaOptions = computed(() => {
+const categorias = computed(() => {
   const vistas = new Map();
   (catalogos.value.motivos_pqr || []).forEach(motivo => {
     if (motivo.categoria) vistas.set(motivo.categoria.id, motivo.categoria);
   });
-  return [
-    emptyOption(t('TICKETS.INBOX.FILTERS.ALL_CATEGORIES')),
-    ...[...vistas.values()].map(c => ({ value: c.id, label: c.nombre })),
-  ];
+  return [...vistas.values()].map(c => ({ value: c.id, label: c.nombre }));
 });
-
-const tipoOptions = computed(() => [
-  emptyOption(t('TICKETS.INBOX.FILTERS.ALL_TYPES')),
-  ...(catalogos.value.tipos || []).map(x => ({ value: x.id, label: x.nombre })),
-]);
-
-// BAN-03: el proceso actual de la garantia, del catalogo (procesos activos).
-const procesoGarantiaOptions = computed(() => [
-  emptyOption(t('TICKETS.INBOX.FILTERS.ALL_WARRANTY_PROCESSES')),
-  ...(catalogos.value.procesos_garantia || []).map(x => ({
+const tipos = computed(() =>
+  (catalogos.value.tipos || []).map(x => ({ value: x.id, label: x.nombre }))
+);
+const responsables = computed(() =>
+  agents.value.map(a => ({ value: a.id, label: a.name }))
+);
+const procesosGarantia = computed(() =>
+  (catalogos.value.procesos_garantia || []).map(x => ({
     value: x.id,
     label: x.nombre,
-  })),
-]);
+  }))
+);
 
-const assigneeOptions = computed(() => [
-  emptyOption(t('TICKETS.INBOX.FILTERS.ALL_ASSIGNEES')),
-  ...agents.value.map(a => ({ value: a.id, label: a.name })),
+const categoriaMenu = computed(() =>
+  opcionesMenu(
+    t('TICKETS.INBOX.FILTERS.ALL_CATEGORIES'),
+    categorias.value,
+    filtros.categoria_id
+  )
+);
+const tipoMenu = computed(() =>
+  opcionesMenu(
+    t('TICKETS.INBOX.FILTERS.ALL_TYPES'),
+    tipos.value,
+    filtros.tipo_id
+  )
+);
+const responsableMenu = computed(() =>
+  opcionesMenu(
+    t('TICKETS.INBOX.FILTERS.ALL_ASSIGNEES'),
+    responsables.value,
+    filtros.assignee_id
+  )
+);
+
+// Garantía: estado y proceso actual en UN solo filtro. "Sin garantía" y un
+// proceso se excluyen entre si (un proceso implica que hay garantía).
+const ESTADOS_GARANTIA = [
+  { value: '', label: t('TICKETS.INBOX.WARRANTY_FILTER.ALL') },
+  {
+    value: 'en_proceso',
+    label: t('TICKETS.INBOX.WARRANTY_FILTER.IN_PROGRESS'),
+  },
+  { value: 'finalizada', label: t('TICKETS.INBOX.WARRANTY_FILTER.FINISHED') },
+  { value: 'sin_garantia', label: t('TICKETS.INBOX.WARRANTY_FILTER.NONE') },
+];
+const elegirEstadoGarantia = valor => {
+  filtros.garantia_estado = valor;
+  if (valor === 'sin_garantia') filtros.garantia_proceso_id = '';
+};
+const elegirProcesoGarantia = valor => {
+  filtros.garantia_proceso_id = valor;
+  if (valor !== '' && filtros.garantia_estado === 'sin_garantia')
+    filtros.garantia_estado = '';
+};
+const procesoGarantiaLista = computed(() => [
+  { value: '', label: t('TICKETS.INBOX.WARRANTY_FILTER.ALL_PROCESSES') },
+  ...procesosGarantia.value,
 ]);
+const esProcesoElegido = valor =>
+  String(filtros.garantia_proceso_id) === String(valor);
+const limpiarGarantia = () => {
+  filtros.garantia_estado = '';
+  filtros.garantia_proceso_id = '';
+};
+
+const resumenes = computed(() => ({
+  categoria: nombreDe(categorias.value, filtros.categoria_id),
+  tipo: nombreDe(tipos.value, filtros.tipo_id),
+  responsable: nombreDe(responsables.value, filtros.assignee_id),
+  garantia: [
+    nombreDe(ESTADOS_GARANTIA, filtros.garantia_estado),
+    nombreDe(procesosGarantia.value, filtros.garantia_proceso_id),
+  ]
+    .filter(Boolean)
+    .join(' · '),
+}));
+const hayFiltros = computed(() => Object.values(resumenes.value).some(Boolean));
+const limpiarFiltros = () => {
+  filtros.categoria_id = '';
+  filtros.tipo_id = '';
+  filtros.assignee_id = '';
+  limpiarGarantia();
+};
+
+// Elegir en un menú de lista aplica el filtro y cierra el chip.
+const elegirYCerrar = (clave, cerrar) => op => {
+  filtros[clave] = op.value;
+  cerrar();
+};
 
 const totalPaginas = computed(() =>
   Math.max(1, Math.ceil((meta.value.count || 0) / (meta.value.perPage || 25)))
@@ -188,14 +268,6 @@ const TABS = [
   { key: 'answered', label: t('TICKETS.INBOX.TABS.ANSWERED') },
 ];
 const tabActivo = ref('all');
-
-// BAN-03: segundo grupo de pestañas, por estado de la GARANTIA. Una PQR
-// solucionada puede tener su garantia aun en proceso; esto la deja ver aparte.
-const TABS_GARANTIA = [
-  { key: '', label: t('TICKETS.INBOX.WARRANTY_TABS.ALL') },
-  { key: 'en_proceso', label: t('TICKETS.INBOX.WARRANTY_TABS.IN_PROGRESS') },
-  { key: 'finalizada', label: t('TICKETS.INBOX.WARRANTY_TABS.FINISHED') },
-];
 const etapaIdPorCodigo = codigo =>
   (catalogos.value.etapas_pqr || []).find(e => e.codigo === codigo)?.id || '';
 
@@ -445,66 +517,139 @@ const relojPill = fila => {
       <div
         class="flex flex-col h-full overflow-hidden rounded-xl outline outline-1 outline-n-weak bg-n-solid-1"
       >
-        <div class="flex flex-col gap-2 p-3 border-b border-n-weak shrink-0">
-          <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <div class="flex items-center gap-2">
-              <span class="text-xs font-medium text-n-slate-10">
-                {{ t('TICKETS.INBOX.TABS.LABEL') }}
-              </span>
-              <div class="flex gap-1 p-0.5 rounded-lg bg-n-alpha-1">
-                <button
-                  v-for="tab in TABS"
-                  :key="tab.key"
-                  class="px-3 py-1 text-sm font-medium rounded-md"
-                  :class="
-                    tabActivo === tab.key
-                      ? 'bg-n-solid-1 text-n-slate-12 shadow-sm'
-                      : 'text-n-slate-11 hover:text-n-slate-12'
-                  "
-                  @click="aplicarTab(tab.key)"
-                >
-                  {{ tab.label }}
-                </button>
-              </div>
-            </div>
-            <div class="flex items-center gap-2">
-              <span class="text-xs font-medium text-n-slate-10">
-                {{ t('TICKETS.INBOX.WARRANTY_TABS.LABEL') }}
-              </span>
-              <div class="flex gap-1 p-0.5 rounded-lg bg-n-alpha-1">
-                <button
-                  v-for="tab in TABS_GARANTIA"
-                  :key="tab.key || 'all'"
-                  class="px-3 py-1 text-sm font-medium rounded-md"
-                  :class="
-                    filtros.garantia_estado === tab.key
-                      ? 'bg-n-solid-1 text-n-slate-12 shadow-sm'
-                      : 'text-n-slate-11 hover:text-n-slate-12'
-                  "
-                  @click="filtros.garantia_estado = tab.key"
-                >
-                  {{ tab.label }}
-                </button>
-              </div>
+        <div class="flex flex-col gap-3 p-3 border-b border-n-weak shrink-0">
+          <div class="flex flex-wrap items-center gap-3">
+            <div class="flex gap-1 p-0.5 rounded-lg bg-n-alpha-1">
+              <button
+                v-for="tab in TABS"
+                :key="tab.key"
+                class="px-3 py-1 text-sm font-medium rounded-md"
+                :class="
+                  tabActivo === tab.key
+                    ? 'bg-n-solid-1 text-n-slate-12 shadow-sm'
+                    : 'text-n-slate-11 hover:text-n-slate-12'
+                "
+                @click="aplicarTab(tab.key)"
+              >
+                {{ tab.label }}
+              </button>
             </div>
             <div class="flex-1" />
             <Input
               v-model="filtros.q"
               :placeholder="t('TICKETS.INBOX.FILTERS.SEARCH')"
-              class="w-56"
+              class="w-80"
             />
           </div>
-          <div class="flex flex-wrap items-center justify-end gap-2">
-            <Select
-              v-model="filtros.categoria_id"
-              :options="categoriaOptions"
-            />
-            <Select v-model="filtros.tipo_id" :options="tipoOptions" />
-            <Select
-              v-model="filtros.garantia_proceso_id"
-              :options="procesoGarantiaOptions"
-            />
-            <Select v-model="filtros.assignee_id" :options="assigneeOptions" />
+
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="text-xs font-medium text-n-slate-10 ltr:mr-1 rtl:ml-1">
+              {{ t('TICKETS.INBOX.FILTERS.LABEL') }}
+            </span>
+            <FiltroChip
+              :label="t('TICKETS.INBOX.FILTERS.CATEGORY')"
+              :resumen="resumenes.categoria"
+              @limpiar="filtros.categoria_id = ''"
+            >
+              <template #default="{ cerrar }">
+                <DropdownMenu
+                  :menu-items="categoriaMenu"
+                  class="mt-1 top-full ltr:left-0 rtl:right-0 w-56 max-h-80"
+                  @action="elegirYCerrar('categoria_id', cerrar)($event)"
+                />
+              </template>
+            </FiltroChip>
+            <FiltroChip
+              :label="t('TICKETS.INBOX.FILTERS.TYPE')"
+              :resumen="resumenes.tipo"
+              @limpiar="filtros.tipo_id = ''"
+            >
+              <template #default="{ cerrar }">
+                <DropdownMenu
+                  :menu-items="tipoMenu"
+                  class="mt-1 top-full ltr:left-0 rtl:right-0 w-56 max-h-80"
+                  @action="elegirYCerrar('tipo_id', cerrar)($event)"
+                />
+              </template>
+            </FiltroChip>
+            <FiltroChip
+              :label="t('TICKETS.INBOX.FILTERS.WARRANTY')"
+              :resumen="resumenes.garantia"
+              @limpiar="limpiarGarantia"
+            >
+              <div
+                class="absolute z-50 flex flex-col p-2 mt-1 overflow-y-auto shadow-lg top-full ltr:left-0 rtl:right-0 w-72 max-h-[26rem] rounded-xl bg-n-alpha-3 backdrop-blur-[100px] outline outline-1 outline-n-container"
+              >
+                <p
+                  class="px-2 pt-1 pb-2 mb-0 text-xs font-medium tracking-wide uppercase text-n-slate-11"
+                >
+                  {{ t('TICKETS.INBOX.WARRANTY_FILTER.STATE') }}
+                </p>
+                <div class="grid grid-cols-2 gap-1 px-1 pb-2">
+                  <button
+                    v-for="estado in ESTADOS_GARANTIA"
+                    :key="estado.value || 'todas'"
+                    type="button"
+                    class="h-8 text-sm border rounded-lg"
+                    :class="
+                      filtros.garantia_estado === estado.value
+                        ? 'border-n-blue-9 bg-n-blue-3 text-n-blue-11 font-medium'
+                        : 'border-n-weak bg-n-solid-1 text-n-slate-11 hover:text-n-slate-12'
+                    "
+                    @click="elegirEstadoGarantia(estado.value)"
+                  >
+                    {{ estado.label }}
+                  </button>
+                </div>
+                <div class="h-px mx-1 bg-n-weak" />
+                <p
+                  class="px-2 pt-3 pb-1 mb-0 text-xs font-medium tracking-wide uppercase text-n-slate-11"
+                >
+                  {{ t('TICKETS.INBOX.WARRANTY_FILTER.PROCESS') }}
+                </p>
+                <button
+                  v-for="proceso in procesoGarantiaLista"
+                  :key="proceso.value || 'todos'"
+                  type="button"
+                  class="flex items-center justify-between w-full h-8 gap-2 px-2 text-sm rounded-lg shrink-0 hover:bg-n-alpha-1 ltr:text-left rtl:text-right"
+                  :class="
+                    esProcesoElegido(proceso.value)
+                      ? 'text-n-blue-11 bg-n-alpha-1'
+                      : 'text-n-slate-12'
+                  "
+                  @click="elegirProcesoGarantia(proceso.value)"
+                >
+                  <span class="truncate">{{ proceso.label }}</span>
+                  <Icon
+                    v-if="esProcesoElegido(proceso.value)"
+                    icon="i-lucide-check"
+                    class="size-4 shrink-0"
+                  />
+                </button>
+              </div>
+            </FiltroChip>
+            <FiltroChip
+              :label="t('TICKETS.INBOX.FILTERS.ASSIGNEE')"
+              :resumen="resumenes.responsable"
+              @limpiar="filtros.assignee_id = ''"
+            >
+              <template #default="{ cerrar }">
+                <DropdownMenu
+                  :menu-items="responsableMenu"
+                  show-search
+                  class="mt-1 top-full ltr:left-0 rtl:right-0 w-60 max-h-80"
+                  @action="elegirYCerrar('assignee_id', cerrar)($event)"
+                />
+              </template>
+            </FiltroChip>
+            <button
+              v-if="hayFiltros"
+              type="button"
+              class="text-sm text-n-blue-11 hover:underline ltr:ml-1 rtl:mr-1"
+              @click="limpiarFiltros"
+            >
+              {{ t('TICKETS.INBOX.FILTERS.CLEAR') }}
+            </button>
           </div>
         </div>
 
