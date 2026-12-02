@@ -61,9 +61,12 @@ class Helic3::Exportaciones::BandejaPqr
     'Registrado en Helic3' => ->(f) { f.fecha_hora(f.ticket.created_at) }
   }.freeze
 
-  # Si son solo digitos, Excel los vuelve numero (pierde ceros a la izquierda y
-  # pasa a notacion cientifica): se escriben como texto.
+  # Con solo digitos, Excel los vuelve numero (pierde ceros a la izquierda y pasa a
+  # notacion cientifica); un telefono con '+' o '-' al inicio, CSVSafe lo marca con
+  # un apostrofo que Excel muestra. Si el valor es un numero de ese tipo (digitos,
+  # '+', espacios, guiones, parentesis) se escribe como texto.
   COLUMNAS_TEXTO = ['Identificación', 'Teléfono', 'Número de factura', 'Número de orden'].freeze
+  NUMERO_COMO_TEXTO = /\A\+?[\d\s()-]+\z/
 
   PRECARGA = [
     :categoria, :tipo, :motivo_pqr, :etapa, :resultado, :assignee,
@@ -164,11 +167,12 @@ class Helic3::Exportaciones::BandejaPqr
   end
 
   # Una celda por vez para poder dejar como texto las COLUMNAS_TEXTO (="123" es
-  # la forma que Excel respeta). Solo se arma la formula con digitos; todo lo
-  # demas pasa por CSVSafe, que neutraliza la inyeccion de formulas.
+  # la forma que Excel respeta). Solo se arma la formula con NUMERO_COMO_TEXTO
+  # (no admite comillas, asi que no puede salir del literal); todo lo demas pasa
+  # por CSVSafe, que neutraliza la inyeccion de formulas.
   def linea(valores)
     valores.map do |columna, valor|
-      if COLUMNAS_TEXTO.include?(columna) && valor.to_s.match?(/\A\d+\z/)
+      if COLUMNAS_TEXTO.include?(columna) && valor.to_s.match?(NUMERO_COMO_TEXTO)
         %("=""#{valor}""")
       else
         CSVSafe.generate_line([valor], col_sep: ';').chomp

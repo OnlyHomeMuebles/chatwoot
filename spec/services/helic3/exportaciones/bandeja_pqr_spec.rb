@@ -85,13 +85,15 @@ RSpec.describe Helic3::Exportaciones::BandejaPqr do
 
   it 'deja como texto la identificacion y neutraliza las formulas en el resto' do
     ticket.update!(description: '=HYPERLINK("http://x")')
-    Helic3::TicketDato.find_or_initialize_by(ticket: ticket).update!(account: account, cedula: '0012345678')
+    Helic3::TicketDato.find_or_initialize_by(ticket: ticket)
+                      .update!(account: account, cedula: '0012345678', cliente_telefono: '+57 300 123 4567')
 
     csv = described_class.new(account.tickets).csv
     fila = exportar.first
 
     expect(csv).to include('"=""0012345678"""')
     expect(fila['Identificación']).to eq('="0012345678"')
+    expect(fila['Teléfono']).to eq('="+57 300 123 4567"')
     expect(fila['Observación de radicación']).to eq(%('=HYPERLINK("http://x")))
     expect(csv).not_to include('nil')
   end
