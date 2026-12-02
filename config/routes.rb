@@ -387,6 +387,8 @@ Rails.application.routes.draw do
             # Contadores livianos del rail (VIS-05): solo dos numeros con COUNT, sin
             # traer registros ni pisar el estado de la bandeja.
             get 'pqr/contadores', to: 'pqr#contadores'
+            # Exportar (BAN-04): la vista actual de la bandeja en CSV, sin paginar.
+            get 'pqr/exportar', to: 'pqr#exportar'
             # Indicadores (IND-01/IND-02): lo que hoy se consulta en el Dash CX externo,
             # calculado con las tablas propias del modulo. Una ruta por pestana.
             get 'indicadores/garantias', to: 'indicadores#garantias'

@@ -12,6 +12,8 @@ import DropdownMenu from 'dashboard/components-next/dropdown-menu/DropdownMenu.v
 import Spinner from 'dashboard/components-next/spinner/Spinner.vue';
 import OrdenColumna from '../components/helic3/OrdenColumna.vue';
 import FiltroChip from '../components/helic3/FiltroChip.vue';
+import PqrInboxAPI from 'dashboard/api/pqr';
+import { downloadBlobResponse } from 'dashboard/helper/helic3/downloadHelper';
 
 // Bandeja de PQR (BAN-01 + VIS-02). Usa su store propio (pqrInbox), NO el del panel
 // de conversacion. Los filtros, la paginacion y las metricas se resuelven en el
@@ -54,8 +56,9 @@ const abrirNuevaPqr = () =>
     params: { accountId: route.params.accountId },
   });
 
-const cargar = async () => {
-  const params = { page: pagina.value };
+// Filtros, busqueda y orden de la vista actual: los usan la pagina y Exportar.
+const parametrosVista = () => {
+  const params = {};
   Object.entries(filtros).forEach(([clave, valor]) => {
     if (valor !== '' && valor !== false) params[clave] = valor;
   });
@@ -63,10 +66,31 @@ const cargar = async () => {
     params.sort = orden.sort;
     params.direction = orden.direction;
   }
+  return params;
+};
+
+const cargar = async () => {
   try {
-    await store.dispatch('pqrInbox/fetch', params);
+    await store.dispatch('pqrInbox/fetch', {
+      ...parametrosVista(),
+      page: pagina.value,
+    });
   } catch (error) {
     useAlert(t('TICKETS.INBOX.ERROR'));
+  }
+};
+
+// BAN-04: descarga todos los expedientes de la vista (sin paginar) en CSV.
+const exportando = ref(false);
+const exportar = async () => {
+  exportando.value = true;
+  try {
+    const response = await PqrInboxAPI.exportar(parametrosVista());
+    downloadBlobResponse(response, 'pqr-garantias.csv');
+  } catch (error) {
+    useAlert(t('TICKETS.INBOX.EXPORT_ERROR'));
+  } finally {
+    exportando.value = false;
   }
 };
 
@@ -334,7 +358,7 @@ const metricasCards = computed(() => {
     {
       label: t('TICKETS.INBOX.METRICS.FILED'),
       value: m.radicadas,
-      context: t('TICKETS.INBOX.METRICS.EXCL_INFO'),
+      context: t('TICKETS.INBOX.METRICS.FILED_CTX', { n: m.radicadas_mes }),
     },
     {
       label: t('TICKETS.INBOX.METRICS.ON_TIME'),
@@ -462,18 +486,15 @@ const relojPill = fila => {
           </p>
         </div>
         <div class="flex-1" />
-        <span
-          v-tooltip="t('TICKETS.INBOX.EXPORT_DISABLED')"
-          class="inline-flex"
-        >
-          <Button
-            :label="t('TICKETS.INBOX.EXPORT')"
-            variant="outline"
-            color="slate"
-            size="sm"
-            disabled
-          />
-        </span>
+        <Button
+          :label="t('TICKETS.INBOX.EXPORT')"
+          variant="outline"
+          color="slate"
+          size="sm"
+          :is-loading="exportando"
+          :disabled="exportando"
+          @click="exportar"
+        />
         <Button
           :label="t('TICKETS.INBOX.NEW')"
           icon="i-lucide-plus"

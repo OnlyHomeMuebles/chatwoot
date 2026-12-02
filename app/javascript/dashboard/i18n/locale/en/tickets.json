@@ -171,7 +171,7 @@
         "WARRANTY": "Open warranty",
         "DUE_WEEK": "Due this week",
         "RATIO": "{n} of {total}",
-        "EXCL_INFO": "Excludes Information",
+        "FILED_CTX": "{n} this month · Excludes Information",
         "DUE_WEEK_CTX": "Need a response"
       },
       "EMPTY": "No cases match the filters",
@@ -225,7 +225,7 @@
       },
       "NEW": "New PQR",
       "EXPORT": "Export",
-      "EXPORT_DISABLED": "Export is coming in a future release",
+      "EXPORT_ERROR": "The file could not be exported",
       "WARRANTY_STATE": {
         "IN_PROGRESS": "In progress",
         "FINISHED": "Finished",

@@ -14,6 +14,12 @@ class PqrInboxAPI extends ApiClient {
     return axios.get(this.url, { params });
   }
 
+  // Exportar (BAN-04): los mismos params de list, sin page, en CSV. responseType
+  // 'blob' para que axios no intente parsear el cuerpo como JSON.
+  exportar(params = {}) {
+    return axios.get(`${this.url}/exportar`, { params, responseType: 'blob' });
+  }
+
   // Cola de decisiones (DEC-01): lo que el agente propuso y espera a una persona.
   decisiones() {
     return axios.get(`${this.url}/decisiones`);

@@ -8,9 +8,10 @@ json.meta do
     json.umbral_verde @umbrales.umbral_verde
     json.umbral_amarillo @umbrales.umbral_amarillo
   end
-  # Metricas del encabezado (VIS-02): cinco conteos sobre el mismo filtro.
+  # Metricas del encabezado (VIS-02): conteos sobre el mismo filtro.
   json.metricas do
     json.radicadas @metricas[:radicadas]
+    json.radicadas_mes @metricas[:radicadas_mes]
     json.dentro_plazo @metricas[:dentro_plazo]
     json.sin_responder @metricas[:sin_responder]
     json.abren_garantia @metricas[:abren_garantia]

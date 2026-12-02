@@ -40,6 +40,14 @@ class Api::V1::Accounts::Helic3::PqrController < Api::V1::Accounts::BaseControll
     @propuestas = propuestas_por_id(@decisiones)
   end
 
+  # Exportar (BAN-04): todos los expedientes de la vista (mismos filtros y orden
+  # que index, sin paginar) en CSV, una fila por producto.
+  def exportar
+    expedientes = ordenar(aplicar_filtros(Current.account.tickets))
+    send_data Helic3::Exportaciones::BandejaPqr.new(expedientes).csv,
+              filename: "pqr-garantias-#{Helic3::CalendarioHabil.hoy.iso8601}.csv", type: 'text/csv'
+  end
+
   # Contadores del rail (VIS-05): solo dos numeros con COUNT. NO trae registros ni
   # escribe el estado de la bandeja, y corre en cada carga del dashboard, asi que
   # debe ser barato. Fuente propia justamente para no pisar records/meta de index.
@@ -53,14 +61,18 @@ class Api::V1::Accounts::Helic3::PqrController < Api::V1::Accounts::BaseControll
 
   private
 
-  # Metricas del encabezado (VIS-02): cinco conteos en SQL sobre el scope ya
+  # Metricas del encabezado (VIS-02): conteos en SQL sobre el scope ya
   # filtrado. Ninguno calcula dias habiles (eso es derivado y caro): "dentro de
   # plazo" y "vencen esta semana" usan la fecha de vencimiento tal cual la columna.
   def metricas_pqr(scope)
     ahora = Time.current
+    # BAN-04: por radicada_at, nunca created_at (la migracion deja created_at en
+    # el dia de la carga). Como Indicadores: fuera las categorias sin radicado y
+    # los registros que nunca pasaron por Radicar.
+    radicadas = scope.cuenta_para_sic.where.not(radicada_at: nil)
     {
-      # radicadas del mes, excluyendo categorias sin radicado (cuenta_para_sic)
-      radicadas: scope.cuenta_para_sic.where(created_at: ahora.beginning_of_month..ahora).count,
+      radicadas: radicadas.count,
+      radicadas_mes: radicadas.where(radicada_at: Time.find_zone!(Helic3::CalendarioHabil::ZONA).now.beginning_of_month..).count,
       # dentro de plazo: respondidas, o con el plazo aun por vencer
       dentro_plazo: scope.where('respondida_at IS NOT NULL OR plazo_respuesta_vence_at >= ?', ahora).count,
       sin_responder: scope.where(respondida_at: nil).count,
