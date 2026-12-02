@@ -225,7 +225,7 @@
       },
       "NEW": "Nueva PQR",
       "EXPORT": "Exportar",
-      "EXPORT_DISABLED": "Exportar llegará en una próxima entrega",
+      "EXPORT_ERROR": "No se pudo exportar el archivo",
       "WARRANTY_STATE": {
         "IN_PROGRESS": "En proceso",
         "FINISHED": "Finalizada",

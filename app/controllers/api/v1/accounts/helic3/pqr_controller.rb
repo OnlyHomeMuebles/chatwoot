@@ -40,6 +40,14 @@ class Api::V1::Accounts::Helic3::PqrController < Api::V1::Accounts::BaseControll
     @propuestas = propuestas_por_id(@decisiones)
   end
 
+  # Exportar (BAN-04): todos los expedientes de la vista (mismos filtros y orden
+  # que index, sin paginar) en CSV, una fila por producto.
+  def exportar
+    expedientes = ordenar(aplicar_filtros(Current.account.tickets))
+    send_data Helic3::Exportaciones::BandejaPqr.new(expedientes).csv,
+              filename: "pqr-garantias-#{Helic3::CalendarioHabil.hoy.iso8601}.csv", type: 'text/csv'
+  end
+
   # Contadores del rail (VIS-05): solo dos numeros con COUNT. NO trae registros ni
   # escribe el estado de la bandeja, y corre en cada carga del dashboard, asi que
   # debe ser barato. Fuente propia justamente para no pisar records/meta de index.
