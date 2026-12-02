@@ -334,7 +334,7 @@ const metricasCards = computed(() => {
     {
       label: t('TICKETS.INBOX.METRICS.FILED'),
       value: m.radicadas,
-      context: t('TICKETS.INBOX.METRICS.EXCL_INFO'),
+      context: t('TICKETS.INBOX.METRICS.FILED_CTX', { n: m.radicadas_mes }),
     },
     {
       label: t('TICKETS.INBOX.METRICS.ON_TIME'),

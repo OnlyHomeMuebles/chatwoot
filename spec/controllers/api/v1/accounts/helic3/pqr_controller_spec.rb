@@ -195,4 +195,28 @@ RSpec.describe 'Helic3 Bandeja de PQR (BAN-01)', type: :request do
 
     expect(response.parsed_body['meta']['count']).to eq(1)
   end
+
+  describe 'metrica radicadas (BAN-04)' do
+    it 'cuenta el total por radicada_at y el mes por la fecha de radicacion, no por created_at' do
+      radicar(motivo_pqr: motivo_garantia)
+      radicar(motivo_pqr: motivo_garantia).update!(radicada_at: 2.years.ago) # migrado: created_at de hoy
+      radicar(motivo_pqr: motivo_garantia).update!(radicada_at: nil) # nunca paso por Radicar
+      radicar(motivo_pqr: motivo_info)
+
+      get_pqr
+
+      metricas = response.parsed_body['meta']['metricas']
+      expect(metricas['radicadas']).to eq(2)
+      expect(metricas['radicadas_mes']).to eq(1)
+    end
+
+    it 'respeta el filtro vigente' do
+      radicar(motivo_pqr: motivo_garantia)
+      radicar(motivo_pqr: motivo_logistica)
+
+      get_pqr(categoria_id: categoria_garantia.id)
+
+      expect(response.parsed_body['meta']['metricas']['radicadas']).to eq(1)
+    end
+  end
 end

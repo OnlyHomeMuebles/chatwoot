@@ -171,7 +171,7 @@
         "WARRANTY": "Open warranty",
         "DUE_WEEK": "Due this week",
         "RATIO": "{n} of {total}",
-        "EXCL_INFO": "Excludes Information",
+        "FILED_CTX": "{n} this month · Excludes Information",
         "DUE_WEEK_CTX": "Need a response"
       },
       "EMPTY": "No cases match the filters",
