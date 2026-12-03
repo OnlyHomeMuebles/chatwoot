@@ -8,6 +8,7 @@ en:
     correos:
       bandeja_no_configurada: 'The sending inbox is not connected. Check that the Email - CRM inbox (bandeja_correo parameter) is connected to Google.'
       smtp_error: 'Gmail rejected the email: %{detalle}'
+      destinatario_invalido: 'Enter a valid email address.'
     parametros:
       plazo_respuesta_pqr: 'PQR response deadline'
       plazo_total_garantia: 'Total warranty deadline'

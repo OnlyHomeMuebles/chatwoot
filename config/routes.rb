@@ -433,7 +433,7 @@ Rails.application.routes.draw do
               # COR-04: plantillas de correo (una por proceso + la de cierre).
               # create es para un disparador sin plantilla todavia (p. ej.
               # garantia_negada, D2).
-              resources :plantillas_correo, only: %i[index create update]
+              resources :plantillas_correo, only: %i[index create update destroy]
               post 'plantillas_correo/:id/vista_previa', to: 'plantillas_correo#vista_previa'
               post 'plantillas_correo/:id/prueba',       to: 'plantillas_correo#prueba'
             end

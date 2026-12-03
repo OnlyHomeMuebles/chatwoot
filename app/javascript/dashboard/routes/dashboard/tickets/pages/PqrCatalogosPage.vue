@@ -184,6 +184,13 @@ onMounted(() => {
     ...TIPOS.map(tipo => store.dispatch('pqrCatalogos/fetchCatalogo', tipo)),
     store.dispatch('pqrCatalogos/fetchParametros'),
   ]).catch(() => useAlert(t('TICKETS.ADMIN.ERROR')));
+  // COR-07: los conteos de Formatos y Correos tambien desde el inicio, sin
+  // esperar a que se abra su panel. Correos es solo de administrador (un
+  // agente recibiria 401); un fallo aqui no merece aviso: el panel lo muestra.
+  store.dispatch('helic3Formatos/fetchFormatos').catch(() => {});
+  if (esAdmin.value) {
+    store.dispatch('helic3Correos/fetchPlantillas').catch(() => {});
+  }
 });
 
 // Conteo por catalogo para el badge del menu lateral.
