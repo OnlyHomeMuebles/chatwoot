@@ -43,7 +43,7 @@ class Helic3::Bandeja::Filtros
   # Cada filtro, por la clave con la que BAN-07 lo excluye al contar sus opciones.
   FILTROS = %i[
     categoria_id tipo_id etapa_id motivo_pqr_id detalle_tipificado_id assignee_id mine q sin_responder
-    vencidas plazo garantia_estado garantia_proceso_id radicada ciudad centro_operacion canal creado_por
+    vencidas plazo vence garantia_estado garantia_proceso_id radicada ciudad centro_operacion canal creado_por
     origen factura producto compra amparo
   ].freeze
 
@@ -101,16 +101,20 @@ class Helic3::Bandeja::Filtros
     lista.empty? ? scope : por_datos(scope, datos.where(detalle_tipificado_id: lista))
   end
 
-  # q busca por nombre del cliente, titulo o numero de radicado (el display_id).
-  # references(:contacts) para que el LEFT JOIN conviva con el includes de la tabla.
+  # q busca por nombre del cliente, titulo, numero de radicado (el display_id) y
+  # por la cedula o el numero de factura de la ficha del caso (lo que promete el
+  # buscador de la bandeja). references(:contacts) para que el LEFT JOIN conviva
+  # con el includes de la tabla.
   def filtrar_q(scope)
     termino = @parametros.texto(:q)
     return scope if termino.nil?
 
+    patron = contiene(termino)
+    en_ficha = datos.where('cedula ILIKE :q OR factura_numero ILIKE :q', q: patron).select(:ticket_id)
     scope.left_joins(conversation: :contact)
          .references(:contacts)
          .where('contacts.name ILIKE :q OR helic3_tickets.title ILIKE :q OR ' \
-                'CAST(helic3_tickets.display_id AS TEXT) ILIKE :q', q: "%#{termino}%")
+                "CAST(helic3_tickets.display_id AS TEXT) ILIKE :q OR helic3_tickets.id IN (#{en_ficha.to_sql})", q: patron)
   end
 
   # --- personas --------------------------------------------------------------
@@ -145,8 +149,12 @@ class Helic3::Bandeja::Filtros
     @plazo ||= Helic3::Bandeja::Plazo.new(@account)
   end
 
-  def filtrar_radicada(scope)
-    rango_en_zona(scope, :radicada_at, @parametros.fecha(:radicada_desde), @parametros.fecha(:radicada_hasta))
+  # Fecha de radicación y «Vence entre» (la fecha límite de respuesta, respondida
+  # o no): <filtro>_desde y <filtro>_hasta.
+  { radicada: :radicada_at, vence: :plazo_respuesta_vence_at }.each do |filtro, columna|
+    define_method(:"filtrar_#{filtro}") do |scope|
+      rango_en_zona(scope, columna, @parametros.fecha(:"#{filtro}_desde"), @parametros.fecha(:"#{filtro}_hasta"))
+    end
   end
 
   # Ambos extremos incluidos, por días de America/Bogota.

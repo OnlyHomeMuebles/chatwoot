@@ -99,7 +99,7 @@ describe('TicketsPage.vue — orden y columna de garantía (BAN-03)', () => {
       .findAllComponents({ name: 'MenuColumna' })
       .find(c => c.props('columna') === 'vencimiento');
 
-    vencimiento.vm.$emit('ordenar', 'desc');
+    vencimiento.vm.$emit('ordenar', 'vencimiento', 'desc');
     await nextTick();
     expect(ultimoFetch()[1]).toEqual({
       page: 1,
@@ -107,7 +107,7 @@ describe('TicketsPage.vue — orden y columna de garantía (BAN-03)', () => {
       direction: 'desc',
     });
 
-    vencimiento.vm.$emit('ordenar', '');
+    vencimiento.vm.$emit('ordenar', 'vencimiento', '');
     await nextTick();
     expect(ultimoFetch()[1]).toEqual({ page: 1 });
   });
@@ -202,9 +202,7 @@ describe('TicketsPage.vue — estado de la bandeja en la URL (BAN-08)', () => {
     route.query = { etapa_id: '4' };
     const wrapper = montar();
 
-    const activa = wrapper
-      .findAll('button')
-      .find(b => b.classes().includes('shadow-sm'));
+    const activa = wrapper.find('[role="tab"][aria-selected="true"]');
     expect(activa.text()).toBe('TICKETS.INBOX.TABS.IN_REVIEW');
   });
 

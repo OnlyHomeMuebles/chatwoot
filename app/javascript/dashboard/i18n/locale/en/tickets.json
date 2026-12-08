@@ -181,7 +181,7 @@
       "PENDING": "Pending",
       "COUNT": "{shown} of {total}",
       "FILTERS": {
-        "SEARCH": "Search by client or case number",
+        "SEARCH": "Client, ID number, case number or invoice",
         "ALL_CATEGORIES": "All categories",
         "ALL_TYPES": "All types",
         "ALL_STAGES": "All stages",
@@ -192,7 +192,7 @@
         "ASSIGNEE": "Assignee",
         "REMOVE": "Remove {filter} filter",
         "MOTIVE": "Reason",
-        "DETAIL": "Detail",
+        "DETAIL": "Typified detail",
         "STAGE": "PQR stage",
         "WARRANTY_PROCESS": "Warranty process",
         "DEADLINE": "Due date",
@@ -212,7 +212,9 @@
         "ALL_DEADLINES": "All",
         "ALL_CITIES": "All cities",
         "SEARCH_OPTIONS": "Search",
-        "NO_MATCHES": "No matches"
+        "NO_MATCHES": "No matches",
+        "ALL_DETAILS": "All",
+        "ALL_CENTERS": "All"
       },
       "COLUMNS": {
         "CLIENT": "Client",
@@ -254,7 +256,6 @@
       },
       "SORT": {
         "TITLE": "Sort",
-        "FILTER": "Filter",
         "AZ": "A → Z",
         "ZA": "Z → A",
         "NEWEST": "Newest first",
@@ -264,7 +265,27 @@
         "DUE_FIRST": "Due first",
         "DUE_LAST": "Due last",
         "CLEAR": "Remove sort",
-        "ARIA": "Sort and filter by {column}"
+        "ARIA": "Sort and filter by {column}",
+        "SEARCH": "Search",
+        "CLIENT_PLACEHOLDER": "Name or ID number",
+        "RADICADO_PLACEHOLDER": "Case #",
+        "SECTIONS": {
+          "CATEGORY": "Category",
+          "MOTIVE": "Reason",
+          "STAGE": "PQR stage",
+          "DEADLINE": "Deadline status",
+          "ASSIGNEE": "Assignee"
+        },
+        "HINTS": {
+          "TEXT": "Text",
+          "SEQUENCE": "Sequential",
+          "CATALOG": "Catalog",
+          "FLOW": "PQR flow",
+          "BUSINESS_DAYS": "Business days",
+          "PERSON_OR_TEAM": "Person or team"
+        },
+        "MOST_FREQUENT": "Most frequent first",
+        "MOST_CASES": "Most cases first"
       },
       "WARRANTY_FILTER": {
         "STATE": "Warranty status",
@@ -288,8 +309,10 @@
         "VENCIDA": "Overdue",
         "VENCE_PRONTO": "Due soon",
         "EN_PLAZO": "On time",
-        "RESPONDIDA_EN_PLAZO": "Answered on time",
-        "RESPONDIDA_FUERA_PLAZO": "Answered late"
+        "RESPONDIDA_EN_PLAZO": "Answered within the deadline",
+        "RESPONDIDA_FUERA_PLAZO": "Answered after the deadline",
+        "VENCE_PRONTO_DAYS": "Due in ≤ {n} day | Due in ≤ {n} days",
+        "DUE_BETWEEN": "Due between"
       },
       "WARRANTY_STATE_FILTER": {
         "EN_PROCESO": "In progress",
@@ -301,12 +324,12 @@
         "WHATSAPP": "WhatsApp",
         "INSTAGRAM": "Instagram",
         "MESSENGER": "Messenger",
-        "MANUAL": "Manual"
+        "MANUAL": "Manual / in person"
       },
       "CREATED_BY": {
-        "AGENTE": "Virtual agent",
+        "AGENTE": "AI agent",
         "ASESOR": "Advisor",
-        "MIGRADO": "Migrated"
+        "MIGRADO": "Migrated from previous CRM"
       },
       "COVERAGE": {
         "DENTRO": "Within coverage",
@@ -326,6 +349,20 @@
       "ACTIVE_FILTERS": {
         "RESULTS": "{n} result with: | {n} results with:",
         "CLEAR_ALL": "Clear all"
+      },
+      "MORE_FILTERS": {
+        "BUTTON": "More filters",
+        "BUTTON_COUNT": "More filters ({n})",
+        "TITLE": "More filters",
+        "ORIGIN": "Origin",
+        "DATES": "Dates and coverage",
+        "LOCATION": "Location and purchase",
+        "INVOICE_PLACEHOLDER": "Invoice number",
+        "PRODUCT_PLACEHOLDER": "Product name",
+        "CLEAR": "Clear",
+        "APPLY": "Show cases",
+        "APPLY_COUNT": "Show {n} case | Show {n} cases",
+        "SUBTITLE": "Criteria on top of the filter bar"
       }
     },
     "AGENT_INBOX": {

@@ -46,9 +46,14 @@ export const COLUMNAS_ORDENABLES = [
   'garantia',
   'vencimiento',
   'responsable',
+  'motivo_frecuencia',
+  'responsable_frecuencia',
 ];
+// Columna de la bandeja a la que pertenece un orden (motivo_frecuencia → motivo).
+export const columnaDeOrden = sort => sort.replace(/_frecuencia$/, '');
 const DIRECCIONES = ['asc', 'desc'];
-const ESPERA_TEXTO_MS = 300;
+// Espera de los filtros que se escriben a mano (busqueda, factura, producto).
+export const ESPERA_TEXTO_MS = 300;
 
 // Valor vacio y validador de cada filtro. Un valor que no pasa se descarta. Los
 // de lista ([]) aceptan varios valores (canal=whatsapp&canal=manual).
@@ -61,6 +66,8 @@ const FILTROS = {
   garantia_estado: { vacio: '', valido: unoDe(ESTADOS_GARANTIA) },
   garantia_proceso_id: { vacio: '', valido: esId },
   plazo: { vacio: '', valido: unoDe(PLAZOS) },
+  vence_desde: { vacio: '', valido: esFecha },
+  vence_hasta: { vacio: '', valido: esFecha },
   radicada_desde: { vacio: '', valido: esFecha },
   radicada_hasta: { vacio: '', valido: esFecha },
   assignee_id: { vacio: '', valido: v => esId(v) || v === SIN_ASIGNAR },

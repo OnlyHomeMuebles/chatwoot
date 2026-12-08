@@ -54,43 +54,114 @@ describe('MenuColumna.vue — menú propio de cada columna (BAN-10)', () => {
 
     await panel(wrapper).findAll('button')[0].trigger('click');
 
-    expect(wrapper.emitted('ordenar')).toEqual([['desc']]);
+    expect(wrapper.emitted('ordenar')).toEqual([['radicado', 'desc']]);
     expect(panel(wrapper).exists()).toBe(false);
     wrapper.unmount();
   });
 
-  it('«Quitar orden» sale solo con un orden activo y vuelve al de por defecto', async () => {
-    const wrapper = montar({ orden: { sort: 'radicado', direction: 'asc' } });
-    await abrir(wrapper);
+  it('«Quitar orden» va al pie, solo con un orden pedido, y vuelve al de por defecto', async () => {
+    const quitar = wrapper =>
+      panel(wrapper)
+        .findAll('button')
+        .find(b => b.text() === 'TICKETS.INBOX.SORT.CLEAR');
+    const sinOrden = montar({ pista: 'Consecutivo' });
+    await abrir(sinOrden);
+    expect(quitar(sinOrden).attributes('disabled')).toBeDefined();
+    expect(panel(sinOrden).text()).toContain('Consecutivo');
+    sinOrden.unmount();
 
+    const wrapper = montar({
+      orden: { sort: 'radicado', direction: 'asc' },
+      ordenado: true,
+    });
+    await abrir(wrapper);
     expect(opcionesOrden(wrapper)).toEqual([
       'TICKETS.INBOX.SORT.NEWEST',
       'TICKETS.INBOX.SORT.OLDEST',
-      'TICKETS.INBOX.SORT.CLEAR',
     ]);
-    await panel(wrapper).findAll('button')[2].trigger('click');
+    await quitar(wrapper).trigger('click');
 
-    expect(wrapper.emitted('ordenar')).toEqual([['']]);
+    expect(wrapper.emitted('ordenar')).toEqual([['radicado', '']]);
     wrapper.unmount();
   });
 
-  it('la cabecera muestra la flecha del orden y el número de filtros activos', () => {
+  it('Motivo y Responsable ordenan también por cuántos casos comparten el valor', async () => {
+    const motivo = montar({ columna: 'motivo' });
+    await abrir(motivo);
+    expect(opcionesOrden(motivo)).toEqual([
+      'TICKETS.INBOX.SORT.MOST_FREQUENT',
+      'TICKETS.INBOX.SORT.AZ',
+    ]);
+    await panel(motivo).findAll('button')[0].trigger('click');
+    expect(motivo.emitted('ordenar')).toEqual([['motivo_frecuencia', 'desc']]);
+    motivo.unmount();
+
+    const responsable = montar({
+      columna: 'responsable',
+      orden: { sort: 'responsable_frecuencia', direction: 'desc' },
+      ordenado: true,
+    });
+    expect(cabecera(responsable).classes()).toContain('bg-n-blue-3');
+    await abrir(responsable);
+    expect(opcionesOrden(responsable)).toEqual([
+      'TICKETS.INBOX.SORT.AZ',
+      'TICKETS.INBOX.SORT.MOST_CASES',
+    ]);
+    const lista = panel(responsable).findComponent({ name: 'ListaOpciones' });
+    expect(
+      lista.findAll('button').map(b => b.attributes('aria-pressed'))
+    ).toEqual(['false', 'true']);
+    await panel(responsable)
+      .findAll('button')
+      .find(b => b.text() === 'TICKETS.INBOX.SORT.CLEAR')
+      .trigger('click');
+    expect(responsable.emitted('ordenar')).toEqual([['responsable', '']]);
+    responsable.unmount();
+  });
+
+  it('«Quitar orden» queda inactivo si el orden pedido es de otra columna', async () => {
+    const wrapper = montar({
+      orden: { sort: 'cliente', direction: 'asc' },
+      ordenado: true,
+    });
+    await abrir(wrapper);
+
+    const quitar = panel(wrapper)
+      .findAll('button')
+      .find(b => b.text() === 'TICKETS.INBOX.SORT.CLEAR');
+    expect(quitar.attributes('disabled')).toBeDefined();
+    wrapper.unmount();
+  });
+
+  it('las columnas del proceso ordenan con flechas hacia adelante y atrás', async () => {
+    const wrapper = montar({ columna: 'etapa' });
+    await abrir(wrapper);
+
+    const lista = panel(wrapper).findComponent({ name: 'ListaOpciones' });
+    expect(lista.find('.i-lucide-arrow-right').exists()).toBe(true);
+    expect(lista.find('.i-lucide-arrow-left').exists()).toBe(true);
+    wrapper.unmount();
+  });
+
+  it('la cabecera del orden vigente se resalta con su flecha y el número de filtros', () => {
     const wrapper = montar({
       orden: { sort: 'radicado', direction: 'desc' },
       activos: 2,
     });
 
     expect(cabecera(wrapper).find('.i-lucide-arrow-down').exists()).toBe(true);
+    expect(cabecera(wrapper).classes()).toContain('bg-n-blue-3');
     expect(cabecera(wrapper).text()).toBe('Radicado 2');
     wrapper.unmount();
   });
 
-  it('sin orden ni filtros la cabecera no muestra flecha ni número', () => {
+  it('sin orden ni filtros la cabecera muestra ⇅ y ningún número', () => {
     const wrapper = montar({ orden: { sort: 'cliente', direction: 'asc' } });
 
-    expect(cabecera(wrapper).find('.i-lucide-chevron-down').exists()).toBe(
+    expect(cabecera(wrapper).find('.i-lucide-arrow-up-down').exists()).toBe(
       true
     );
+    expect(cabecera(wrapper).classes()).not.toContain('bg-n-blue-3');
     expect(cabecera(wrapper).text()).toBe('Radicado');
     wrapper.unmount();
   });

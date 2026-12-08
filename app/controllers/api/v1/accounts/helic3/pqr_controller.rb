@@ -151,8 +151,19 @@ class Api::V1::Accounts::Helic3::PqrController < Api::V1::Accounts::BaseControll
       'etapa' => ['(SELECT h3_e.posicion FROM helic3_catalogo_etapas_pqr h3_e WHERE h3_e.id = helic3_tickets.etapa_id)'],
       'garantia' => orden_garantia_sql,
       'vencimiento' => ['helic3_tickets.plazo_respuesta_vence_at'],
-      'responsable' => ['(SELECT LOWER(users.name) FROM users WHERE users.id = helic3_tickets.assignee_id)']
+      'responsable' => ['(SELECT LOWER(users.name) FROM users WHERE users.id = helic3_tickets.assignee_id)'],
+      # «Más frecuentes primero» / «Con más casos primero»: cuántos expedientes de
+      # la cuenta comparten el motivo o el responsable; dentro del mismo conteo,
+      # juntos por valor.
+      'motivo_frecuencia' => [frecuencia_sql('motivo_pqr_id'), 'helic3_tickets.motivo_pqr_id'],
+      'responsable_frecuencia' => [frecuencia_sql('assignee_id'), 'helic3_tickets.assignee_id']
     }
+  end
+
+  # Sin valor, NULL: va al final como los demás vacíos. columna sale de la lista fija de arriba.
+  def frecuencia_sql(columna)
+    'NULLIF((SELECT COUNT(*) FROM helic3_tickets h3_f WHERE h3_f.account_id = helic3_tickets.account_id ' \
+      "AND h3_f.#{columna} = helic3_tickets.#{columna}), 0)"
   end
 
   def ordenar(scope)

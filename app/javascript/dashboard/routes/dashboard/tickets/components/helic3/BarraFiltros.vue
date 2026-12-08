@@ -59,16 +59,16 @@ const NOMBRES = {
 </script>
 
 <template>
-  <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+  <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
     <template v-for="(grupo, indice) in GRUPOS" :key="grupo.clave">
       <span v-if="indice" class="w-px h-5 bg-n-weak" aria-hidden="true" />
       <div
-        class="flex items-center gap-2"
+        class="flex items-center gap-1.5"
         role="group"
         :aria-label="grupo.rotulo"
       >
         <span
-          class="text-xs font-medium tracking-wide uppercase text-n-slate-10"
+          class="text-[0.6875rem] font-medium tracking-wider uppercase text-n-slate-10 me-0.5"
         >
           {{ grupo.rotulo }}
         </span>
@@ -94,5 +94,9 @@ const NOMBRES = {
         </FiltroChip>
       </div>
     </template>
+    <!-- BAN-11: «Más filtros» va al final de la barra, a la derecha -->
+    <div v-if="$slots.default" class="ms-auto">
+      <slot />
+    </div>
   </div>
 </template>

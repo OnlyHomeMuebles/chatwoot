@@ -181,7 +181,7 @@
       "PENDING": "Pendiente",
       "COUNT": "{shown} de {total}",
       "FILTERS": {
-        "SEARCH": "Buscar por cliente o radicado",
+        "SEARCH": "Cliente, cédula, radicado o factura",
         "ALL_CATEGORIES": "Todas las categorías",
         "ALL_TYPES": "Todos los tipos",
         "ALL_STAGES": "Todas las etapas",
@@ -192,7 +192,7 @@
         "ASSIGNEE": "Responsable",
         "REMOVE": "Quitar filtro de {filter}",
         "MOTIVE": "Motivo",
-        "DETAIL": "Detalle",
+        "DETAIL": "Detalle tipificado",
         "STAGE": "Etapa PQR",
         "WARRANTY_PROCESS": "Proceso de garantía",
         "DEADLINE": "Vencimiento",
@@ -212,7 +212,9 @@
         "ALL_DEADLINES": "Todos",
         "ALL_CITIES": "Todas las ciudades",
         "SEARCH_OPTIONS": "Buscar",
-        "NO_MATCHES": "Sin coincidencias"
+        "NO_MATCHES": "Sin coincidencias",
+        "ALL_DETAILS": "Todos",
+        "ALL_CENTERS": "Todos"
       },
       "COLUMNS": {
         "CLIENT": "Cliente",
@@ -254,7 +256,6 @@
       },
       "SORT": {
         "TITLE": "Ordenar",
-        "FILTER": "Filtrar",
         "AZ": "A → Z",
         "ZA": "Z → A",
         "NEWEST": "Más recientes primero",
@@ -264,7 +265,27 @@
         "DUE_FIRST": "Vence primero",
         "DUE_LAST": "Vence último",
         "CLEAR": "Quitar orden",
-        "ARIA": "Ordenar y filtrar por {column}"
+        "ARIA": "Ordenar y filtrar por {column}",
+        "SEARCH": "Buscar",
+        "CLIENT_PLACEHOLDER": "Nombre o cédula",
+        "RADICADO_PLACEHOLDER": "# radicado",
+        "SECTIONS": {
+          "CATEGORY": "Categoría",
+          "MOTIVE": "Motivo",
+          "STAGE": "Etapa de la PQR",
+          "DEADLINE": "Estado del plazo",
+          "ASSIGNEE": "Responsable"
+        },
+        "HINTS": {
+          "TEXT": "Texto",
+          "SEQUENCE": "Consecutivo",
+          "CATALOG": "Catálogo",
+          "FLOW": "Flujo de la PQR",
+          "BUSINESS_DAYS": "Días hábiles",
+          "PERSON_OR_TEAM": "Persona o equipo"
+        },
+        "MOST_FREQUENT": "Más frecuentes primero",
+        "MOST_CASES": "Con más casos primero"
       },
       "WARRANTY_FILTER": {
         "STATE": "Estado de la garantía",
@@ -288,8 +309,10 @@
         "VENCIDA": "Vencida",
         "VENCE_PRONTO": "Vence pronto",
         "EN_PLAZO": "En plazo",
-        "RESPONDIDA_EN_PLAZO": "Respondida en plazo",
-        "RESPONDIDA_FUERA_PLAZO": "Respondida fuera de plazo"
+        "RESPONDIDA_EN_PLAZO": "Respondida dentro del plazo",
+        "RESPONDIDA_FUERA_PLAZO": "Respondida fuera del plazo",
+        "VENCE_PRONTO_DAYS": "Vence en ≤ {n} día | Vence en ≤ {n} días",
+        "DUE_BETWEEN": "Vence entre"
       },
       "WARRANTY_STATE_FILTER": {
         "EN_PROCESO": "En proceso",
@@ -301,12 +324,12 @@
         "WHATSAPP": "WhatsApp",
         "INSTAGRAM": "Instagram",
         "MESSENGER": "Messenger",
-        "MANUAL": "Manual"
+        "MANUAL": "Manual / presencial"
       },
       "CREATED_BY": {
-        "AGENTE": "Agente virtual",
+        "AGENTE": "Agente IA",
         "ASESOR": "Asesor",
-        "MIGRADO": "Migrado"
+        "MIGRADO": "Migrado del CRM anterior"
       },
       "COVERAGE": {
         "DENTRO": "Dentro del amparo",
@@ -326,6 +349,20 @@
       "ACTIVE_FILTERS": {
         "RESULTS": "{n} resultado con: | {n} resultados con:",
         "CLEAR_ALL": "Limpiar todo"
+      },
+      "MORE_FILTERS": {
+        "BUTTON": "Más filtros",
+        "BUTTON_COUNT": "Más filtros ({n})",
+        "TITLE": "Más filtros",
+        "ORIGIN": "Origen",
+        "DATES": "Fechas y amparo",
+        "LOCATION": "Ubicación y compra",
+        "INVOICE_PLACEHOLDER": "Número de factura",
+        "PRODUCT_PLACEHOLDER": "Nombre del producto",
+        "CLEAR": "Limpiar",
+        "APPLY": "Ver casos",
+        "APPLY_COUNT": "Ver {n} caso | Ver {n} casos",
+        "SUBTITLE": "Criterios adicionales a los de la barra"
       }
     },
     "AGENT_INBOX": {

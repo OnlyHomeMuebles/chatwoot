@@ -7,14 +7,17 @@ import { useRoute, useRouter } from 'vue-router';
 import Avatar from 'dashboard/components-next/avatar/Avatar.vue';
 import Button from 'dashboard/components-next/button/Button.vue';
 import Icon from 'dashboard/components-next/icon/Icon.vue';
-import Input from 'dashboard/components-next/input/Input.vue';
 import Spinner from 'dashboard/components-next/spinner/Spinner.vue';
 import MenuColumna from '../components/helic3/MenuColumna.vue';
 import ContenidoFiltro from '../components/helic3/ContenidoFiltro.vue';
 import BarraFiltros from '../components/helic3/BarraFiltros.vue';
 import EtiquetasActivas from '../components/helic3/EtiquetasActivas.vue';
+import MasFiltros from '../components/helic3/MasFiltros.vue';
 import PqrInboxAPI from 'dashboard/api/pqr';
-import { useFiltrosBandeja } from '../composables/helic3/useFiltrosBandeja';
+import {
+  columnaDeOrden,
+  useFiltrosBandeja,
+} from '../composables/helic3/useFiltrosBandeja';
 import { useOpcionesFiltros } from '../composables/helic3/useOpcionesFiltros';
 import { useRotulosFiltros } from '../composables/helic3/useRotulosFiltros';
 import { downloadBlobResponse } from 'dashboard/helper/helic3/downloadHelper';
@@ -73,7 +76,12 @@ const { listas, resumen, conteoMios, etiquetas, activos, quitar } =
     catalogos,
     agentes: agents,
     usuarioId,
+    umbralAmarillo: computed(() => meta.value.umbralAmarillo ?? null),
   });
+
+// Rotulo en mayusculas pequeñas de cada grupo (pestañas, garantia, barra).
+const CLASE_ROTULO_GRUPO =
+  'text-[0.6875rem] font-medium tracking-wider uppercase text-n-slate-10 whitespace-nowrap';
 
 // Varios parametros a la vez (p. ej. un rango de fechas) = una sola recarga.
 const cambiar = cambios => Object.assign(filtros, cambios);
@@ -305,29 +313,41 @@ const garantiaChip = garantia => {
   };
 };
 
-// BAN-10: cada columna con su clave de orden (la que entiende el backend) y el
-// filtro de la barra que trae su menu.
+// BAN-10: cada columna con su clave de orden (la que entiende el backend), el
+// filtro de la barra que trae su menu con el titulo de su seccion, el buscador
+// (Cliente y Radicado buscan con q) y la pista del tipo de dato al pie.
+const seccion = clave => t(`TICKETS.INBOX.SORT.SECTIONS.${clave}`);
+const pista = clave => t(`TICKETS.INBOX.SORT.HINTS.${clave}`);
 const COLUMNAS = computed(() => [
   {
     key: 'cliente',
     label: t('TICKETS.INBOX.COLUMNS.CLIENT'),
     filtro: 'q',
+    buscar: t('TICKETS.INBOX.SORT.CLIENT_PLACEHOLDER'),
+    pista: pista('TEXT'),
     cls: 'px-6',
   },
   {
     key: 'radicado',
     label: t('TICKETS.INBOX.COLUMNS.RADICADO'),
     filtro: 'categoria_id',
+    titulo: seccion('CATEGORY'),
+    buscar: t('TICKETS.INBOX.SORT.RADICADO_PLACEHOLDER'),
+    pista: pista('SEQUENCE'),
   },
   {
     key: 'motivo',
     label: t('TICKETS.INBOX.COLUMNS.MOTIVE'),
     filtro: 'motivo_pqr_id',
+    titulo: seccion('MOTIVE'),
+    pista: pista('CATALOG'),
   },
   {
     key: 'etapa',
     label: t('TICKETS.INBOX.COLUMNS.STAGE_PQR'),
     filtro: 'etapa_id',
+    titulo: seccion('STAGE'),
+    pista: pista('FLOW'),
   },
   {
     key: 'garantia',
@@ -338,13 +358,21 @@ const COLUMNAS = computed(() => [
     key: 'vencimiento',
     label: t('TICKETS.INBOX.COLUMNS.CLOCK'),
     filtro: 'plazo',
+    pista: pista('BUSINESS_DAYS'),
   },
   {
     key: 'responsable',
     label: t('TICKETS.INBOX.COLUMNS.ASSIGNEE'),
     filtro: 'assignee_id',
+    titulo: seccion('ASSIGNEE'),
+    pista: pista('PERSON_OR_TEAM'),
   },
 ]);
+
+// Sin orden pedido, la bandeja va por radicado de mayor a menor (BAN-06) y la
+// cabecera lo muestra asi.
+const ORDEN_POR_DEFECTO = { sort: 'radicado', direction: 'desc' };
+const ordenVisible = computed(() => (orden.sort ? orden : ORDEN_POR_DEFECTO));
 
 // Plazo como chip con punto de semaforo: respondida dentro del plazo, vencida,
 // dias restantes, o una raya. Conserva la regla: sin umbrales, no se pinta color.
@@ -464,39 +492,58 @@ const relojPill = fila => {
         class="flex flex-col h-full overflow-hidden rounded-xl outline outline-1 outline-n-weak bg-n-solid-1"
       >
         <div class="flex flex-col gap-3 p-3 border-b border-n-weak shrink-0">
-          <div class="flex flex-wrap items-end gap-x-6 gap-y-3">
-            <div class="flex flex-col gap-1">
-              <span class="text-xs font-medium text-n-slate-10">
+          <div class="flex flex-wrap items-center gap-x-5 gap-y-3">
+            <div class="flex items-center gap-3">
+              <span :class="CLASE_ROTULO_GRUPO">
                 {{ t('TICKETS.INBOX.TABS.LABEL') }}
               </span>
-              <div class="flex gap-1 p-0.5 rounded-lg bg-n-alpha-1">
+              <div
+                class="flex items-center gap-4"
+                role="tablist"
+                :aria-label="t('TICKETS.INBOX.TABS.LABEL')"
+              >
                 <button
                   v-for="tab in TABS"
                   :key="tab.key"
-                  class="px-3 py-1 text-sm font-medium rounded-md"
+                  type="button"
+                  role="tab"
+                  class="text-sm"
                   :class="
                     tabActivo === tab.key
-                      ? 'bg-n-solid-1 text-n-slate-12 shadow-sm'
+                      ? 'text-n-slate-12 font-semibold'
                       : 'text-n-slate-11 hover:text-n-slate-12'
                   "
+                  :aria-selected="tabActivo === tab.key"
                   @click="aplicarTab(tab.key)"
                 >
-                  {{ tab.label }}
+                  <!-- el subrayado va en el span: la base global quita el borde a los botones -->
+                  <span
+                    class="block py-1 border-b-2"
+                    :class="
+                      tabActivo === tab.key
+                        ? 'border-n-slate-12'
+                        : 'border-transparent'
+                    "
+                  >
+                    {{ tab.label }}
+                  </span>
                 </button>
               </div>
             </div>
-            <div class="flex flex-col gap-1">
-              <span class="text-xs font-medium text-n-slate-10">
+            <span class="w-px h-5 bg-n-weak" aria-hidden="true" />
+            <div class="flex items-center gap-3">
+              <span :class="CLASE_ROTULO_GRUPO">
                 {{ t('TICKETS.INBOX.LINKED_WARRANTY.LABEL') }}
               </span>
-              <div class="flex gap-1 p-0.5 rounded-lg bg-n-alpha-1">
+              <div class="flex gap-0.5 p-0.5 rounded-lg bg-n-alpha-2">
                 <button
                   v-for="opcion in GARANTIA_VINCULADA"
                   :key="opcion.value || 'todas'"
-                  class="px-3 py-1 text-sm font-medium rounded-md"
+                  type="button"
+                  class="px-3 py-1 text-sm rounded-md"
                   :class="
                     garantiaVinculada === opcion.value
-                      ? 'bg-n-solid-1 text-n-slate-12 shadow-sm'
+                      ? 'bg-n-solid-1 text-n-slate-12 font-medium shadow-sm'
                       : 'text-n-slate-11 hover:text-n-slate-12'
                   "
                   :aria-pressed="garantiaVinculada === opcion.value"
@@ -506,12 +553,21 @@ const relojPill = fila => {
                 </button>
               </div>
             </div>
-            <div class="flex-1" />
-            <Input
-              v-model="filtros.q"
-              :placeholder="t('TICKETS.INBOX.FILTERS.SEARCH')"
-              class="w-80"
-            />
+            <label
+              class="flex items-center flex-1 h-8 gap-2 px-3 border rounded-lg ms-auto min-w-60 max-w-80 bg-n-solid-1 border-n-weak focus-within:border-n-blue-9"
+            >
+              <Icon
+                icon="i-lucide-search"
+                class="size-4 shrink-0 text-n-slate-10"
+              />
+              <input
+                v-model="filtros.q"
+                type="search"
+                :placeholder="t('TICKETS.INBOX.FILTERS.SEARCH')"
+                :aria-label="t('TICKETS.INBOX.FILTERS.SEARCH')"
+                class="flex-1 min-w-0 h-full p-0 m-0 text-sm bg-transparent border-none reset-base focus:outline-none text-n-slate-12"
+              />
+            </label>
           </div>
 
           <BarraFiltros
@@ -521,7 +577,15 @@ const relojPill = fila => {
             :conteo-mios="conteoMios"
             @cambiar="cambiar"
             @quitar="quitar"
-          />
+          >
+            <MasFiltros
+              :filtros="filtros"
+              :listas="listas"
+              :parametros="parametrosVista"
+              :resumen="resumen"
+              @aplicar="cambiar"
+            />
+          </BarraFiltros>
 
           <EtiquetasActivas
             v-if="etiquetas.length"
@@ -556,8 +620,8 @@ const relojPill = fila => {
                   class="py-3 font-medium"
                   :class="columna.cls || 'px-4'"
                   :aria-sort="
-                    orden.sort === columna.key
-                      ? orden.direction === 'asc'
+                    columnaDeOrden(ordenVisible.sort) === columna.key
+                      ? ordenVisible.direction === 'asc'
                         ? 'ascending'
                         : 'descending'
                       : undefined
@@ -566,17 +630,34 @@ const relojPill = fila => {
                   <MenuColumna
                     :label="columna.label"
                     :columna="columna.key"
-                    :orden="orden"
+                    :orden="ordenVisible"
+                    :ordenado="Boolean(orden.sort)"
                     :activos="activos(columna.filtro)"
+                    :pista="columna.pista"
                     :alinear-final="indice >= COLUMNAS.length - 2"
-                    @ordenar="direccion => ordenarPor(columna.key, direccion)"
+                    @ordenar="ordenarPor"
                   >
                     <template #default="{ cerrar }">
                       <ContenidoFiltro
+                        v-if="columna.buscar"
+                        clave="q"
+                        :filtros="filtros"
+                        :listas="listas"
+                        :titulo="t('TICKETS.INBOX.SORT.SEARCH')"
+                        :placeholder="columna.buscar"
+                        @cambiar="cambiar"
+                      />
+                      <div
+                        v-if="columna.buscar && columna.filtro !== 'q'"
+                        class="h-px my-1 bg-n-weak"
+                      />
+                      <ContenidoFiltro
+                        v-if="columna.filtro !== 'q'"
                         :clave="columna.filtro"
                         :filtros="filtros"
                         :listas="listas"
                         :conteo-mios="conteoMios"
+                        :titulo="columna.titulo"
                         @cambiar="cambiar"
                         @listo="cerrar"
                       />
@@ -714,7 +795,7 @@ const relojPill = fila => {
             <Button
               :label="t('TICKETS.INBOX.PAGINATION.PREV')"
               icon="i-lucide-chevron-left"
-              variant="faded"
+              variant="outline"
               color="slate"
               size="xs"
               :disabled="pagina <= 1"
@@ -731,7 +812,8 @@ const relojPill = fila => {
             <Button
               :label="t('TICKETS.INBOX.PAGINATION.NEXT')"
               icon="i-lucide-chevron-right"
-              variant="faded"
+              trailing-icon
+              variant="outline"
               color="slate"
               size="xs"
               :disabled="pagina >= totalPaginas"

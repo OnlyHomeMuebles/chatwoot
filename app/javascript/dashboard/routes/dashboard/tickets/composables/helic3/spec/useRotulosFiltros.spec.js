@@ -17,6 +17,8 @@ const filtrosVacios = () =>
     garantia_estado: '',
     garantia_proceso_id: '',
     plazo: '',
+    vence_desde: '',
+    vence_hasta: '',
     radicada_desde: '',
     radicada_hasta: '',
     assignee_id: '',
@@ -45,13 +47,20 @@ const CATALOGOS = {
   procesos_garantia: [{ id: 3, nombre: 'Recolección' }],
 };
 
-const montar = ({ filtros = filtrosVacios(), opciones = {} } = {}) =>
+const montar = ({
+  filtros = filtrosVacios(),
+  opciones = {},
+  umbralAmarillo,
+} = {}) =>
   useRotulosFiltros({
     filtros,
     opciones: ref(opciones),
     catalogos: ref(CATALOGOS),
     agentes: ref([{ id: 7, name: 'Ana' }]),
     usuarioId: ref(7),
+    ...(umbralAmarillo === undefined
+      ? {}
+      : { umbralAmarillo: ref(umbralAmarillo) }),
   });
 
 describe('useRotulosFiltros — rótulos y etiquetas de los filtros (BAN-09)', () => {
@@ -154,6 +163,7 @@ describe('useRotulosFiltros — rótulos y etiquetas de los filtros (BAN-09)', (
       mine: true,
       vencidas: true,
       plazo: 'vencida',
+      vence_desde: '2026-12-10',
       compra_desde: '2026-01-01',
       compra_hasta: '2026-02-01',
       canal: ['manual'],
@@ -165,6 +175,34 @@ describe('useRotulosFiltros — rótulos y etiquetas de los filtros (BAN-09)', (
     ['assignee_id', 'plazo', 'compra', 'canal', 'garantia'].forEach(quitar);
 
     expect(filtros).toEqual(filtrosVacios());
+  });
+
+  it('«Vence pronto» dice hasta cuántos días hábiles con el umbral de la cuenta', () => {
+    const rotuloPronto = umbralAmarillo =>
+      montar({ umbralAmarillo }).listas.value.plazo.find(
+        op => op.value === 'vence_pronto'
+      ).label;
+
+    expect(rotuloPronto(3)).toBe(
+      'TICKETS.INBOX.DEADLINE.VENCE_PRONTO_DAYS {"n":3}'
+    );
+    expect(rotuloPronto(null)).toBe('TICKETS.INBOX.DEADLINE.VENCE_PRONTO');
+    expect(rotuloPronto(undefined)).toBe('TICKETS.INBOX.DEADLINE.VENCE_PRONTO');
+  });
+
+  it('Vencimiento resume el estado del plazo y «Vence entre» juntos', () => {
+    const filtros = filtrosVacios();
+    Object.assign(filtros, { plazo: 'en_plazo', vence_desde: '2026-12-10' });
+    const { resumen, activos, etiquetas } = montar({ filtros });
+
+    expect(resumen('plazo')).toMatch(
+      /^TICKETS\.INBOX\.DEADLINE\.EN_PLAZO · TICKETS\.INBOX\.DATES\.FROM_DATE /
+    );
+    expect(activos('plazo')).toBe(2);
+    expect(etiquetas.value.map(e => e.clave)).toEqual(['plazo']);
+
+    filtros.plazo = '';
+    expect(resumen('plazo')).toMatch(/^TICKETS\.INBOX\.DATES\.FROM_DATE /);
   });
 
   it('activos cuenta los parámetros encendidos de cada filtro', () => {
