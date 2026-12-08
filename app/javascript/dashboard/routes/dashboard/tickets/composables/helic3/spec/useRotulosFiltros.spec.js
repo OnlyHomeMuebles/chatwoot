@@ -167,6 +167,20 @@ describe('useRotulosFiltros — rótulos y etiquetas de los filtros (BAN-09)', (
     expect(filtros).toEqual(filtrosVacios());
   });
 
+  it('activos cuenta los parámetros encendidos de cada filtro', () => {
+    const filtros = filtrosVacios();
+    Object.assign(filtros, {
+      garantia_estado: 'en_proceso',
+      garantia_proceso_id: '3',
+      mine: true,
+    });
+    const { activos } = montar({ filtros });
+
+    expect(activos('garantia')).toBe(2);
+    expect(activos('assignee_id')).toBe(1);
+    expect(activos('q')).toBe(0);
+  });
+
   it('atajosFecha calcula hoy, 7 días, este mes y el mes anterior', () => {
     expect(atajosFecha(new Date(2026, 0, 3))).toEqual([
       { clave: 'TODAY', desde: '2026-01-03', hasta: '2026-01-03' },

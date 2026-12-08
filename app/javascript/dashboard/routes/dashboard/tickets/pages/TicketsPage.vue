@@ -9,7 +9,8 @@ import Button from 'dashboard/components-next/button/Button.vue';
 import Icon from 'dashboard/components-next/icon/Icon.vue';
 import Input from 'dashboard/components-next/input/Input.vue';
 import Spinner from 'dashboard/components-next/spinner/Spinner.vue';
-import OrdenColumna from '../components/helic3/OrdenColumna.vue';
+import MenuColumna from '../components/helic3/MenuColumna.vue';
+import ContenidoFiltro from '../components/helic3/ContenidoFiltro.vue';
 import BarraFiltros from '../components/helic3/BarraFiltros.vue';
 import EtiquetasActivas from '../components/helic3/EtiquetasActivas.vue';
 import PqrInboxAPI from 'dashboard/api/pqr';
@@ -65,13 +66,14 @@ const {
 } = useFiltrosBandeja(cargar);
 
 // BAN-09: rotulos, opciones y etiquetas activas de cada filtro.
-const { listas, resumen, conteoMios, etiquetas, quitar } = useRotulosFiltros({
-  filtros,
-  opciones,
-  catalogos,
-  agentes: agents,
-  usuarioId,
-});
+const { listas, resumen, conteoMios, etiquetas, activos, quitar } =
+  useRotulosFiltros({
+    filtros,
+    opciones,
+    catalogos,
+    agentes: agents,
+    usuarioId,
+  });
 
 // Varios parametros a la vez (p. ej. un rango de fechas) = una sola recarga.
 const cambiar = cambios => Object.assign(filtros, cambios);
@@ -303,15 +305,45 @@ const garantiaChip = garantia => {
   };
 };
 
-// Columnas de la tabla con su clave de orden (la que entiende el backend).
+// BAN-10: cada columna con su clave de orden (la que entiende el backend) y el
+// filtro de la barra que trae su menu.
 const COLUMNAS = computed(() => [
-  { key: 'cliente', label: t('TICKETS.INBOX.COLUMNS.CLIENT'), cls: 'px-6' },
-  { key: 'radicado', label: t('TICKETS.INBOX.COLUMNS.RADICADO') },
-  { key: 'motivo', label: t('TICKETS.INBOX.COLUMNS.MOTIVE') },
-  { key: 'etapa', label: t('TICKETS.INBOX.COLUMNS.STAGE_PQR') },
-  { key: 'garantia', label: t('TICKETS.INBOX.COLUMNS.WARRANTY') },
-  { key: 'vencimiento', label: t('TICKETS.INBOX.COLUMNS.CLOCK') },
-  { key: 'responsable', label: t('TICKETS.INBOX.COLUMNS.ASSIGNEE') },
+  {
+    key: 'cliente',
+    label: t('TICKETS.INBOX.COLUMNS.CLIENT'),
+    filtro: 'q',
+    cls: 'px-6',
+  },
+  {
+    key: 'radicado',
+    label: t('TICKETS.INBOX.COLUMNS.RADICADO'),
+    filtro: 'categoria_id',
+  },
+  {
+    key: 'motivo',
+    label: t('TICKETS.INBOX.COLUMNS.MOTIVE'),
+    filtro: 'motivo_pqr_id',
+  },
+  {
+    key: 'etapa',
+    label: t('TICKETS.INBOX.COLUMNS.STAGE_PQR'),
+    filtro: 'etapa_id',
+  },
+  {
+    key: 'garantia',
+    label: t('TICKETS.INBOX.COLUMNS.WARRANTY'),
+    filtro: 'garantia',
+  },
+  {
+    key: 'vencimiento',
+    label: t('TICKETS.INBOX.COLUMNS.CLOCK'),
+    filtro: 'plazo',
+  },
+  {
+    key: 'responsable',
+    label: t('TICKETS.INBOX.COLUMNS.ASSIGNEE'),
+    filtro: 'assignee_id',
+  },
 ]);
 
 // Plazo como chip con punto de semaforo: respondida dentro del plazo, vencida,
@@ -531,13 +563,25 @@ const relojPill = fila => {
                       : undefined
                   "
                 >
-                  <OrdenColumna
+                  <MenuColumna
                     :label="columna.label"
                     :columna="columna.key"
                     :orden="orden"
-                    :alinear-final="indice === COLUMNAS.length - 1"
+                    :activos="activos(columna.filtro)"
+                    :alinear-final="indice >= COLUMNAS.length - 2"
                     @ordenar="direccion => ordenarPor(columna.key, direccion)"
-                  />
+                  >
+                    <template #default="{ cerrar }">
+                      <ContenidoFiltro
+                        :clave="columna.filtro"
+                        :filtros="filtros"
+                        :listas="listas"
+                        :conteo-mios="conteoMios"
+                        @cambiar="cambiar"
+                        @listo="cerrar"
+                      />
+                    </template>
+                  </MenuColumna>
                 </th>
               </tr>
             </thead>

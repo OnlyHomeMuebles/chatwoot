@@ -235,6 +235,11 @@ export function useRotulosFiltros({
     return [clave];
   };
 
+  // Cuantos parametros del filtro estan activos (el numero de la cabecera de
+  // cada columna, BAN-10).
+  const activos = clave =>
+    parametrosDe(clave).filter(c => estaActivo(filtros[c])).length;
+
   const quitar = clave => {
     parametrosDe(clave).forEach(c => {
       filtros[c] = vacioDe(c);
@@ -272,5 +277,14 @@ export function useRotulosFiltros({
     })).filter(e => e.valor)
   );
 
-  return { listas, rotulo, resumen, conteoMios, etiquetas, quitar, nombre };
+  return {
+    listas,
+    rotulo,
+    resumen,
+    conteoMios,
+    etiquetas,
+    activos,
+    quitar,
+    nombre,
+  };
 }
