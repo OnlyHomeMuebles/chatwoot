@@ -405,8 +405,13 @@ class Helic3::Catalogo::SeederService
   # COR-01: una plantilla por proceso (busca el proceso por codigo; si no
   # existe en la cuenta, se omite y se reporta por log, igual que
   # tabla_lista? -- no revienta la migracion) + la de cierre de caso.
+  # COR-08: solo cuando la cuenta no tiene ninguna plantilla. Desde COR-07 un
+  # correo se puede eliminar o cambiar de disparador en el panel; como
+  # sembrar! corre en cada migracion de siembra, sin esta guarda el correo
+  # eliminado reapareceria activo y volveria a enviarse al cliente.
   def sembrar_plantillas_correo
     return unless tabla_lista?(Helic3::PlantillaCorreo)
+    return if Helic3::PlantillaCorreo.exists?(account: @account)
 
     PLANTILLAS_CORREO.each { |fila| sembrar_plantilla_de_proceso(fila) }
     sembrar_plantilla_cierre_caso

@@ -335,6 +335,45 @@ RSpec.describe Helic3::Catalogo::SeederService do
     expect(plantilla.reload.asunto).to eq('Asunto editado por Karen')
   end
 
+  # COR-08: desde COR-07 un correo se elimina o cambia de disparador en el
+  # panel. sembrar! corre en cada migracion de siembra y no debe deshacerlo.
+  it 'no vuelve a sembrar el correo de un proceso que se elimino (COR-08)' do
+    service.sembrar!
+    Helic3::PlantillaCorreo.joins(:proceso_garantia)
+                           .find_by!(helic3_catalogo_procesos_garantia: { codigo: 'recoleccion' }).destroy!
+
+    resumen = described_class.new(account).sembrar!
+
+    expect(resumen[:plantillas_correo]).to eq(6)
+    expect(Helic3::PlantillaCorreo.joins(:proceso_garantia)
+                                  .where(helic3_catalogo_procesos_garantia: { codigo: 'recoleccion' })).to be_none
+  end
+
+  it 'no vuelve a sembrar el correo de cierre de caso que se elimino (COR-08)' do
+    service.sembrar!
+    Helic3::PlantillaCorreo.find_by!(account: account, disparador: 'cierre_caso').destroy!
+
+    described_class.new(account).sembrar!
+
+    expect(Helic3::PlantillaCorreo.where(account: account, disparador: 'cierre_caso')).to be_none
+    expect(Helic3::PlantillaCorreo.where(account: account).count).to eq(6)
+  end
+
+  it 'no recrea el correo del proceso original cuando se le cambio el disparador (COR-08)' do
+    service.sembrar!
+    negada = Helic3::Catalogo::ProcesoGarantia.find_by!(account: account, codigo: 'garantia_negada')
+    plantilla = Helic3::PlantillaCorreo.joins(:proceso_garantia)
+                                       .find_by!(helic3_catalogo_procesos_garantia: { codigo: 'visita_tecnica' })
+    plantilla.update!(proceso_garantia: negada)
+
+    described_class.new(account).sembrar!
+
+    expect(Helic3::PlantillaCorreo.where(account: account).count).to eq(7)
+    expect(Helic3::PlantillaCorreo.joins(:proceso_garantia)
+                                  .where(helic3_catalogo_procesos_garantia: { codigo: 'visita_tecnica' })).to be_none
+    expect(plantilla.reload.proceso_garantia).to eq(negada)
+  end
+
   # mismo criterio que "completa lo que falta" para categorias: si el proceso de
   # un codigo no existe en la cuenta, la plantilla de correo se omite (con
   # advertencia) en vez de reventar la migracion.
