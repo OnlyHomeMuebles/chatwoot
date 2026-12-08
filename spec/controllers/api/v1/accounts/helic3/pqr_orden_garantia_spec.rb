@@ -153,6 +153,34 @@ RSpec.describe 'Helic3 Bandeja de PQR: orden y filtro por garantia (BAN-03)', ty
       expect(ids).to eq([karen.id, ana.id, sin_asignar.id])
     end
 
+    it 'motivo_frecuencia: el motivo mas usado primero, con el desempate de siempre' do
+      logistica = Helic3::Catalogo::MotivoPqr.find_by!(account: account, codigo: 'error_despacho_entrega')
+      unico = radicar(motivo_pqr: logistica)
+      primero = radicar
+      segundo = radicar
+
+      get_pqr(sort: 'motivo_frecuencia', direction: 'desc')
+      expect(ids).to eq([segundo.id, primero.id, unico.id])
+
+      get_pqr(q: 'Caso', sort: 'motivo_frecuencia', direction: 'desc')
+      expect(ids).to eq([segundo.id, primero.id, unico.id])
+    end
+
+    it 'responsable_frecuencia: cuenta solo los casos de la cuenta y deja los sin asignar al final' do
+      ana = create(:user, account: account, role: :agent, name: 'Ana Gómez')
+      otra = create(:account)
+      create(:account_user, account: otra, user: ana)
+      ajenos = Array.new(3) { Helic3::Ticket.create!(account: otra, title: 'Ajeno', assignee: ana) }
+      sin_asignar = radicar
+      de_ana = radicar.tap { |t| t.update!(assignee: ana) }
+      de_karen = Array.new(2) { radicar.tap { |t| t.update!(assignee: agent) } }
+
+      get_pqr(sort: 'responsable_frecuencia', direction: 'desc')
+
+      expect(ids).to eq([de_karen[1].id, de_karen[0].id, de_ana.id, sin_asignar.id])
+      expect(ids).not_to include(*ajenos.map(&:id))
+    end
+
     it 'garantia: primero las en proceso por avance del proceso, luego las finalizadas, sin garantia al final' do
       sin_garantia = radicar
       finalizada = con_garantia('garantia_negada')
