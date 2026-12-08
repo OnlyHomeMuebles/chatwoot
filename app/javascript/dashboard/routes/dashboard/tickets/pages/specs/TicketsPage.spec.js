@@ -202,9 +202,7 @@ describe('TicketsPage.vue — estado de la bandeja en la URL (BAN-08)', () => {
     route.query = { etapa_id: '4' };
     const wrapper = montar();
 
-    const activa = wrapper
-      .findAll('button')
-      .find(b => b.classes().includes('shadow-sm'));
+    const activa = wrapper.find('[role="tab"][aria-selected="true"]');
     expect(activa.text()).toBe('TICKETS.INBOX.TABS.IN_REVIEW');
   });
 

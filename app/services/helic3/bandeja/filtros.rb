@@ -101,16 +101,20 @@ class Helic3::Bandeja::Filtros
     lista.empty? ? scope : por_datos(scope, datos.where(detalle_tipificado_id: lista))
   end
 
-  # q busca por nombre del cliente, titulo o numero de radicado (el display_id).
-  # references(:contacts) para que el LEFT JOIN conviva con el includes de la tabla.
+  # q busca por nombre del cliente, titulo, numero de radicado (el display_id) y
+  # por la cedula o el numero de factura de la ficha del caso (lo que promete el
+  # buscador de la bandeja). references(:contacts) para que el LEFT JOIN conviva
+  # con el includes de la tabla.
   def filtrar_q(scope)
     termino = @parametros.texto(:q)
     return scope if termino.nil?
 
+    patron = contiene(termino)
+    en_ficha = datos.where('cedula ILIKE :q OR factura_numero ILIKE :q', q: patron).select(:ticket_id)
     scope.left_joins(conversation: :contact)
          .references(:contacts)
          .where('contacts.name ILIKE :q OR helic3_tickets.title ILIKE :q OR ' \
-                'CAST(helic3_tickets.display_id AS TEXT) ILIKE :q', q: "%#{termino}%")
+                "CAST(helic3_tickets.display_id AS TEXT) ILIKE :q OR helic3_tickets.id IN (#{en_ficha.to_sql})", q: patron)
   end
 
   # --- personas --------------------------------------------------------------

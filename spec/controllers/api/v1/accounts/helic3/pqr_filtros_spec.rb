@@ -203,6 +203,17 @@ RSpec.describe 'Helic3 Bandeja de PQR: filtros nuevos (BAN-05)', type: :request 
       expect(ids).to eq([neiva.id])
     end
 
+    it 'q: también por la cédula o la factura de la ficha, nunca de otra cuenta' do
+      por_cedula = ficha(radicar, cedula: '80089010')
+      por_factura = ficha(radicar, factura_numero: 'FV-8008')
+      ficha(radicar, cedula: '12345')
+      ajeno(cedula: '80089010')
+
+      get_pqr(q: '8008')
+
+      expect(ids).to contain_exactly(por_cedula.id, por_factura.id)
+    end
+
     it 'factura: contiene el texto, sin comodines del usuario' do
       con_factura = ficha(radicar, factura_numero: 'FV-1001')
       ficha(radicar, factura_numero: 'FV-2002')

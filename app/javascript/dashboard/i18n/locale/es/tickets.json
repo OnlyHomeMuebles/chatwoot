@@ -181,7 +181,7 @@
       "PENDING": "Pendiente",
       "COUNT": "{shown} de {total}",
       "FILTERS": {
-        "SEARCH": "Buscar por cliente o radicado",
+        "SEARCH": "Cliente, cédula, radicado o factura",
         "ALL_CATEGORIES": "Todas las categorías",
         "ALL_TYPES": "Todos los tipos",
         "ALL_STAGES": "Todas las etapas",

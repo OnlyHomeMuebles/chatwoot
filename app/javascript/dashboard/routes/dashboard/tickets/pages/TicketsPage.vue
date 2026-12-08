@@ -7,7 +7,6 @@ import { useRoute, useRouter } from 'vue-router';
 import Avatar from 'dashboard/components-next/avatar/Avatar.vue';
 import Button from 'dashboard/components-next/button/Button.vue';
 import Icon from 'dashboard/components-next/icon/Icon.vue';
-import Input from 'dashboard/components-next/input/Input.vue';
 import Spinner from 'dashboard/components-next/spinner/Spinner.vue';
 import MenuColumna from '../components/helic3/MenuColumna.vue';
 import ContenidoFiltro from '../components/helic3/ContenidoFiltro.vue';
@@ -75,6 +74,10 @@ const { listas, resumen, conteoMios, etiquetas, activos, quitar } =
     agentes: agents,
     usuarioId,
   });
+
+// Rotulo en mayusculas pequeñas de cada grupo (pestañas, garantia, barra).
+const CLASE_ROTULO_GRUPO =
+  'text-[0.6875rem] font-medium tracking-wider uppercase text-n-slate-10 whitespace-nowrap';
 
 // Varios parametros a la vez (p. ej. un rango de fechas) = una sola recarga.
 const cambiar = cambios => Object.assign(filtros, cambios);
@@ -465,39 +468,48 @@ const relojPill = fila => {
         class="flex flex-col h-full overflow-hidden rounded-xl outline outline-1 outline-n-weak bg-n-solid-1"
       >
         <div class="flex flex-col gap-3 p-3 border-b border-n-weak shrink-0">
-          <div class="flex flex-wrap items-end gap-x-6 gap-y-3">
-            <div class="flex flex-col gap-1">
-              <span class="text-xs font-medium text-n-slate-10">
+          <div class="flex flex-wrap items-center gap-x-5 gap-y-3">
+            <div class="flex items-center gap-3">
+              <span :class="CLASE_ROTULO_GRUPO">
                 {{ t('TICKETS.INBOX.TABS.LABEL') }}
               </span>
-              <div class="flex gap-1 p-0.5 rounded-lg bg-n-alpha-1">
+              <div
+                class="flex items-center gap-4"
+                role="tablist"
+                :aria-label="t('TICKETS.INBOX.TABS.LABEL')"
+              >
                 <button
                   v-for="tab in TABS"
                   :key="tab.key"
-                  class="px-3 py-1 text-sm font-medium rounded-md"
+                  type="button"
+                  role="tab"
+                  class="py-1 text-sm border-b-2"
                   :class="
                     tabActivo === tab.key
-                      ? 'bg-n-solid-1 text-n-slate-12 shadow-sm'
-                      : 'text-n-slate-11 hover:text-n-slate-12'
+                      ? 'border-n-slate-12 text-n-slate-12 font-semibold'
+                      : 'border-transparent text-n-slate-11 hover:text-n-slate-12'
                   "
+                  :aria-selected="tabActivo === tab.key"
                   @click="aplicarTab(tab.key)"
                 >
                   {{ tab.label }}
                 </button>
               </div>
             </div>
-            <div class="flex flex-col gap-1">
-              <span class="text-xs font-medium text-n-slate-10">
+            <span class="w-px h-5 bg-n-weak" aria-hidden="true" />
+            <div class="flex items-center gap-3">
+              <span :class="CLASE_ROTULO_GRUPO">
                 {{ t('TICKETS.INBOX.LINKED_WARRANTY.LABEL') }}
               </span>
-              <div class="flex gap-1 p-0.5 rounded-lg bg-n-alpha-1">
+              <div class="flex gap-0.5 p-0.5 rounded-lg bg-n-alpha-2">
                 <button
                   v-for="opcion in GARANTIA_VINCULADA"
                   :key="opcion.value || 'todas'"
-                  class="px-3 py-1 text-sm font-medium rounded-md"
+                  type="button"
+                  class="px-3 py-1 text-sm rounded-md"
                   :class="
                     garantiaVinculada === opcion.value
-                      ? 'bg-n-solid-1 text-n-slate-12 shadow-sm'
+                      ? 'bg-n-solid-1 text-n-slate-12 font-medium shadow-sm'
                       : 'text-n-slate-11 hover:text-n-slate-12'
                   "
                   :aria-pressed="garantiaVinculada === opcion.value"
@@ -507,12 +519,21 @@ const relojPill = fila => {
                 </button>
               </div>
             </div>
-            <div class="flex-1" />
-            <Input
-              v-model="filtros.q"
-              :placeholder="t('TICKETS.INBOX.FILTERS.SEARCH')"
-              class="w-80"
-            />
+            <label
+              class="flex items-center flex-1 h-8 gap-2 px-3 border rounded-lg ms-auto min-w-60 max-w-80 bg-n-solid-1 border-n-weak focus-within:border-n-blue-9"
+            >
+              <Icon
+                icon="i-lucide-search"
+                class="size-4 shrink-0 text-n-slate-10"
+              />
+              <input
+                v-model="filtros.q"
+                type="search"
+                :placeholder="t('TICKETS.INBOX.FILTERS.SEARCH')"
+                :aria-label="t('TICKETS.INBOX.FILTERS.SEARCH')"
+                class="flex-1 min-w-0 h-full p-0 m-0 text-sm bg-transparent border-none reset-base focus:outline-none text-n-slate-12"
+              />
+            </label>
           </div>
 
           <BarraFiltros

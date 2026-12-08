@@ -181,7 +181,7 @@
       "PENDING": "Pending",
       "COUNT": "{shown} of {total}",
       "FILTERS": {
-        "SEARCH": "Search by client or case number",
+        "SEARCH": "Client, ID number, case number or invoice",
         "ALL_CATEGORIES": "All categories",
         "ALL_TYPES": "All types",
         "ALL_STAGES": "All stages",
