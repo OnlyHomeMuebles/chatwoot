@@ -54,7 +54,7 @@ describe('MenuColumna.vue — menú propio de cada columna (BAN-10)', () => {
 
     await panel(wrapper).findAll('button')[0].trigger('click');
 
-    expect(wrapper.emitted('ordenar')).toEqual([['desc']]);
+    expect(wrapper.emitted('ordenar')).toEqual([['radicado', 'desc']]);
     expect(panel(wrapper).exists()).toBe(false);
     wrapper.unmount();
   });
@@ -81,7 +81,55 @@ describe('MenuColumna.vue — menú propio de cada columna (BAN-10)', () => {
     ]);
     await quitar(wrapper).trigger('click');
 
-    expect(wrapper.emitted('ordenar')).toEqual([['']]);
+    expect(wrapper.emitted('ordenar')).toEqual([['radicado', '']]);
+    wrapper.unmount();
+  });
+
+  it('Motivo y Responsable ordenan también por cuántos casos comparten el valor', async () => {
+    const motivo = montar({ columna: 'motivo' });
+    await abrir(motivo);
+    expect(opcionesOrden(motivo)).toEqual([
+      'TICKETS.INBOX.SORT.MOST_FREQUENT',
+      'TICKETS.INBOX.SORT.AZ',
+    ]);
+    await panel(motivo).findAll('button')[0].trigger('click');
+    expect(motivo.emitted('ordenar')).toEqual([['motivo_frecuencia', 'desc']]);
+    motivo.unmount();
+
+    const responsable = montar({
+      columna: 'responsable',
+      orden: { sort: 'responsable_frecuencia', direction: 'desc' },
+      ordenado: true,
+    });
+    expect(cabecera(responsable).classes()).toContain('bg-n-blue-3');
+    await abrir(responsable);
+    expect(opcionesOrden(responsable)).toEqual([
+      'TICKETS.INBOX.SORT.AZ',
+      'TICKETS.INBOX.SORT.MOST_CASES',
+    ]);
+    const lista = panel(responsable).findComponent({ name: 'ListaOpciones' });
+    expect(
+      lista.findAll('button').map(b => b.attributes('aria-pressed'))
+    ).toEqual(['false', 'true']);
+    await panel(responsable)
+      .findAll('button')
+      .find(b => b.text() === 'TICKETS.INBOX.SORT.CLEAR')
+      .trigger('click');
+    expect(responsable.emitted('ordenar')).toEqual([['responsable', '']]);
+    responsable.unmount();
+  });
+
+  it('«Quitar orden» queda inactivo si el orden pedido es de otra columna', async () => {
+    const wrapper = montar({
+      orden: { sort: 'cliente', direction: 'asc' },
+      ordenado: true,
+    });
+    await abrir(wrapper);
+
+    const quitar = panel(wrapper)
+      .findAll('button')
+      .find(b => b.text() === 'TICKETS.INBOX.SORT.CLEAR');
+    expect(quitar.attributes('disabled')).toBeDefined();
     wrapper.unmount();
   });
 

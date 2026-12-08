@@ -99,7 +99,7 @@ describe('TicketsPage.vue — orden y columna de garantía (BAN-03)', () => {
       .findAllComponents({ name: 'MenuColumna' })
       .find(c => c.props('columna') === 'vencimiento');
 
-    vencimiento.vm.$emit('ordenar', 'desc');
+    vencimiento.vm.$emit('ordenar', 'vencimiento', 'desc');
     await nextTick();
     expect(ultimoFetch()[1]).toEqual({
       page: 1,
@@ -107,7 +107,7 @@ describe('TicketsPage.vue — orden y columna de garantía (BAN-03)', () => {
       direction: 'desc',
     });
 
-    vencimiento.vm.$emit('ordenar', '');
+    vencimiento.vm.$emit('ordenar', 'vencimiento', '');
     await nextTick();
     expect(ultimoFetch()[1]).toEqual({ page: 1 });
   });

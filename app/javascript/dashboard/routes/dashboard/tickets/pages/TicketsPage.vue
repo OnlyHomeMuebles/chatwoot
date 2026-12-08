@@ -14,7 +14,10 @@ import BarraFiltros from '../components/helic3/BarraFiltros.vue';
 import EtiquetasActivas from '../components/helic3/EtiquetasActivas.vue';
 import MasFiltros from '../components/helic3/MasFiltros.vue';
 import PqrInboxAPI from 'dashboard/api/pqr';
-import { useFiltrosBandeja } from '../composables/helic3/useFiltrosBandeja';
+import {
+  columnaDeOrden,
+  useFiltrosBandeja,
+} from '../composables/helic3/useFiltrosBandeja';
 import { useOpcionesFiltros } from '../composables/helic3/useOpcionesFiltros';
 import { useRotulosFiltros } from '../composables/helic3/useRotulosFiltros';
 import { downloadBlobResponse } from 'dashboard/helper/helic3/downloadHelper';
@@ -617,7 +620,7 @@ const relojPill = fila => {
                   class="py-3 font-medium"
                   :class="columna.cls || 'px-4'"
                   :aria-sort="
-                    ordenVisible.sort === columna.key
+                    columnaDeOrden(ordenVisible.sort) === columna.key
                       ? ordenVisible.direction === 'asc'
                         ? 'ascending'
                         : 'descending'
@@ -628,11 +631,11 @@ const relojPill = fila => {
                     :label="columna.label"
                     :columna="columna.key"
                     :orden="ordenVisible"
-                    :ordenado="orden.sort === columna.key"
+                    :ordenado="Boolean(orden.sort)"
                     :activos="activos(columna.filtro)"
                     :pista="columna.pista"
                     :alinear-final="indice >= COLUMNAS.length - 2"
-                    @ordenar="direccion => ordenarPor(columna.key, direccion)"
+                    @ordenar="ordenarPor"
                   >
                     <template #default="{ cerrar }">
                       <ContenidoFiltro

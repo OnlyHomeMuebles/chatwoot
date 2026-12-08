@@ -46,7 +46,11 @@ export const COLUMNAS_ORDENABLES = [
   'garantia',
   'vencimiento',
   'responsable',
+  'motivo_frecuencia',
+  'responsable_frecuencia',
 ];
+// Columna de la bandeja a la que pertenece un orden (motivo_frecuencia → motivo).
+export const columnaDeOrden = sort => sort.replace(/_frecuencia$/, '');
 const DIRECCIONES = ['asc', 'desc'];
 // Espera de los filtros que se escriben a mano (busqueda, factura, producto).
 export const ESPERA_TEXTO_MS = 300;

@@ -5,20 +5,21 @@ import { useEventListener } from '@vueuse/core';
 import Icon from 'dashboard/components-next/icon/Icon.vue';
 import PanelFiltro from './PanelFiltro.vue';
 import ListaOpciones from './ListaOpciones.vue';
+import { columnaDeOrden } from '../../composables/helic3/useFiltrosBandeja';
 
 // BAN-10: menu propio de cada columna de la bandeja. Arriba, «Ordenar» con los
 // dos ordenes de la columna con su nombre («A → Z», «Vence primero»...); en el
 // medio, las secciones de la columna (buscar y su filtro, el mismo de la barra,
 // por el slot); abajo, «Quitar orden» y una pista del tipo de dato. El orden lo
-// resuelve el servidor: se emite 'asc', 'desc' o '' (el orden por defecto,
-// BAN-06). Se cierra al elegir, con Esc o con un clic afuera.
+// resuelve el servidor: se emite la clave de orden y 'asc', 'desc' o '' (el
+// orden por defecto, BAN-06). Se cierra al elegir, con Esc o con un clic afuera.
 const props = defineProps({
   label: { type: String, required: true },
   // clave de orden que entiende el backend
   columna: { type: String, required: true },
   // orden que se ve en la bandeja (el pedido o el por defecto): { sort, direction }
   orden: { type: Object, default: () => ({ sort: '', direction: '' }) },
-  // la columna tiene un orden pedido que se puede quitar
+  // hay un orden pedido (no el por defecto) que se puede quitar
   ordenado: { type: Boolean, default: false },
   // filtros activos de la columna (se ven como numero en la cabecera)
   activos: { type: Number, default: 0 },
@@ -38,7 +39,9 @@ useEventListener(document, 'keydown', evento => {
   if (evento.key === 'Escape') cerrar();
 });
 
-// Ordenes de cada columna, en el orden en que se muestran: [direccion, rotulo].
+// Ordenes de cada columna, en el orden en que se muestran: [direccion, rotulo,
+// clave de orden si no es la de la columna]. Motivo y Responsable tambien
+// ordenan por cuantos casos de la cuenta comparten el valor.
 const A_Z = [
   ['asc', 'AZ'],
   ['desc', 'ZA'],
@@ -53,14 +56,20 @@ const ORDENES = {
     ['desc', 'NEWEST'],
     ['asc', 'OLDEST'],
   ],
-  motivo: A_Z,
+  motivo: [
+    ['desc', 'MOST_FREQUENT', 'motivo_frecuencia'],
+    ['asc', 'AZ'],
+  ],
   etapa: DEL_PROCESO,
   garantia: DEL_PROCESO,
   vencimiento: [
     ['asc', 'DUE_FIRST'],
     ['desc', 'DUE_LAST'],
   ],
-  responsable: A_Z,
+  responsable: [
+    ['asc', 'AZ'],
+    ['desc', 'MOST_CASES', 'responsable_frecuencia'],
+  ],
 };
 const FLECHAS = { asc: 'i-lucide-arrow-up', desc: 'i-lucide-arrow-down' };
 // Las columnas que siguen el proceso ordenan «hacia adelante» o «hacia atras».
@@ -69,25 +78,35 @@ const FLECHAS_PROCESO = {
   desc: 'i-lucide-arrow-left',
 };
 
+const ordenDeColumna = computed(
+  () => columnaDeOrden(props.orden.sort) === props.columna
+);
 const direccionActiva = computed(() =>
-  props.orden.sort === props.columna ? props.orden.direction : ''
+  ordenDeColumna.value ? props.orden.direction : ''
 );
 
+// Cada opcion se identifica como «clave:direccion».
 const opcionesOrden = computed(() => {
   const flechas =
     ORDENES[props.columna] === DEL_PROCESO ? FLECHAS_PROCESO : FLECHAS;
-  return ORDENES[props.columna].map(([value, rotulo]) => ({
-    value,
-    label: t(`TICKETS.INBOX.SORT.${rotulo}`),
-    count: null,
-    icono: flechas[value],
-  }));
+  return ORDENES[props.columna].map(
+    ([direccion, rotulo, sort = props.columna]) => ({
+      value: `${sort}:${direccion}`,
+      label: t(`TICKETS.INBOX.SORT.${rotulo}`),
+      count: null,
+      icono: flechas[direccion],
+    })
+  );
 });
+const ordenElegido = computed(() =>
+  ordenDeColumna.value ? `${props.orden.sort}:${props.orden.direction}` : ''
+);
 
-const ordenar = direccion => {
+const ordenar = (sort, direccion) => {
   cerrar();
-  emit('ordenar', direccion);
+  emit('ordenar', sort, direccion);
 };
+const elegirOrden = valor => ordenar(...valor.split(':'));
 </script>
 
 <template>
@@ -123,9 +142,9 @@ const ordenar = direccion => {
     <PanelFiltro v-if="abierto" :al-final="alinearFinal" class="font-normal">
       <ListaOpciones
         :opciones="opcionesOrden"
-        :seleccionado="direccionActiva"
+        :seleccionado="ordenElegido"
         :titulo="t('TICKETS.INBOX.SORT.TITLE')"
-        @elegir="ordenar"
+        @elegir="elegirOrden"
       />
       <div v-if="$slots.default" class="h-px my-1 bg-n-weak" />
       <slot :cerrar="cerrar" />
@@ -135,8 +154,8 @@ const ordenar = direccion => {
         <button
           type="button"
           class="text-xs font-medium disabled:cursor-default disabled:text-n-slate-9 text-n-blue-11 enabled:hover:underline"
-          :disabled="!ordenado"
-          @click="ordenar('')"
+          :disabled="!(ordenado && ordenDeColumna)"
+          @click="ordenar(columna, '')"
         >
           {{ t('TICKETS.INBOX.SORT.CLEAR') }}
         </button>

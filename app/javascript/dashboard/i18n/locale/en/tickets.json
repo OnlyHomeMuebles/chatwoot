@@ -283,7 +283,9 @@
           "FLOW": "PQR flow",
           "BUSINESS_DAYS": "Business days",
           "PERSON_OR_TEAM": "Person or team"
-        }
+        },
+        "MOST_FREQUENT": "Most frequent first",
+        "MOST_CASES": "Most cases first"
       },
       "WARRANTY_FILTER": {
         "STATE": "Warranty status",

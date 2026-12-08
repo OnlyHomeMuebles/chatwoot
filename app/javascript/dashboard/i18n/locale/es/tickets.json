@@ -283,7 +283,9 @@
           "FLOW": "Flujo de la PQR",
           "BUSINESS_DAYS": "Días hábiles",
           "PERSON_OR_TEAM": "Persona o equipo"
-        }
+        },
+        "MOST_FREQUENT": "Más frecuentes primero",
+        "MOST_CASES": "Con más casos primero"
       },
       "WARRANTY_FILTER": {
         "STATE": "Estado de la garantía",
