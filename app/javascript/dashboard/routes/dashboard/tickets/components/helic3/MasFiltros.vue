@@ -165,15 +165,15 @@ const claseFicha = activa =>
 <template>
   <button
     type="button"
-    class="flex items-center h-8 gap-1.5 px-3 text-sm border rounded-full"
+    class="flex items-center gap-1.5 px-3 text-xs font-medium border rounded-lg h-7 whitespace-nowrap"
     :class="
       activosAplicados
-        ? 'bg-n-blue-3 border-n-blue-4 text-n-blue-11 font-medium'
-        : 'bg-n-solid-1 border-n-weak text-n-slate-11 hover:text-n-slate-12'
+        ? 'bg-n-blue-3 border-n-blue-4 text-n-blue-11'
+        : 'bg-n-solid-1 border-n-weak text-n-slate-12 hover:bg-n-alpha-1'
     "
     @click="abrir"
   >
-    <Icon icon="i-lucide-sliders-horizontal" class="size-3.5 shrink-0" />
+    <Icon icon="i-lucide-list-filter" class="size-3.5 shrink-0" />
     {{
       activosAplicados
         ? t('TICKETS.INBOX.MORE_FILTERS.BUTTON_COUNT', { n: activosAplicados })

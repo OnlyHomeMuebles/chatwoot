@@ -28,7 +28,7 @@ const limpiar = () => {
 <template>
   <div v-on-clickaway="cerrar" class="relative">
     <div
-      class="flex items-center h-8 text-sm border rounded-full"
+      class="flex items-center border rounded-full h-7 whitespace-nowrap"
       :class="
         resumen
           ? 'bg-n-blue-3 border-n-blue-4 text-n-blue-11'
@@ -37,10 +37,8 @@ const limpiar = () => {
     >
       <button
         type="button"
-        class="flex items-center h-full gap-1.5 ltr:pl-3 rtl:pr-3"
-        :class="
-          resumen ? 'ltr:pr-1 rtl:pl-1 font-medium' : 'ltr:pr-2.5 rtl:pl-2.5'
-        "
+        class="flex items-center h-full gap-1 text-xs ltr:pl-2.5 rtl:pr-2.5"
+        :class="resumen ? 'ltr:pr-1 rtl:pl-1 font-medium' : 'ltr:pr-2 rtl:pl-2'"
         :aria-expanded="abierto"
         @click="abierto = !abierto"
       >
@@ -50,7 +48,7 @@ const limpiar = () => {
         <Icon
           v-if="!resumen"
           icon="i-lucide-chevron-down"
-          class="size-3.5 shrink-0"
+          class="size-3 shrink-0"
         />
       </button>
       <button
