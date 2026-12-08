@@ -26,12 +26,22 @@ class Helic3CorreosAPI extends ApiClient {
     });
   }
 
-  vistaPrevia(id) {
-    return axios.post(`${this.url}/plantillas_correo/${id}/vista_previa`);
+  eliminarPlantilla(id) {
+    return axios.delete(`${this.url}/plantillas_correo/${id}`);
   }
 
-  enviarPrueba(id) {
-    return axios.post(`${this.url}/plantillas_correo/${id}/prueba`);
+  // borrador opcional ({ asunto, cuerpo }): previsualiza lo que aun no se guardo.
+  vistaPrevia(id, borrador = {}) {
+    return axios.post(
+      `${this.url}/plantillas_correo/${id}/vista_previa`,
+      borrador
+    );
+  }
+
+  enviarPrueba(id, destinatario) {
+    return axios.post(`${this.url}/plantillas_correo/${id}/prueba`, {
+      destinatario,
+    });
   }
 }
 

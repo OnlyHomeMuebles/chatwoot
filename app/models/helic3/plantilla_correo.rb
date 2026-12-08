@@ -2,9 +2,10 @@
 
 # COR-01: el correo que recibe el cliente cuando un producto de la garantia
 # cambia de proceso, o cuando se cierra el caso (disparador = 'cierre_caso',
-# sin proceso). El cuerpo es texto plano con dos marcas: **negrita** y una
-# linea en blanco entre parrafos -- nunca HTML, asi Karen no puede romper el
-# correo ni inyectar nada (COR-02 lo escapa igual antes de renderizar).
+# sin proceso). COR-07: el cuerpo es Markdown (negrita, cursiva, listas,
+# enlaces) que guarda el editor de Catalogos -- nunca HTML crudo: al renderizar
+# (Helic3::Correos::Renderizar) se descarta, asi Karen no puede romper el
+# correo ni inyectar nada.
 # == Schema Information
 #
 # Table name: helic3_plantillas_correo
@@ -42,12 +43,24 @@ class Helic3::PlantillaCorreo < ApplicationRecord
   validates :disparador, inclusion: { in: DISPARADORES }
   validates :asunto, :cuerpo, presence: true
   validate :proceso_segun_disparador
+  validate :disparador_sin_otra_plantilla
   validate :marcadores_conocidos
   validate :validate_proceso_belongs_to_account
 
   scope :activas, -> { where(activo: true) }
 
   private
+
+  # COR-07: el disparador ahora se edita; dos plantillas para el mismo evento
+  # serian ambiguas. Los indices unicos lo garantizan en BD; esto lo convierte
+  # en un 422 legible en vez de un 500.
+  def disparador_sin_otra_plantilla
+    otras = self.class.where(account_id: account_id, disparador: disparador).where.not(id: id)
+    otras = otras.where(proceso_garantia_id: proceso_garantia_id) if disparador == 'proceso_garantia'
+    return unless otras.exists?
+
+    errors.add(:base, 'Ese disparador ya tiene un correo')
+  end
 
   def validate_proceso_belongs_to_account
     return if proceso_garantia.nil? || proceso_garantia.account_id == account_id
@@ -74,6 +87,6 @@ class Helic3::PlantillaCorreo < ApplicationRecord
   end
 
   def marcadores_usados
-    "#{asunto} #{cuerpo}".scan(MARCADOR).flatten.uniq
+    "#{asunto} #{cuerpo}".delete('\\').scan(MARCADOR).flatten.uniq
   end
 end

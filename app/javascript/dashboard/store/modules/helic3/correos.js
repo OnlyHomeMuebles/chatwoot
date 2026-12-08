@@ -50,10 +50,17 @@ export const actions = {
       commit(types.SET_HELIC3_PLANTILLAS_CORREO_UI_FLAG, { isSaving: false });
     }
   },
+  eliminarPlantilla: async ({ dispatch }, id) => {
+    await Helic3CorreosAPI.eliminarPlantilla(id);
+    await dispatch('fetchPlantillas');
+  },
   // devuelve {asunto, cuerpo_html}; el panel la pinta en un iframe con srcdoc.
-  vistaPrevia: (_store, id) =>
-    Helic3CorreosAPI.vistaPrevia(id).then(respuesta => respuesta.data),
-  enviarPrueba: (_store, id) => Helic3CorreosAPI.enviarPrueba(id),
+  vistaPrevia: (_store, { id, asunto, cuerpo }) =>
+    Helic3CorreosAPI.vistaPrevia(id, { asunto, cuerpo }).then(
+      respuesta => respuesta.data
+    ),
+  enviarPrueba: (_store, { id, destinatario }) =>
+    Helic3CorreosAPI.enviarPrueba(id, destinatario),
 };
 
 export const mutations = {

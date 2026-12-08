@@ -1,33 +1,34 @@
 # frozen_string_literal: true
 
-# COR-02: convierte una plantilla de correo (texto plano, {{MARCADOR}},
-# **negrita**, parrafos separados por una linea en blanco) en el texto final
-# que recibe el cliente. El orden importa: primero se sustituyen los
-# marcadores con los datos reales (sin escapar), despues se escapa TODO el
-# resultado, y solo entonces se aplican negrita/parrafos -- asi un {{CLIENTE}}
-# que traiga un <script> (nombre mal digitado, dato de afuera) sale literal en
-# el correo, nunca ejecutable.
+# COR-02 / COR-06: convierte una plantilla de correo en el texto final que
+# recibe el cliente. El cuerpo es Markdown (lo que guarda el editor de
+# Catalogos: negrita, cursiva, tachado, listas, enlaces, citas).
+#
+# El orden importa: primero se convierte el Markdown a HTML con los
+# {{MARCADORES}} intactos, y solo despues se sustituye cada marcador por su
+# dato ESCAPADO. Asi un {{CLIENTE}} que traiga <script>, ** o _ sale literal en
+# el correo: ni se ejecuta ni cambia el formato. CommonMarker en modo :DEFAULT
+# descarta el HTML crudo y los enlaces javascript:, asi que la plantilla
+# tampoco puede inyectar nada.
 module Helic3::Correos::Renderizar
-  MARCADOR = /\{\{(\w+)\}\}/
+  # el editor puede escapar el guion bajo al guardar ({{RADICADO\_PQR}}).
+  MARCADOR = /\{\{([\w\\]+)\}\}/
+  EXTENSIONES = %i[strikethrough autolink].freeze
 
   module_function
 
   # El asunto no lleva HTML; ademas se le quitan saltos de linea (defensa
   # basica contra inyeccion de cabeceras si un dato sustituido trajera uno).
   def asunto(texto, datos)
-    sustituir(texto, datos).gsub(/[\r\n]+/, ' ').strip
+    sustituir(texto, datos) { |valor| valor }.gsub(/[\r\n]+/, ' ').strip
   end
 
   def cuerpo_html(texto, datos)
-    escapado = ERB::Util.html_escape(sustituir(texto, datos))
-    escapado.split(/\n{2,}/).map { |parrafo| "<p>#{negrita(parrafo)}</p>" }.join
+    html = CommonMarker.render_html(texto.to_s, :DEFAULT, EXTENSIONES)
+    sustituir(html, datos) { |valor| ERB::Util.html_escape(valor) }
   end
 
   def sustituir(texto, datos)
-    texto.to_s.gsub(MARCADOR) { datos[Regexp.last_match(1)].to_s }
-  end
-
-  def negrita(texto)
-    texto.gsub(/\*\*(.+?)\*\*/m) { "<strong>#{Regexp.last_match(1)}</strong>" }
+    texto.to_s.gsub(MARCADOR) { yield datos[Regexp.last_match(1).delete('\\')].to_s }
   end
 end

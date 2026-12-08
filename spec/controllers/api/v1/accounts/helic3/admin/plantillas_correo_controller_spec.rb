@@ -75,14 +75,65 @@ RSpec.describe 'Helic3 admin plantillas de correo (COR-04)', type: :request do
       expect(plantilla.reload.activo).to be(false)
     end
 
-    it 'no permite cambiar el proceso ni el disparador de una plantilla ya creada' do
+    # COR-07: Karen decide a que evento responde cada correo.
+    it 'permite cambiar el proceso que dispara la plantilla' do
       otro = Helic3::Catalogo::ProcesoGarantia.create!(account: account, nombre: 'Recolección', codigo: 'recoleccion',
                                                        posicion: 1)
 
       patch url("/#{plantilla.id}"), params: { plantilla_correo: { proceso_garantia_id: otro.id } },
                                      headers: admin.create_new_auth_token
 
+      expect(response).to have_http_status(:success)
+      expect(plantilla.reload.proceso_garantia_id).to eq(otro.id)
+    end
+
+    it 'pasar a cierre del caso limpia el proceso' do
+      patch url("/#{plantilla.id}"), params: { plantilla_correo: { disparador: 'cierre_caso', proceso_garantia_id: visita.id } },
+                                     headers: admin.create_new_auth_token, as: :json
+
+      expect(response).to have_http_status(:success)
+      expect(plantilla.reload).to have_attributes(disparador: 'cierre_caso', proceso_garantia_id: nil)
+    end
+
+    it 'no deja dos plantillas para el mismo proceso: 422 legible' do
+      otro = Helic3::Catalogo::ProcesoGarantia.create!(account: account, nombre: 'Recolección', codigo: 'recoleccion',
+                                                       posicion: 1)
+      Helic3::PlantillaCorreo.create!(account: account, proceso_garantia: otro, disparador: 'proceso_garantia',
+                                      asunto: 'Recolección', cuerpo: 'Hola')
+
+      patch url("/#{plantilla.id}"), params: { plantilla_correo: { proceso_garantia_id: otro.id } },
+                                     headers: admin.create_new_auth_token
+
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(response.parsed_body['error']).to include('Ese disparador ya tiene un correo')
       expect(plantilla.reload.proceso_garantia_id).to eq(visita.id)
+    end
+
+    it 'no acepta un disparador que dev no envia (p. ej. pqr_radicada)' do
+      patch url("/#{plantilla.id}"), params: { plantilla_correo: { disparador: 'pqr_radicada' } },
+                                     headers: admin.create_new_auth_token, as: :json
+
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(plantilla.reload.disparador).to eq('proceso_garantia')
+    end
+  end
+
+  describe 'DELETE destroy' do
+    it 'elimina la plantilla [admin]' do
+      plantilla
+
+      expect { delete url("/#{plantilla.id}"), headers: admin.create_new_auth_token }
+        .to change(Helic3::PlantillaCorreo, :count).by(-1)
+      expect(response).to have_http_status(:no_content)
+    end
+
+    it 'un agente no puede eliminar' do
+      plantilla
+
+      delete url("/#{plantilla.id}"), headers: agente.create_new_auth_token
+
+      expect(response).to have_http_status(:unauthorized)
+      expect(Helic3::PlantillaCorreo.exists?(plantilla.id)).to be(true)
     end
   end
 
@@ -95,6 +146,17 @@ RSpec.describe 'Helic3 admin plantillas de correo (COR-04)', type: :request do
       expect(body['asunto']).to include('1234') # RADICADO_PQR de ejemplo
       expect(body['cuerpo_html']).to include('Cliente de Ejemplo')
       expect(body['cuerpo_html']).to include('#F7F8FA').and include('/helic3/correo/logo.png')
+    end
+
+    # COR-07: lo que Karen esta editando y aun no guardo, ya con el Markdown convertido.
+    it 'previsualiza el borrador sin guardarlo' do
+      post url("/#{plantilla.id}/vista_previa"), params: { asunto: 'Borrador {{RADICADO_PQR}}', cuerpo: '*Hola* {{CLIENTE}}' },
+                                                 headers: admin.create_new_auth_token, as: :json
+
+      body = response.parsed_body
+      expect(body['asunto']).to eq('Borrador 1234')
+      expect(body['cuerpo_html']).to include('<em>Hola</em> Cliente de Ejemplo')
+      expect(plantilla.reload.cuerpo).to eq('Hola {{CLIENTE}}')
     end
   end
 
@@ -118,6 +180,28 @@ RSpec.describe 'Helic3 admin plantillas de correo (COR-04)', type: :request do
       expect(mail.to).to eq([admin.email])
       expect(mail[:from].value).to eq('Only Home <crm@onlyhome.co>')
       expect(mail.subject).to include('[PRUEBA]')
+    end
+
+    # COR-07: la prueba va al correo que elige el administrador.
+    it 'envia la prueba al correo que elige el administrador' do
+      create(:channel_email, account: account, email: 'crm@onlyhome.co', imap_login: 'crm@onlyhome.co', provider: 'google',
+                             provider_config: { access_token: 'token', refresh_token: 'refresh', expires_on: 1.hour.from_now.utc.to_s })
+
+      post url("/#{plantilla.id}/prueba"), params: { destinatario: 'karen@example.com' },
+                                           headers: admin.create_new_auth_token, as: :json
+
+      expect(response).to have_http_status(:success)
+      expect(response.parsed_body['destinatario']).to eq('karen@example.com')
+      expect(Mail::TestMailer.deliveries.last.to).to eq(['karen@example.com'])
+    end
+
+    it 'rechaza un destinatario que no es un correo' do
+      post url("/#{plantilla.id}/prueba"), params: { destinatario: 'no-es-correo' },
+                                           headers: admin.create_new_auth_token, as: :json
+
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(response.parsed_body['error']).to eq(I18n.t('helic3.correos.destinatario_invalido'))
+      expect(Mail::TestMailer.deliveries).to be_empty
     end
 
     it 'sin la bandeja conectada responde 422 con el motivo' do
