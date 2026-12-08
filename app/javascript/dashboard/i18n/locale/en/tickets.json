@@ -192,7 +192,7 @@
         "ASSIGNEE": "Assignee",
         "REMOVE": "Remove {filter} filter",
         "MOTIVE": "Reason",
-        "DETAIL": "Detail",
+        "DETAIL": "Typified detail",
         "STAGE": "PQR stage",
         "WARRANTY_PROCESS": "Warranty process",
         "DEADLINE": "Due date",
@@ -352,7 +352,6 @@
         "BUTTON": "More filters",
         "BUTTON_COUNT": "More filters ({n})",
         "TITLE": "More filters",
-        "ACTIVE": "{n} active | {n} active",
         "ORIGIN": "Origin",
         "DATES": "Dates and coverage",
         "LOCATION": "Location and purchase",
@@ -360,7 +359,8 @@
         "PRODUCT_PLACEHOLDER": "Product name",
         "CLEAR": "Clear",
         "APPLY": "Show cases",
-        "APPLY_COUNT": "Show {n} case | Show {n} cases"
+        "APPLY_COUNT": "Show {n} case | Show {n} cases",
+        "SUBTITLE": "Criteria on top of the filter bar"
       }
     },
     "AGENT_INBOX": {

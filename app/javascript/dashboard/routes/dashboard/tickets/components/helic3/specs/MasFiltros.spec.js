@@ -114,7 +114,7 @@ describe('MasFiltros.vue — panel «Más filtros» (BAN-11)', () => {
       'TICKETS.INBOX.MORE_FILTERS.APPLY_COUNT {"n":4}'
     );
     expect(wrapper.find('.descripcion').text()).toBe(
-      'TICKETS.INBOX.MORE_FILTERS.ACTIVE {"n":1}'
+      'TICKETS.INBOX.MORE_FILTERS.SUBTITLE'
     );
   });
 

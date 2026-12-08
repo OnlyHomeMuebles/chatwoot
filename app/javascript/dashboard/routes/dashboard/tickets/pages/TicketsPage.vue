@@ -504,16 +504,26 @@ const relojPill = fila => {
                   :key="tab.key"
                   type="button"
                   role="tab"
-                  class="py-1 text-sm border-b-2"
+                  class="text-sm"
                   :class="
                     tabActivo === tab.key
-                      ? 'border-n-slate-12 text-n-slate-12 font-semibold'
-                      : 'border-transparent text-n-slate-11 hover:text-n-slate-12'
+                      ? 'text-n-slate-12 font-semibold'
+                      : 'text-n-slate-11 hover:text-n-slate-12'
                   "
                   :aria-selected="tabActivo === tab.key"
                   @click="aplicarTab(tab.key)"
                 >
-                  {{ tab.label }}
+                  <!-- el subrayado va en el span: la base global quita el borde a los botones -->
+                  <span
+                    class="block py-1 border-b-2"
+                    :class="
+                      tabActivo === tab.key
+                        ? 'border-n-slate-12'
+                        : 'border-transparent'
+                    "
+                  >
+                    {{ tab.label }}
+                  </span>
                 </button>
               </div>
             </div>
@@ -782,7 +792,7 @@ const relojPill = fila => {
             <Button
               :label="t('TICKETS.INBOX.PAGINATION.PREV')"
               icon="i-lucide-chevron-left"
-              variant="faded"
+              variant="outline"
               color="slate"
               size="xs"
               :disabled="pagina <= 1"
@@ -799,7 +809,8 @@ const relojPill = fila => {
             <Button
               :label="t('TICKETS.INBOX.PAGINATION.NEXT')"
               icon="i-lucide-chevron-right"
-              variant="faded"
+              trailing-icon
+              variant="outline"
               color="slate"
               size="xs"
               :disabled="pagina >= totalPaginas"

@@ -192,7 +192,7 @@
         "ASSIGNEE": "Responsable",
         "REMOVE": "Quitar filtro de {filter}",
         "MOTIVE": "Motivo",
-        "DETAIL": "Detalle",
+        "DETAIL": "Detalle tipificado",
         "STAGE": "Etapa PQR",
         "WARRANTY_PROCESS": "Proceso de garantía",
         "DEADLINE": "Vencimiento",
@@ -352,7 +352,6 @@
         "BUTTON": "Más filtros",
         "BUTTON_COUNT": "Más filtros ({n})",
         "TITLE": "Más filtros",
-        "ACTIVE": "{n} activo | {n} activos",
         "ORIGIN": "Origen",
         "DATES": "Fechas y amparo",
         "LOCATION": "Ubicación y compra",
@@ -360,7 +359,8 @@
         "PRODUCT_PLACEHOLDER": "Nombre del producto",
         "CLEAR": "Limpiar",
         "APPLY": "Ver casos",
-        "APPLY_COUNT": "Ver {n} caso | Ver {n} casos"
+        "APPLY_COUNT": "Ver {n} caso | Ver {n} casos",
+        "SUBTITLE": "Criterios adicionales a los de la barra"
       }
     },
     "AGENT_INBOX": {

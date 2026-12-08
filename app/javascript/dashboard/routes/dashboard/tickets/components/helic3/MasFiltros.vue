@@ -59,12 +59,6 @@ const borrador = reactive(vacio());
 const activosAplicados = computed(
   () => FILTROS_PANEL.filter(clave => props.resumen(clave)).length
 );
-const activosBorrador = computed(() => {
-  const { compra_desde: desde, compra_hasta: hasta, ...resto } = borrador;
-  return (
-    Object.values(resto).filter(estaActivo).length + (desde || hasta ? 1 : 0)
-  );
-});
 
 // Total de casos con la vista y el borrador, sin tocar los conteos de la barra.
 const { opciones, cargarOpciones } = useOpcionesFiltros();
@@ -156,20 +150,23 @@ const CLASE_TITULO =
 const CLASE_ROTULO = 'flex flex-col gap-1.5 text-sm text-n-slate-12';
 const CLASE_CAMPO =
   'h-9 px-3 mb-0 text-sm rounded-lg reset-base outline outline-1 -outline-offset-1 outline-n-weak focus:outline-n-blue-9 bg-n-surface-1 text-n-slate-12';
-const claseFicha = activa =>
+// Bordes con outline: la base global quita el borde a los botones.
+const claseFicha = activa => [
+  'h-8 px-3 text-sm rounded-full outline outline-1 -outline-offset-1',
   activa
-    ? 'border-n-blue-9 bg-n-blue-3 text-n-blue-11 font-medium'
-    : 'border-n-weak bg-n-solid-1 text-n-slate-12 hover:bg-n-alpha-1';
+    ? 'outline-n-blue-9 bg-n-blue-3 text-n-blue-11 font-medium'
+    : 'outline-n-weak bg-n-solid-1 text-n-slate-12 hover:bg-n-alpha-1',
+];
 </script>
 
 <template>
   <button
     type="button"
-    class="flex items-center gap-1.5 px-3 text-xs font-medium border rounded-lg h-7 whitespace-nowrap"
+    class="flex items-center gap-1.5 px-3 text-xs font-medium rounded-lg h-7 whitespace-nowrap outline outline-1 -outline-offset-1"
     :class="
       activosAplicados
-        ? 'bg-n-blue-3 border-n-blue-4 text-n-blue-11'
-        : 'bg-n-solid-1 border-n-weak text-n-slate-12 hover:bg-n-alpha-1'
+        ? 'bg-n-blue-3 outline-n-blue-4 text-n-blue-11'
+        : 'bg-n-solid-1 outline-n-weak text-n-slate-12 hover:bg-n-alpha-1'
     "
     @click="abrir"
   >
@@ -184,13 +181,7 @@ const claseFicha = activa =>
   <SidePanel
     ref="panel"
     :title="t('TICKETS.INBOX.MORE_FILTERS.TITLE')"
-    :description="
-      t(
-        'TICKETS.INBOX.MORE_FILTERS.ACTIVE',
-        { n: activosBorrador },
-        activosBorrador
-      )
-    "
+    :description="t('TICKETS.INBOX.MORE_FILTERS.SUBTITLE')"
     width="lg"
   >
     <div class="flex flex-col gap-6">
@@ -224,7 +215,6 @@ const claseFicha = activa =>
                 v-for="opcion in listas[seccion.clave]"
                 :key="opcion.value"
                 type="button"
-                class="h-8 px-3 text-sm border rounded-full"
                 :class="claseFicha(marcado(seccion.clave, opcion.value))"
                 :aria-pressed="marcado(seccion.clave, opcion.value)"
                 @click="alternar(seccion.clave, opcion.value)"
@@ -275,7 +265,6 @@ const claseFicha = activa =>
                 v-for="opcion in listas.amparo"
                 :key="opcion.value"
                 type="button"
-                class="h-8 px-3 text-sm border rounded-full"
                 :class="claseFicha(marcado('amparo', opcion.value))"
                 :aria-pressed="marcado('amparo', opcion.value)"
                 @click="alternar('amparo', opcion.value)"
