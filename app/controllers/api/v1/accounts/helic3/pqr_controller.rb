@@ -155,7 +155,8 @@ class Api::V1::Accounts::Helic3::PqrController < Api::V1::Accounts::BaseControll
   # parametro nunca se interpola). Cada una es una subconsulta escalar sobre la
   # fila, no un JOIN: no choca con el includes ni con el LEFT JOIN del buscador.
   # Los vacios (sin motivo, sin garantia, sin asignar) siempre van al final, en
-  # ambas direcciones. Sin orden pedido, el de siempre: lo mas reciente primero.
+  # ambas direcciones. Sin orden pedido (BAN-06), por radicado de mayor a menor:
+  # created_at no sirve porque la migracion lo dejo en el dia de la carga.
   GARANTIA_DEL_TICKET = 'FROM helic3_garantias h3_g WHERE h3_g.ticket_id = helic3_tickets.id LIMIT 1'.freeze
 
   def orden_garantia_sql
@@ -187,7 +188,7 @@ class Api::V1::Accounts::Helic3::PqrController < Api::V1::Accounts::BaseControll
 
   def ordenar(scope)
     expresiones = ordenes_por_columna[params[:sort].to_s]
-    return scope.order(created_at: :desc) unless expresiones
+    return scope.order(display_id: :desc) unless expresiones
 
     direccion = params[:direction].to_s.casecmp('desc').zero? ? 'DESC' : 'ASC'
     clausulas = expresiones.map { |sql| "#{sql} #{direccion} NULLS LAST" }
