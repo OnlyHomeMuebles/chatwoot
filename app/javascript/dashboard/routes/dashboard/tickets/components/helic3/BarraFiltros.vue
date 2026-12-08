@@ -94,5 +94,10 @@ const NOMBRES = {
         </FiltroChip>
       </div>
     </template>
+    <!-- BAN-11: «Más filtros» va al final de la barra -->
+    <template v-if="$slots.default">
+      <span class="w-px h-5 bg-n-weak" aria-hidden="true" />
+      <slot />
+    </template>
   </div>
 </template>

@@ -13,6 +13,7 @@ import MenuColumna from '../components/helic3/MenuColumna.vue';
 import ContenidoFiltro from '../components/helic3/ContenidoFiltro.vue';
 import BarraFiltros from '../components/helic3/BarraFiltros.vue';
 import EtiquetasActivas from '../components/helic3/EtiquetasActivas.vue';
+import MasFiltros from '../components/helic3/MasFiltros.vue';
 import PqrInboxAPI from 'dashboard/api/pqr';
 import { useFiltrosBandeja } from '../composables/helic3/useFiltrosBandeja';
 import { useOpcionesFiltros } from '../composables/helic3/useOpcionesFiltros';
@@ -521,7 +522,15 @@ const relojPill = fila => {
             :conteo-mios="conteoMios"
             @cambiar="cambiar"
             @quitar="quitar"
-          />
+          >
+            <MasFiltros
+              :filtros="filtros"
+              :listas="listas"
+              :parametros="parametrosVista"
+              :resumen="resumen"
+              @aplicar="cambiar"
+            />
+          </BarraFiltros>
 
           <EtiquetasActivas
             v-if="etiquetas.length"

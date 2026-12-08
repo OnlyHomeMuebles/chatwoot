@@ -212,7 +212,9 @@
         "ALL_DEADLINES": "All",
         "ALL_CITIES": "All cities",
         "SEARCH_OPTIONS": "Search",
-        "NO_MATCHES": "No matches"
+        "NO_MATCHES": "No matches",
+        "ALL_DETAILS": "All",
+        "ALL_CENTERS": "All"
       },
       "COLUMNS": {
         "CLIENT": "Client",
@@ -301,12 +303,12 @@
         "WHATSAPP": "WhatsApp",
         "INSTAGRAM": "Instagram",
         "MESSENGER": "Messenger",
-        "MANUAL": "Manual"
+        "MANUAL": "Manual / in person"
       },
       "CREATED_BY": {
-        "AGENTE": "Virtual agent",
+        "AGENTE": "AI agent",
         "ASESOR": "Advisor",
-        "MIGRADO": "Migrated"
+        "MIGRADO": "Migrated from previous CRM"
       },
       "COVERAGE": {
         "DENTRO": "Within coverage",
@@ -326,6 +328,20 @@
       "ACTIVE_FILTERS": {
         "RESULTS": "{n} result with: | {n} results with:",
         "CLEAR_ALL": "Clear all"
+      },
+      "MORE_FILTERS": {
+        "BUTTON": "More filters",
+        "BUTTON_COUNT": "More filters ({n})",
+        "TITLE": "More filters",
+        "ACTIVE": "{n} active | {n} active",
+        "ORIGIN": "Origin",
+        "DATES": "Dates and coverage",
+        "LOCATION": "Location and purchase",
+        "INVOICE_PLACEHOLDER": "Invoice number",
+        "PRODUCT_PLACEHOLDER": "Product name",
+        "CLEAR": "Clear",
+        "APPLY": "Show cases",
+        "APPLY_COUNT": "Show {n} case | Show {n} cases"
       }
     },
     "AGENT_INBOX": {

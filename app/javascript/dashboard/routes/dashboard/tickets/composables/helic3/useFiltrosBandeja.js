@@ -48,7 +48,8 @@ export const COLUMNAS_ORDENABLES = [
   'responsable',
 ];
 const DIRECCIONES = ['asc', 'desc'];
-const ESPERA_TEXTO_MS = 300;
+// Espera de los filtros que se escriben a mano (busqueda, factura, producto).
+export const ESPERA_TEXTO_MS = 300;
 
 // Valor vacio y validador de cada filtro. Un valor que no pasa se descarta. Los
 // de lista ([]) aceptan varios valores (canal=whatsapp&canal=manual).
