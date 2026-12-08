@@ -670,10 +670,13 @@ defineExpose({
                 <!-- ERP-18a: Dirección y Ciudad viven en Datos del cliente, de ancho
                      completo (como Correo) y en ese orden, según el mockup. -->
                 <div class="flex flex-col gap-1">
-                  <Input
+                  <!-- Dirección como textarea (auto-height, sin max-length) para que
+                       las direcciones largas se vean completas y no "se corten". -->
+                  <TextArea
                     v-model="form.direccion"
                     :label="t('TICKETS.NUEVA.DIRECCION.DIRECCION')"
                     :placeholder="t('TICKETS.NUEVA.DIRECCION.DIRECCION_PH')"
+                    auto-height
                     @update:model-value="erp.alEditar('direccion')"
                   />
                   <ErpBadge v-if="erp.tieneBadge('direccion')" />
