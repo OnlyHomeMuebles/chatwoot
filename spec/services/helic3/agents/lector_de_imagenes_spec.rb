@@ -170,4 +170,55 @@ RSpec.describe Helic3::Agents::LectorDeImagenes do
       expect(Process).to have_received(:kill).with('KILL', 4242)
     end
   end
+
+  # AGT-09: tesseract y el modelo de vision directo no decodifican HEIC/HEIF (iPhone); se
+  # normalizan a PNG con vipsthumbnail ANTES de elegir camino, para que sirva a ambos.
+  describe 'HEIC/HEIF (formato del iPhone)' do
+    it 'normaliza a PNG con vipsthumbnail ANTES de leer, y lee el PNG' do
+      url = 'https://cdn.chatwoot.test/foto.heic'
+      stub_request(:get, url).to_return(status: 200, body: File.read(Rails.root.join('spec/assets/avatar.png')),
+                                        headers: { 'Content-Type' => 'image/heic' })
+      expect(described_class).to receive(:normalizar).with(a_string_matching(%r{\A/}), a_string_matching(/\.png\z/))
+      expect(described_class).to receive(:ocr).with(a_string_matching(/\.png\z/)).and_return('Factura 8821')
+
+      expect(described_class.leer([url])).to eq('Factura 8821')
+    end
+
+    it 'un JPEG/PNG normal no paga el paso de normalizacion' do
+      url = 'https://cdn.chatwoot.test/factura.jpg'
+      responder_con_imagen(url)
+      expect(described_class).not_to receive(:normalizar)
+      allow(described_class).to receive(:ocr).and_return('Factura 8821')
+
+      expect(described_class.leer([url])).to eq('Factura 8821')
+    end
+
+    it 'mata vipsthumbnail si se cuelga al normalizar (mismo mecanismo que el OCR)' do
+      hilo = Object.new
+      hilo.define_singleton_method(:pid) { 777 }
+      hilo.define_singleton_method(:join) { |_timeout| nil }
+      allow(Open3).to receive(:popen2) { |*_args, &blk| blk.call(StringIO.new, StringIO.new(''), hilo) }
+      allow(Process).to receive(:kill)
+
+      expect { described_class.normalizar('/tmp/foto.heic', '/tmp/foto.png') }.to raise_error(Timeout::Error)
+      expect(Process).to have_received(:kill).with('KILL', 777)
+    end
+  end
+
+  describe '.disponible? (OCR de respaldo instalado)' do
+    before { described_class.instance_variable_set(:@disponible, nil) }
+    after { described_class.instance_variable_set(:@disponible, nil) }
+
+    it 'memoiza el true: no vuelve a consultar tesseract' do
+      allow(described_class).to receive(:idioma_instalado?).and_return(true)
+      2.times { described_class.disponible? }
+      expect(described_class).to have_received(:idioma_instalado?).once
+    end
+
+    it 'NO memoiza el false: lo reconsulta cada vez (puede ser transitorio)' do
+      allow(described_class).to receive(:idioma_instalado?).and_return(false)
+      2.times { described_class.disponible? }
+      expect(described_class).to have_received(:idioma_instalado?).twice
+    end
+  end
 end

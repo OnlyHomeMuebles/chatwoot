@@ -84,7 +84,9 @@ namespace :helic3 do
         ms = ((Process.clock_gettime(Process::CLOCK_MONOTONIC) - t0) * 1000).round
 
         # tags fuera (con espacio para no pegar palabras de runs distintos) y se busca cada token.
-        texto = fodt.gsub(/<[^>]+>/, ' ')
+        # El .fodt llega como bytes ASCII-8BIT; sin force_encoding, buscar un token con tildes
+        # revienta con Encoding::CompatibilityError (FMT-01-rev).
+        texto = fodt.to_s.dup.force_encoding('UTF-8').gsub(/<[^>]+>/, ' ')
         faltan = formato[:espera].reject { |token| texto.include?(token) }
 
         destino = salida.join(formato[:archivo].sub(/\.docx\z/, '.pdf'))
