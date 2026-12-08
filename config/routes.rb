@@ -389,6 +389,8 @@ Rails.application.routes.draw do
             get 'pqr/contadores', to: 'pqr#contadores'
             # Exportar (BAN-04): la vista actual de la bandeja en CSV, sin paginar.
             get 'pqr/exportar', to: 'pqr#exportar'
+            # Opciones y conteos de cada filtro de la bandeja (BAN-07).
+            get 'pqr/filtros', to: 'pqr#filtros'
             # Indicadores (IND-01/IND-02): lo que hoy se consulta en el Dash CX externo,
             # calculado con las tablas propias del modulo. Una ruta por pestana.
             get 'indicadores/garantias', to: 'indicadores#garantias'

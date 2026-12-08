@@ -50,7 +50,14 @@ class Helic3::Bandeja::Filtros
   def initialize(account:, user:, params:)
     @account = account
     @user = user
+    @params = params
     @parametros = Helic3::Bandeja::Parametros.new(params)
+  end
+
+  # Los mismos filtros con un parámetro reemplazado (BAN-07: cuántos casos habría
+  # eligiendo esa opción, con todo lo demás igual).
+  def con(clave, valor)
+    self.class.new(account: @account, user: @user, params: @params.merge(clave => valor))
   end
 
   def aplicar(scope, excepto: nil)
