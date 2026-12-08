@@ -12,9 +12,50 @@ class Helic3::VigenciaGarantia
   ZONA = Helic3::CalendarioHabil::ZONA
   CLAVE_AMPARO = 'amparo_garantia'
 
+  ESTADOS = %i[dentro fuera sin_fecha_compra].freeze
+
+  # Fecha de radicación en SQL: la misma de #fecha_radicacion (radicada_at, o
+  # created_at si viniera nula, como fecha en America/Bogota). Las columnas se
+  # guardan en UTC sin zona.
+  SQL_FECHA_RADICACION = "((COALESCE(helic3_tickets.radicada_at, helic3_tickets.created_at) AT TIME ZONE 'UTC') " \
+                         "AT TIME ZONE '#{ZONA}')::date".freeze
+
   def self.para(ticket)
     new(ticket).calcular
   end
+
+  # El plazo del amparo en meses, o nil (con log) si la cuenta no lo tiene.
+  def self.amparo_meses(account)
+    valor = Helic3::Catalogo::Parametro.find_by(account: account, clave: CLAVE_AMPARO)&.valor_entero
+    Rails.logger.error("[VigenciaGarantia] falta el parámetro #{CLAVE_AMPARO} (cuenta #{account.id})") if valor.nil?
+    valor
+  end
+
+  # BAN-05: la misma regla de #calcular en SQL, para filtrar la bandeja. Devuelve
+  # los expedientes de garantía de la cuenta en el estado pedido. Sin el parámetro
+  # el aviso no se pinta en ningún expediente, así que no devuelve ninguno.
+  # Postgres suma meses como Date#advance: el 31 de enero + 1 mes es el 28 de febrero.
+  def self.expedientes(account, estado)
+    amparo = amparo_meses(account)
+    return Helic3::Ticket.none if amparo.nil?
+
+    de_garantia = expedientes_de_garantia(account).left_joins(:datos)
+    return de_garantia.where(helic3_ticket_datos: { factura_fecha: nil }) if estado == :sin_fecha_compra
+
+    comparacion = estado == :dentro ? '<=' : '>'
+    de_garantia.where.not(helic3_ticket_datos: { factura_fecha: nil })
+               .where("#{SQL_FECHA_RADICACION} #{comparacion} " \
+                      '(helic3_ticket_datos.factura_fecha + make_interval(months => ?))::date', amparo)
+  end
+
+  # Mismo criterio que #expediente_de_garantia?: categoría Garantía o con garantía abierta.
+  def self.expedientes_de_garantia(account)
+    tickets = Helic3::Ticket.where(account_id: account.id)
+    categoria = Helic3::Catalogo::Categoria.where(account_id: account.id, codigo: 'garantia').select(:id)
+    tickets.where(categoria_id: categoria)
+           .or(tickets.where(id: Helic3::Garantia.where(account_id: account.id).select(:ticket_id)))
+  end
+  private_class_method :expedientes_de_garantia
 
   def initialize(ticket)
     @ticket = ticket
@@ -46,13 +87,7 @@ class Helic3::VigenciaGarantia
   end
 
   def amparo_meses
-    parametro = Helic3::Catalogo::Parametro.find_by(account: @ticket.account, clave: CLAVE_AMPARO)
-    valor = parametro&.valor_entero
-    if valor.nil?
-      Rails.logger.error("[VigenciaGarantia] falta el parámetro #{CLAVE_AMPARO} (cuenta #{@ticket.account_id})")
-      return nil
-    end
-    valor
+    self.class.amparo_meses(@ticket.account)
   end
 
   def factura_fecha
