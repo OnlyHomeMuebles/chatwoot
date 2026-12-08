@@ -9,7 +9,7 @@ class PqrInboxAPI extends ApiClient {
     super('helic3/pqr', { accountScoped: true });
   }
 
-  // params: categoria_id, tipo_id, etapa_id, assignee_id, q, vencidas, page
+  // params: los filtros de Helic3::Bandeja::Filtros (BAN-05) mas sort, direction y page
   list(params = {}) {
     return axios.get(this.url, { params });
   }
@@ -18,6 +18,11 @@ class PqrInboxAPI extends ApiClient {
   // 'blob' para que axios no intente parsear el cuerpo como JSON.
   exportar(params = {}) {
     return axios.get(`${this.url}/exportar`, { params, responseType: 'blob' });
+  }
+
+  // Opciones y conteos de cada filtro (BAN-07), con los mismos params de list.
+  filtros(params = {}, { signal } = {}) {
+    return axios.get(`${this.url}/filtros`, { params, signal });
   }
 
   // Cola de decisiones (DEC-01): lo que el agente propuso y espera a una persona.

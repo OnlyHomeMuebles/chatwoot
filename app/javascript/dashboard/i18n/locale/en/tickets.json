@@ -186,14 +186,33 @@
         "ALL_TYPES": "All types",
         "ALL_STAGES": "All stages",
         "ALL_ASSIGNEES": "All assignees",
-        "OVERDUE": "Overdue only",
-        "LABEL": "Filter",
         "CATEGORY": "Category",
         "TYPE": "Type",
         "WARRANTY": "Warranty",
         "ASSIGNEE": "Assignee",
-        "CLEAR": "Clear filters",
-        "REMOVE": "Remove {filter} filter"
+        "REMOVE": "Remove {filter} filter",
+        "MOTIVE": "Reason",
+        "DETAIL": "Detail",
+        "STAGE": "PQR stage",
+        "WARRANTY_PROCESS": "Warranty process",
+        "DEADLINE": "Due date",
+        "FILED_DATE": "Filing date",
+        "CITY": "City",
+        "OPERATION_CENTER": "Operation center",
+        "CHANNEL": "Channel",
+        "CREATED_BY": "Created by",
+        "PURCHASE_DATE": "Purchase date",
+        "COVERAGE": "Warranty coverage",
+        "INVOICE": "Invoice",
+        "PRODUCT": "Product",
+        "SEARCH_TAG": "Search",
+        "UNASSIGNED": "Unassigned",
+        "MINE": "Assigned to me",
+        "ALL_MOTIVES": "All reasons",
+        "ALL_DEADLINES": "All",
+        "ALL_CITIES": "All cities",
+        "SEARCH_OPTIONS": "Search",
+        "NO_MATCHES": "No matches"
       },
       "COLUMNS": {
         "CLIENT": "Client",
@@ -221,7 +240,8 @@
         "ALL": "All",
         "UNANSWERED": "Unanswered",
         "IN_REVIEW": "In review",
-        "ANSWERED": "Answered"
+        "ANSWERED": "Answered",
+        "LABEL": "PQR status"
       },
       "NEW": "New PQR",
       "EXPORT": "Export",
@@ -242,10 +262,62 @@
         "STATE": "Warranty status",
         "PROCESS": "Current process",
         "ALL": "All",
-        "IN_PROGRESS": "In progress",
-        "FINISHED": "Finished",
-        "NONE": "No warranty",
         "ALL_PROCESSES": "All"
+      },
+      "GROUPS": {
+        "CASE": "Case",
+        "PROCESS": "Process",
+        "DEADLINE": "Deadline",
+        "PEOPLE": "People"
+      },
+      "LINKED_WARRANTY": {
+        "LABEL": "Linked warranty",
+        "ALL": "All",
+        "WITH": "With warranty",
+        "WITHOUT": "No warranty"
+      },
+      "DEADLINE": {
+        "VENCIDA": "Overdue",
+        "VENCE_PRONTO": "Due soon",
+        "EN_PLAZO": "On time",
+        "RESPONDIDA_EN_PLAZO": "Answered on time",
+        "RESPONDIDA_FUERA_PLAZO": "Answered late"
+      },
+      "WARRANTY_STATE_FILTER": {
+        "EN_PROCESO": "In progress",
+        "FINALIZADA": "Finished",
+        "SIN_GARANTIA": "No warranty",
+        "CON_GARANTIA": "With warranty"
+      },
+      "CHANNEL": {
+        "WHATSAPP": "WhatsApp",
+        "INSTAGRAM": "Instagram",
+        "MESSENGER": "Messenger",
+        "MANUAL": "Manual"
+      },
+      "CREATED_BY": {
+        "AGENTE": "Virtual agent",
+        "ASESOR": "Advisor",
+        "MIGRADO": "Migrated"
+      },
+      "COVERAGE": {
+        "DENTRO": "Within coverage",
+        "FUERA": "Out of coverage",
+        "SIN_FECHA": "No purchase date"
+      },
+      "DATES": {
+        "TODAY": "Today",
+        "LAST_7_DAYS": "Last 7 days",
+        "THIS_MONTH": "This month",
+        "LAST_MONTH": "Last month",
+        "FROM": "From",
+        "TO": "To",
+        "FROM_DATE": "From {fecha}",
+        "UNTIL_DATE": "Until {fecha}"
+      },
+      "ACTIVE_FILTERS": {
+        "RESULTS": "{n} result with: | {n} results with:",
+        "CLEAR_ALL": "Clear all"
       }
     },
     "AGENT_INBOX": {
