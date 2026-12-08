@@ -307,8 +307,10 @@
         "VENCIDA": "Vencida",
         "VENCE_PRONTO": "Vence pronto",
         "EN_PLAZO": "En plazo",
-        "RESPONDIDA_EN_PLAZO": "Respondida en plazo",
-        "RESPONDIDA_FUERA_PLAZO": "Respondida fuera de plazo"
+        "RESPONDIDA_EN_PLAZO": "Respondida dentro del plazo",
+        "RESPONDIDA_FUERA_PLAZO": "Respondida fuera del plazo",
+        "VENCE_PRONTO_DAYS": "Vence en ≤ {n} día | Vence en ≤ {n} días",
+        "DUE_BETWEEN": "Vence entre"
       },
       "WARRANTY_STATE_FILTER": {
         "EN_PROCESO": "En proceso",

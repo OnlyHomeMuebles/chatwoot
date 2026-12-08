@@ -38,23 +38,18 @@ const LISTAS = {
   tipo_id: { todos: 'ALL_TYPES' },
   motivo_pqr_id: { todos: 'ALL_MOTIVES', buscador: true },
   etapa_id: { todos: 'ALL_STAGES' },
-  plazo: { todos: 'ALL_DEADLINES' },
   ciudad: { todos: 'ALL_CITIES', buscador: true },
 };
 const lista = computed(() => LISTAS[props.clave]);
 
+const elegirDeLista = valor => elegir({ [props.clave]: valor });
+
+// Vencimiento: estado del plazo y «Vence entre» (fecha limite de respuesta).
 // vencidas=true es el alias viejo de plazo=vencida; elegir un plazo lo quita.
-const elegido = computed(() => {
-  if (props.clave === 'plazo')
-    return props.filtros.plazo || (props.filtros.vencidas ? 'vencida' : '');
-  return props.filtros[props.clave];
-});
-const elegirDeLista = valor =>
-  elegir(
-    props.clave === 'plazo'
-      ? { plazo: valor, vencidas: false }
-      : { [props.clave]: valor }
-  );
+const plazoElegido = computed(
+  () => props.filtros.plazo || (props.filtros.vencidas ? 'vencida' : '')
+);
+const elegirPlazo = valor => elegir({ plazo: valor, vencidas: false });
 
 const estadosGarantia = computed(() =>
   props.listas.garantia_estado.filter(op => op.value !== 'con_garantia')
@@ -114,6 +109,8 @@ const elegirAtajo = clave => {
   });
 };
 
+const CLASE_TITULO =
+  'px-2 pt-1 pb-1 mb-0 text-xs font-medium tracking-wide uppercase text-n-slate-11';
 const CLASE_CAMPO =
   'h-8 px-2 text-sm border-none rounded-lg reset-base bg-n-alpha-black2 dark:bg-n-solid-1 text-n-slate-12';
 </script>
@@ -122,7 +119,7 @@ const CLASE_CAMPO =
   <ListaOpciones
     v-if="lista"
     :opciones="listas[clave]"
-    :seleccionado="elegido"
+    :seleccionado="filtros[clave]"
     :todos="t(`TICKETS.INBOX.FILTERS.${lista.todos}`)"
     :titulo="titulo"
     :buscador="lista.buscador"
@@ -144,6 +141,39 @@ const CLASE_CAMPO =
       :titulo="t('TICKETS.INBOX.WARRANTY_FILTER.PROCESS')"
       @elegir="elegirProcesoGarantia"
     />
+  </div>
+  <div v-else-if="clave === 'plazo'" class="flex flex-col gap-1">
+    <ListaOpciones
+      :opciones="listas.plazo"
+      :seleccionado="plazoElegido"
+      :todos="t('TICKETS.INBOX.FILTERS.ALL_DEADLINES')"
+      :titulo="t('TICKETS.INBOX.SORT.SECTIONS.DEADLINE')"
+      @elegir="elegirPlazo"
+    />
+    <div class="h-px my-1 bg-n-weak" />
+    <p :class="CLASE_TITULO">{{ t('TICKETS.INBOX.DEADLINE.DUE_BETWEEN') }}</p>
+    <div class="grid grid-cols-2 gap-2 px-2 pb-1">
+      <label class="flex flex-col gap-1 text-xs text-n-slate-11">
+        {{ t('TICKETS.INBOX.DATES.FROM') }}
+        <input
+          type="date"
+          :value="filtros.vence_desde"
+          :max="filtros.vence_hasta || undefined"
+          :class="CLASE_CAMPO"
+          @change="emit('cambiar', { vence_desde: $event.target.value })"
+        />
+      </label>
+      <label class="flex flex-col gap-1 text-xs text-n-slate-11">
+        {{ t('TICKETS.INBOX.DATES.TO') }}
+        <input
+          type="date"
+          :value="filtros.vence_hasta"
+          :min="filtros.vence_desde || undefined"
+          :class="CLASE_CAMPO"
+          @change="emit('cambiar', { vence_hasta: $event.target.value })"
+        />
+      </label>
+    </div>
   </div>
   <div v-else-if="clave === 'radicada'" class="flex flex-col gap-1">
     <ListaOpciones
@@ -185,10 +215,7 @@ const CLASE_CAMPO =
     @elegir="elegirResponsable"
   />
   <label v-else-if="clave === 'q'" class="flex flex-col">
-    <span
-      v-if="titulo"
-      class="px-2 pt-1 pb-1 text-xs font-medium tracking-wide uppercase text-n-slate-11"
-    >
+    <span v-if="titulo" :class="CLASE_TITULO">
       {{ titulo }}
     </span>
     <input

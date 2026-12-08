@@ -307,8 +307,10 @@
         "VENCIDA": "Overdue",
         "VENCE_PRONTO": "Due soon",
         "EN_PLAZO": "On time",
-        "RESPONDIDA_EN_PLAZO": "Answered on time",
-        "RESPONDIDA_FUERA_PLAZO": "Answered late"
+        "RESPONDIDA_EN_PLAZO": "Answered within the deadline",
+        "RESPONDIDA_FUERA_PLAZO": "Answered after the deadline",
+        "VENCE_PRONTO_DAYS": "Due in ≤ {n} day | Due in ≤ {n} days",
+        "DUE_BETWEEN": "Due between"
       },
       "WARRANTY_STATE_FILTER": {
         "EN_PROCESO": "In progress",

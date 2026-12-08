@@ -1,4 +1,4 @@
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import {
   AMPAROS,
@@ -72,7 +72,8 @@ const aOpciones = lista =>
 
 /**
  * @param {object} fuentes { filtros, opciones (ref de BAN-07), catalogos,
- *   agentes, usuarioId (refs de los stores) }
+ *   agentes, usuarioId (refs de los stores), umbralAmarillo (ref opcional: dias
+ *   habiles de «vence pronto», del meta de la bandeja) }
  */
 export function useRotulosFiltros({
   filtros,
@@ -80,11 +81,17 @@ export function useRotulosFiltros({
   catalogos,
   agentes,
   usuarioId,
+  umbralAmarillo = ref(null),
 }) {
   const { t } = useI18n();
 
-  const rotuloFijo = (clave, valor) =>
-    t(`TICKETS.INBOX.${GRUPOS_FIJOS[clave]}.${valor.toUpperCase()}`);
+  // «Vence pronto» dice hasta cuantos dias habiles, si la cuenta tiene el umbral.
+  const rotuloFijo = (clave, valor) => {
+    const n = umbralAmarillo.value;
+    if (clave === 'plazo' && valor === 'vence_pronto' && n != null)
+      return t('TICKETS.INBOX.DEADLINE.VENCE_PRONTO_DAYS', { n }, n);
+    return t(`TICKETS.INBOX.${GRUPOS_FIJOS[clave]}.${valor.toUpperCase()}`);
+  };
 
   // Antes de que lleguen las opciones de BAN-07, lo que ya hay en los stores.
   const respaldo = computed(() => {
@@ -208,9 +215,18 @@ export function useRotulosFiltros({
       return t('TICKETS.INBOX.FILTERS.MINE');
     if (clave === 'sin_responder')
       return filtros.sin_responder ? t('TICKETS.INBOX.TABS.UNANSWERED') : '';
+    // Vencimiento: estado del plazo y «Vence entre» en un solo filtro.
     // vencidas=true es el alias viejo de plazo=vencida.
-    if (clave === 'plazo' && !filtros.plazo && filtros.vencidas)
-      return rotuloFijo('plazo', 'vencida');
+    if (clave === 'plazo') {
+      const estado = filtros.plazo || (filtros.vencidas ? 'vencida' : '');
+      const { vence_desde: desde, vence_hasta: hasta } = filtros;
+      return [
+        estado && rotuloFijo('plazo', estado),
+        (desde || hasta) && textoRango(desde, hasta),
+      ]
+        .filter(Boolean)
+        .join(' · ');
+    }
     // La garantia se elige en un solo boton: estado y proceso actual.
     if (clave === 'garantia')
       return ['garantia_estado', 'garantia_proceso_id']
@@ -230,7 +246,8 @@ export function useRotulosFiltros({
   const parametrosDe = clave => {
     if (RANGOS[clave]) return RANGOS[clave];
     if (clave === 'assignee_id') return ['assignee_id', 'mine'];
-    if (clave === 'plazo') return ['plazo', 'vencidas'];
+    if (clave === 'plazo')
+      return ['plazo', 'vencidas', 'vence_desde', 'vence_hasta'];
     if (clave === 'garantia') return ['garantia_estado', 'garantia_proceso_id'];
     return [clave];
   };

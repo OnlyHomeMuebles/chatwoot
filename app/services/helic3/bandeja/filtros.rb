@@ -43,7 +43,7 @@ class Helic3::Bandeja::Filtros
   # Cada filtro, por la clave con la que BAN-07 lo excluye al contar sus opciones.
   FILTROS = %i[
     categoria_id tipo_id etapa_id motivo_pqr_id detalle_tipificado_id assignee_id mine q sin_responder
-    vencidas plazo garantia_estado garantia_proceso_id radicada ciudad centro_operacion canal creado_por
+    vencidas plazo vence garantia_estado garantia_proceso_id radicada ciudad centro_operacion canal creado_por
     origen factura producto compra amparo
   ].freeze
 
@@ -149,8 +149,12 @@ class Helic3::Bandeja::Filtros
     @plazo ||= Helic3::Bandeja::Plazo.new(@account)
   end
 
-  def filtrar_radicada(scope)
-    rango_en_zona(scope, :radicada_at, @parametros.fecha(:radicada_desde), @parametros.fecha(:radicada_hasta))
+  # Fecha de radicación y «Vence entre» (la fecha límite de respuesta, respondida
+  # o no): <filtro>_desde y <filtro>_hasta.
+  { radicada: :radicada_at, vence: :plazo_respuesta_vence_at }.each do |filtro, columna|
+    define_method(:"filtrar_#{filtro}") do |scope|
+      rango_en_zona(scope, columna, @parametros.fecha(:"#{filtro}_desde"), @parametros.fecha(:"#{filtro}_hasta"))
+    end
   end
 
   # Ambos extremos incluidos, por días de America/Bogota.

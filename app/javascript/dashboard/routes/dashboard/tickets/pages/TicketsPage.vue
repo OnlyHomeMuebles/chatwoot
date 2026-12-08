@@ -73,6 +73,7 @@ const { listas, resumen, conteoMios, etiquetas, activos, quitar } =
     catalogos,
     agentes: agents,
     usuarioId,
+    umbralAmarillo: computed(() => meta.value.umbralAmarillo ?? null),
   });
 
 // Rotulo en mayusculas pequeñas de cada grupo (pestañas, garantia, barra).
@@ -354,7 +355,6 @@ const COLUMNAS = computed(() => [
     key: 'vencimiento',
     label: t('TICKETS.INBOX.COLUMNS.CLOCK'),
     filtro: 'plazo',
-    titulo: seccion('DEADLINE'),
     pista: pista('BUSINESS_DAYS'),
   },
   {

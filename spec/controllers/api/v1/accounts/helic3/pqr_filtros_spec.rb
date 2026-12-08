@@ -177,6 +177,22 @@ RSpec.describe 'Helic3 Bandeja de PQR: filtros nuevos (BAN-05)', type: :request 
       get_pqr(radicada_hasta: '2026-03-31')
       expect(ids).to eq([antes.id])
     end
+
+    it 'vence_desde y vence_hasta: la fecha limite de respuesta, ambos dias en hora de Colombia' do
+      zona = Time.find_zone!('America/Bogota')
+      vence = ->(hora) { radicar.tap { |t| t.update!(plazo_respuesta_vence_at: hora) } }
+      antes = vence.call(zona.local(2026, 12, 9, 23, 59))
+      primero = vence.call(zona.local(2026, 12, 10, 0, 0))
+      ultimo = vence.call(zona.local(2026, 12, 15, 23, 59)) # ya es 16-dic en UTC
+      vence.call(zona.local(2026, 12, 16, 0, 0))
+      ajeno({ plazo_respuesta_vence_at: zona.local(2026, 12, 12, 12) })
+
+      get_pqr(vence_desde: '2026-12-10', vence_hasta: '2026-12-15')
+      expect(ids).to contain_exactly(primero.id, ultimo.id)
+
+      get_pqr(vence_hasta: '2026-12-09')
+      expect(ids).to eq([antes.id])
+    end
   end
 
   describe 'ubicacion y compra' do

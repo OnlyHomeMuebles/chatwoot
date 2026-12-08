@@ -62,6 +62,8 @@ const FILTROS = {
   garantia_estado: { vacio: '', valido: unoDe(ESTADOS_GARANTIA) },
   garantia_proceso_id: { vacio: '', valido: esId },
   plazo: { vacio: '', valido: unoDe(PLAZOS) },
+  vence_desde: { vacio: '', valido: esFecha },
+  vence_hasta: { vacio: '', valido: esFecha },
   radicada_desde: { vacio: '', valido: esFecha },
   radicada_hasta: { vacio: '', valido: esFecha },
   assignee_id: { vacio: '', valido: v => esId(v) || v === SIN_ASIGNAR },
