@@ -5,8 +5,13 @@ vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: key => key }) }));
 
 const LISTAS = {
   etapa_id: [{ value: 4, label: 'En gestión', count: 2 }],
-  garantia_estado: [],
-  garantia_proceso_id: [],
+  garantia_estado: [
+    'en_proceso',
+    'finalizada',
+    'sin_garantia',
+    'con_garantia',
+  ].map(value => ({ value, label: value, count: 1 })),
+  garantia_proceso_id: [{ value: 3, label: 'Recolección', count: 1 }],
   assignee_id: [],
   plazo: [{ value: 'vencida', label: 'Vencida', count: 1 }],
 };
@@ -69,5 +74,32 @@ describe('ContenidoFiltro.vue — el filtro de la barra y de la columna (BAN-10)
       { plazo: 'vencida', vencidas: false },
     ]);
     expect(wrapper.emitted('listo')).toHaveLength(1);
+  });
+
+  it('Garantía: el estado va en una rejilla 2×2 y «Sin garantía» quita el proceso', async () => {
+    const wrapper = montar('garantia', {
+      garantia_estado: 'en_proceso',
+      garantia_proceso_id: 3,
+    });
+
+    const rejilla = wrapper.find('.grid-cols-2').findAll('button');
+    expect(rejilla.map(b => b.text())).toEqual([
+      'TICKETS.INBOX.WARRANTY_FILTER.ALL',
+      'en_proceso',
+      'finalizada',
+      'sin_garantia',
+    ]);
+    expect(rejilla.map(b => b.attributes('aria-pressed'))).toEqual([
+      'false',
+      'true',
+      'false',
+      'false',
+    ]);
+
+    await rejilla[3].trigger('click');
+    expect(wrapper.emitted('cambiar')).toEqual([
+      [{ garantia_estado: 'sin_garantia', garantia_proceso_id: '' }],
+    ]);
+    expect(wrapper.emitted('listo')).toBeUndefined();
   });
 });

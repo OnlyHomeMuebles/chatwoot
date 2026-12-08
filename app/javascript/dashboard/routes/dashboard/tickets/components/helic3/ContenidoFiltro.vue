@@ -1,6 +1,7 @@
 <script setup>
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
+import Icon from 'dashboard/components-next/icon/Icon.vue';
 import ListaOpciones from './ListaOpciones.vue';
 import { atajosFecha } from '../../composables/helic3/useRotulosFiltros';
 
@@ -51,9 +52,11 @@ const plazoElegido = computed(
 );
 const elegirPlazo = valor => elegir({ plazo: valor, vencidas: false });
 
-const estadosGarantia = computed(() =>
-  props.listas.garantia_estado.filter(op => op.value !== 'con_garantia')
-);
+// Rejilla 2×2: Todas | En proceso / Finalizadas | Sin garantía, sin conteo.
+const estadosGarantia = computed(() => [
+  { value: '', label: t('TICKETS.INBOX.WARRANTY_FILTER.ALL') },
+  ...props.listas.garantia_estado.filter(op => op.value !== 'con_garantia'),
+]);
 // «Sin garantía» y un proceso se excluyen (un proceso implica garantía).
 const elegirEstadoGarantia = valor => {
   const cambios = { garantia_estado: valor };
@@ -126,13 +129,29 @@ const CLASE_CAMPO =
     @elegir="elegirDeLista"
   />
   <div v-else-if="clave === 'garantia'" class="flex flex-col gap-1">
-    <ListaOpciones
-      :opciones="estadosGarantia"
-      :seleccionado="filtros.garantia_estado"
-      :todos="t('TICKETS.INBOX.WARRANTY_FILTER.ALL')"
-      :titulo="t('TICKETS.INBOX.WARRANTY_FILTER.STATE')"
-      @elegir="elegirEstadoGarantia"
-    />
+    <p :class="CLASE_TITULO">{{ t('TICKETS.INBOX.WARRANTY_FILTER.STATE') }}</p>
+    <div class="grid grid-cols-2 gap-0.5">
+      <button
+        v-for="estado in estadosGarantia"
+        :key="estado.value || 'todas'"
+        type="button"
+        class="flex items-center h-8 gap-2 px-2 text-sm rounded-lg hover:bg-n-alpha-1 text-start"
+        :class="
+          filtros.garantia_estado === estado.value
+            ? 'text-n-blue-11 bg-n-alpha-1 font-medium'
+            : 'text-n-slate-12'
+        "
+        :aria-pressed="filtros.garantia_estado === estado.value"
+        @click="elegirEstadoGarantia(estado.value)"
+      >
+        <span class="flex-1 truncate">{{ estado.label }}</span>
+        <Icon
+          v-if="filtros.garantia_estado === estado.value"
+          icon="i-lucide-check"
+          class="size-4 shrink-0"
+        />
+      </button>
+    </div>
     <div class="h-px my-1 bg-n-weak" />
     <ListaOpciones
       :opciones="listas.garantia_proceso_id"
