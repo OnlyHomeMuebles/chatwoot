@@ -1,5 +1,5 @@
-import { shallowMount } from '@vue/test-utils';
-import { nextTick, ref } from 'vue';
+import { enableAutoUnmount, shallowMount } from '@vue/test-utils';
+import { nextTick, reactive, ref } from 'vue';
 import TicketsPage from '../TicketsPage.vue';
 
 const recordsRef = ref([]);
@@ -7,6 +7,14 @@ const metaRef = ref({ count: 0, perPage: 25, metricas: null });
 const catalogosRef = ref({});
 const dispatch = vi.fn().mockResolvedValue();
 const push = vi.fn();
+const route = reactive({
+  name: 'tickets_index',
+  params: { accountId: '1' },
+  query: {},
+});
+const replace = vi.fn(({ query }) => {
+  route.query = query;
+});
 
 vi.mock('dashboard/composables/store', () => ({
   useStore: () => ({ dispatch }),
@@ -22,8 +30,8 @@ vi.mock('dashboard/composables/store', () => ({
 vi.mock('dashboard/composables', () => ({ useAlert: vi.fn() }));
 
 vi.mock('vue-router', () => ({
-  useRoute: () => ({ params: { accountId: '1' } }),
-  useRouter: () => ({ push }),
+  useRoute: () => route,
+  useRouter: () => ({ push, replace }),
 }));
 
 vi.mock('vue-i18n', () => ({
@@ -41,6 +49,9 @@ const fila = garantia => ({
   garantia,
 });
 
+// Las instancias siguen la ruta compartida: se desmontan al terminar cada test.
+enableAutoUnmount(afterEach);
+
 const ultimoFetch = () =>
   dispatch.mock.calls.filter(([accion]) => accion === 'pqrInbox/fetch').at(-1);
 
@@ -52,6 +63,8 @@ describe('TicketsPage.vue — orden y filtro por garantía (BAN-03)', () => {
     dispatch.mockReset();
     dispatch.mockResolvedValue();
     push.mockClear();
+    replace.mockClear();
+    route.query = {};
     recordsRef.value = [];
     catalogosRef.value = {};
   });
@@ -199,5 +212,76 @@ describe('TicketsPage.vue — orden y filtro por garantía (BAN-03)', () => {
       .findAllComponents({ name: 'FiltroChip' })
       .find(c => c.props('label') === 'TICKETS.INBOX.FILTERS.TYPE');
     expect(tipo.props('resumen')).toBe('');
+  });
+});
+
+describe('TicketsPage.vue — estado de la bandeja en la URL (BAN-08)', () => {
+  const fetches = () =>
+    dispatch.mock.calls.filter(([accion]) => accion === 'pqrInbox/fetch');
+
+  beforeEach(() => {
+    dispatch.mockReset();
+    dispatch.mockResolvedValue();
+    push.mockClear();
+    replace.mockClear();
+    recordsRef.value = [];
+    catalogosRef.value = {};
+  });
+
+  it('restaura la vista de la URL antes de la primera carga', async () => {
+    route.query = {
+      tipo_id: '5',
+      sort: 'radicado',
+      direction: 'asc',
+      page: '3',
+    };
+    montar();
+    await nextTick();
+
+    expect(fetches()).toHaveLength(1);
+    expect(fetches()[0][1]).toEqual({
+      tipo_id: '5',
+      sort: 'radicado',
+      direction: 'asc',
+      page: 3,
+    });
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it('al abrir un caso lleva la vista en la query, pagina incluida', async () => {
+    route.query = { q: 'perez', page: '2' };
+    recordsRef.value = [fila(null)];
+    const wrapper = montar();
+
+    await wrapper.find('tbody tr').trigger('click');
+
+    expect(push).toHaveBeenCalledWith({
+      name: 'helic3_pqr_detail',
+      params: { accountId: '1', id: 7 },
+      query: { q: 'perez', page: '2' },
+    });
+  });
+
+  it('la pestaña se deduce de la URL', () => {
+    catalogosRef.value = {
+      etapas_pqr: [{ id: 4, codigo: 'en_gestion', nombre: 'En gestión' }],
+    };
+    route.query = { etapa_id: '4' };
+    const wrapper = montar();
+
+    const activa = wrapper
+      .findAll('button')
+      .find(b => b.classes().includes('shadow-sm'));
+    expect(activa.text()).toBe('TICKETS.INBOX.TABS.IN_REVIEW');
+  });
+
+  it('descarta de la URL un valor invalido o un id que no esta en el catalogo', async () => {
+    catalogosRef.value = { tipos: [{ id: 5, nombre: 'Reclamo' }] };
+    route.query = { tipo_id: '99', garantia_estado: 'quizas', page: 'x' };
+    montar();
+    await nextTick();
+
+    expect(replace).toHaveBeenCalledWith({ query: {} });
+    expect(fetches().at(-1)[1]).toEqual({ page: 1 });
   });
 });
