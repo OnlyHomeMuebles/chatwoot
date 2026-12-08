@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, reactive, ref, watch } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useStore, useMapGetter } from 'dashboard/composables/store';
 import { useAlert } from 'dashboard/composables';
@@ -13,6 +13,7 @@ import Spinner from 'dashboard/components-next/spinner/Spinner.vue';
 import OrdenColumna from '../components/helic3/OrdenColumna.vue';
 import FiltroChip from '../components/helic3/FiltroChip.vue';
 import PqrInboxAPI from 'dashboard/api/pqr';
+import { useFiltrosBandeja } from '../composables/helic3/useFiltrosBandeja';
 import { downloadBlobResponse } from 'dashboard/helper/helic3/downloadHelper';
 
 // Bandeja de PQR (BAN-01 + VIS-02). Usa su store propio (pqrInbox), NO el del panel
@@ -29,24 +30,29 @@ const uiFlags = useMapGetter('pqrInbox/getUIFlags');
 const catalogos = useMapGetter('tickets/getCatalogos');
 const agents = useMapGetter('agents/getAgents');
 
-const filtros = reactive({
-  categoria_id: '',
-  tipo_id: '',
-  etapa_id: '',
-  assignee_id: '',
-  q: '',
-  vencidas: false,
-  sin_responder: false,
-  // BAN-03: estado de la garantia (en_proceso / finalizada) y su proceso actual,
-  // independientes de la etapa de la PQR.
-  garantia_estado: '',
-  garantia_proceso_id: '',
-});
-const pagina = ref(1);
+const cargar = async consulta => {
+  try {
+    await store.dispatch('pqrInbox/fetch', consulta);
+  } catch (error) {
+    useAlert(t('TICKETS.INBOX.ERROR'));
+  }
+};
 
-// BAN-03: orden por columna, resuelto en el servidor (la bandeja pagina alla).
-// Vacio = el orden por defecto (lo mas reciente primero).
-const orden = reactive({ sort: '', direction: '' });
+// BAN-08: filtros, busqueda, orden (BAN-03, en el servidor) y pagina viven en
+// la URL. Se restauran de ella antes de la primera carga, asi que al volver del
+// expediente, con F5 o con un enlace copiado la bandeja queda igual.
+const {
+  filtros,
+  orden,
+  pagina,
+  parametros: parametrosVista,
+  consulta,
+  query: queryDeVista,
+  guardarEnUrl,
+  ordenarPor,
+  irAPagina,
+  descartarSinOpcion,
+} = useFiltrosBandeja(cargar);
 
 // MAN-02: «Nueva PQR» navega a la pagina de radicacion manual (wizard de 2 pasos).
 // El diálogo del panel de conversacion no cambia (vive en ConversationTickets).
@@ -55,30 +61,6 @@ const abrirNuevaPqr = () =>
     name: 'helic3_pqr_nueva',
     params: { accountId: route.params.accountId },
   });
-
-// Filtros, busqueda y orden de la vista actual: los usan la pagina y Exportar.
-const parametrosVista = () => {
-  const params = {};
-  Object.entries(filtros).forEach(([clave, valor]) => {
-    if (valor !== '' && valor !== false) params[clave] = valor;
-  });
-  if (orden.sort) {
-    params.sort = orden.sort;
-    params.direction = orden.direction;
-  }
-  return params;
-};
-
-const cargar = async () => {
-  try {
-    await store.dispatch('pqrInbox/fetch', {
-      ...parametrosVista(),
-      page: pagina.value,
-    });
-  } catch (error) {
-    useAlert(t('TICKETS.INBOX.ERROR'));
-  }
-};
 
 // BAN-04: descarga todos los expedientes de la vista (sin paginar) en CSV.
 const exportando = ref(false);
@@ -99,71 +81,18 @@ onMounted(() => {
     .dispatch('tickets/getCatalogos')
     .catch(() => useAlert(t('TICKETS.INBOX.CATALOGS_ERROR')));
   store.dispatch('agents/get');
-  cargar();
+  // Si la URL traia valores invalidos, queda sin ellos.
+  guardarEnUrl();
+  cargar(consulta());
 });
 
-const resetYCargar = () => {
-  pagina.value = 1;
-  cargar();
-};
-
-// Los selectores/pestañas recargan de inmediato; el buscador con debounce.
-watch(
-  () => [
-    filtros.categoria_id,
-    filtros.tipo_id,
-    filtros.etapa_id,
-    filtros.assignee_id,
-    filtros.vencidas,
-    filtros.sin_responder,
-    filtros.garantia_estado,
-    filtros.garantia_proceso_id,
-  ],
-  resetYCargar
-);
-
-// BAN-03: elegir un orden vuelve a la primera pagina (la pagina 7 de otro orden
-// no significa nada). '' = por defecto.
-const ordenarPor = (columna, direccion) => {
-  orden.sort = direccion ? columna : '';
-  orden.direction = direccion;
-  resetYCargar();
-};
-
-let debounceBusqueda = null;
-watch(
-  () => filtros.q,
-  () => {
-    clearTimeout(debounceBusqueda);
-    debounceBusqueda = setTimeout(resetYCargar, 300);
-  }
-);
-
-const irAPagina = destino => {
-  pagina.value = destino;
-  cargar();
-};
-
-// Los filtros vigentes como query params: al abrir el expediente, "volver"
-// los conserva.
-const filtrosActivos = () => {
-  const query = {};
-  Object.entries(filtros).forEach(([clave, valor]) => {
-    if (valor !== '' && valor !== false) query[clave] = valor;
-  });
-  if (orden.sort) {
-    query.sort = orden.sort;
-    query.direction = orden.direction;
-  }
-  return query;
-};
-
-// Clic en la fila navega al detalle (DET-01) por nombre de ruta, con los filtros.
+// Clic en la fila navega al detalle (DET-01) con la vista actual en la query:
+// «volver» del expediente la devuelve tal cual, pagina incluida.
 const irAlDetalle = fila => {
   router.push({
     name: 'helic3_pqr_detail',
     params: { accountId: route.params.accountId, id: fila.id },
-    query: filtrosActivos(),
+    query: queryDeVista(),
   });
 };
 
@@ -265,6 +194,24 @@ const resumenes = computed(() => ({
     .filter(Boolean)
     .join(' · '),
 }));
+// BAN-08: un id de la URL que no esta en su catalogo (o entre los agentes) se
+// descarta en cuanto llega la lista.
+watch(
+  [categorias, tipos, responsables, procesosGarantia, catalogos],
+  () => {
+    const valores = lista => lista.map(op => op.value);
+    descartarSinOpcion('categoria_id', valores(categorias.value));
+    descartarSinOpcion('tipo_id', valores(tipos.value));
+    descartarSinOpcion('assignee_id', valores(responsables.value));
+    descartarSinOpcion('garantia_proceso_id', valores(procesosGarantia.value));
+    descartarSinOpcion(
+      'etapa_id',
+      (catalogos.value.etapas_pqr || []).map(e => e.id)
+    );
+  },
+  { immediate: true }
+);
+
 const hayFiltros = computed(() => Object.values(resumenes.value).some(Boolean));
 const limpiarFiltros = () => {
   filtros.categoria_id = '';
@@ -291,12 +238,21 @@ const TABS = [
   { key: 'in_review', label: t('TICKETS.INBOX.TABS.IN_REVIEW') },
   { key: 'answered', label: t('TICKETS.INBOX.TABS.ANSWERED') },
 ];
-const tabActivo = ref('all');
 const etapaIdPorCodigo = codigo =>
   (catalogos.value.etapas_pqr || []).find(e => e.codigo === codigo)?.id || '';
 
+// BAN-08: la pestaña se deduce de los filtros (que vienen de la URL), no se
+// guarda aparte.
+const TAB_POR_ETAPA = { en_gestion: 'in_review', solucionado: 'answered' };
+const tabActivo = computed(() => {
+  if (filtros.sin_responder) return 'unanswered';
+  const etapa = (catalogos.value.etapas_pqr || []).find(
+    e => String(e.id) === String(filtros.etapa_id)
+  );
+  return TAB_POR_ETAPA[etapa?.codigo] || 'all';
+});
+
 const aplicarTab = key => {
-  tabActivo.value = key;
   filtros.sin_responder = key === 'unanswered';
   if (key === 'in_review') filtros.etapa_id = etapaIdPorCodigo('en_gestion');
   else if (key === 'answered')
