@@ -218,4 +218,81 @@ describe('useFiltrosBandeja — estado de la bandeja en la URL (BAN-08)', () => 
       query: { categoria_id: '2' },
     });
   });
+
+  describe('filtros nuevos (BAN-09)', () => {
+    it('restaura listas, fechas, sin asignar y textos; descarta lo que no vale', () => {
+      const { bandeja } = montar({
+        canal: ['whatsapp', 'fax', 'manual', 'whatsapp'],
+        creado_por: 'agente',
+        plazo: 'vence_pronto',
+        radicada_desde: '2026-02-01',
+        radicada_hasta: '2026-02-30',
+        assignee_id: 'sin_asignar',
+        ciudad: 'Armenia',
+        amparo: 'quizas',
+      });
+
+      expect(bandeja.parametros()).toEqual({
+        canal: ['whatsapp', 'manual'],
+        creado_por: ['agente'],
+        plazo: 'vence_pronto',
+        radicada_desde: '2026-02-01',
+        assignee_id: 'sin_asignar',
+        ciudad: 'Armenia',
+      });
+    });
+
+    it('las listas van a la URL como valores repetidos', async () => {
+      const { bandeja } = montar();
+
+      bandeja.filtros.canal = ['whatsapp', 'manual'];
+      await nextTick();
+
+      expect(router.replace).toHaveBeenCalledWith({
+        query: { canal: ['whatsapp', 'manual'] },
+      });
+    });
+
+    it('una URL con la misma lista no se vuelve a reemplazar', () => {
+      const { bandeja } = montar({ canal: ['whatsapp', 'manual'] });
+
+      bandeja.guardarEnUrl();
+
+      expect(router.replace).not.toHaveBeenCalled();
+    });
+
+    it('factura y producto esperan 300 ms como el buscador', async () => {
+      vi.useFakeTimers();
+      const { bandeja, alCambiar } = montar();
+
+      bandeja.filtros.factura = 'FV-1';
+      await nextTick();
+      vi.advanceTimersByTime(299);
+      expect(alCambiar).not.toHaveBeenCalled();
+
+      vi.advanceTimersByTime(1);
+      expect(alCambiar).toHaveBeenCalledWith({ factura: 'FV-1', page: 1 });
+      vi.useRealTimers();
+    });
+
+    it('limpiarTodo deja la bandeja y la URL como al entrar sin parametros', async () => {
+      const { bandeja, alCambiar } = montar({
+        ciudad: 'Armenia',
+        sort: 'radicado',
+        direction: 'desc',
+        page: '3',
+      });
+      bandeja.filtros.q = 'pendiente de esperar';
+
+      bandeja.limpiarTodo();
+      await nextTick();
+      await nextTick();
+
+      expect(bandeja.parametros()).toEqual({});
+      expect(bandeja.pagina.value).toBe(1);
+      expect(router.replace).toHaveBeenCalledWith({ query: {} });
+      expect(alCambiar).toHaveBeenCalledTimes(1);
+      expect(alCambiar).toHaveBeenCalledWith({ page: 1 });
+    });
+  });
 });
