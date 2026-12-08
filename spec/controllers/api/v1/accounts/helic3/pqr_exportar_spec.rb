@@ -38,6 +38,16 @@ RSpec.describe 'Helic3 Bandeja de PQR: exportar (BAN-04)', type: :request do
     expect(radicados).to match_array(expedientes.map(&:numero_radicado))
   end
 
+  it 'sin orden pedido sale por radicado de mayor a menor, como la bandeja (BAN-06)' do
+    migrado = radicar(motivo_garantia)
+    nuevo = radicar(motivo_garantia)
+    migrado.update!(created_at: 1.day.from_now)
+
+    get url, headers: agent.create_new_auth_token
+
+    expect(radicados).to eq([nuevo.numero_radicado, migrado.numero_radicado])
+  end
+
   it 'respeta los filtros y el orden de la bandeja' do
     primero = radicar(motivo_garantia)
     radicar(motivo_logistica)
