@@ -253,10 +253,18 @@
         "SUMMARY": "{numero} · {estado}"
       },
       "SORT": {
-        "ASC": "Lowest to highest",
-        "DESC": "Highest to lowest",
-        "DEFAULT": "Default",
-        "ARIA": "Sort by {column}"
+        "TITLE": "Sort",
+        "FILTER": "Filter",
+        "AZ": "A → Z",
+        "ZA": "Z → A",
+        "NEWEST": "Newest first",
+        "OLDEST": "Oldest first",
+        "PROCESS": "Process order",
+        "PROCESS_REVERSE": "Reverse order",
+        "DUE_FIRST": "Due first",
+        "DUE_LAST": "Due last",
+        "CLEAR": "Remove sort",
+        "ARIA": "Sort and filter by {column}"
       },
       "WARRANTY_FILTER": {
         "STATE": "Warranty status",

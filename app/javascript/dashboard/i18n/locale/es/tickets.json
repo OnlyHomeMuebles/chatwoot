@@ -253,10 +253,18 @@
         "SUMMARY": "{numero} · {estado}"
       },
       "SORT": {
-        "ASC": "De menor a mayor",
-        "DESC": "De mayor a menor",
-        "DEFAULT": "Por defecto",
-        "ARIA": "Ordenar por {column}"
+        "TITLE": "Ordenar",
+        "FILTER": "Filtrar",
+        "AZ": "A → Z",
+        "ZA": "Z → A",
+        "NEWEST": "Más recientes primero",
+        "OLDEST": "Más antiguos primero",
+        "PROCESS": "Orden del proceso",
+        "PROCESS_REVERSE": "Orden inverso",
+        "DUE_FIRST": "Vence primero",
+        "DUE_LAST": "Vence último",
+        "CLEAR": "Quitar orden",
+        "ARIA": "Ordenar y filtrar por {column}"
       },
       "WARRANTY_FILTER": {
         "STATE": "Estado de la garantía",

@@ -79,7 +79,7 @@ describe('TicketsPage.vue — orden y columna de garantía (BAN-03)', () => {
     recordsRef.value = [fila(null)];
     const wrapper = montar();
 
-    const columnas = wrapper.findAllComponents({ name: 'OrdenColumna' });
+    const columnas = wrapper.findAllComponents({ name: 'MenuColumna' });
     expect(columnas.map(c => c.props('columna'))).toEqual([
       'cliente',
       'radicado',
@@ -96,7 +96,7 @@ describe('TicketsPage.vue — orden y columna de garantía (BAN-03)', () => {
     recordsRef.value = [fila(null)];
     const wrapper = montar();
     const vencimiento = wrapper
-      .findAllComponents({ name: 'OrdenColumna' })
+      .findAllComponents({ name: 'MenuColumna' })
       .find(c => c.props('columna') === 'vencimiento');
 
     vencimiento.vm.$emit('ordenar', 'desc');
@@ -110,6 +110,26 @@ describe('TicketsPage.vue — orden y columna de garantía (BAN-03)', () => {
     vencimiento.vm.$emit('ordenar', '');
     await nextTick();
     expect(ultimoFetch()[1]).toEqual({ page: 1 });
+  });
+
+  it('cada columna trae su filtro de la barra y cuenta los activos (BAN-10)', () => {
+    route.query = { garantia_estado: 'en_proceso', mine: 'true' };
+    recordsRef.value = [fila(null)];
+    const wrapper = montar();
+
+    const columnas = wrapper.findAllComponents({ name: 'MenuColumna' });
+    expect(columnas.map(c => c.props('activos'))).toEqual([
+      0, 0, 0, 0, 1, 0, 1,
+    ]);
+    expect(columnas.map(c => c.props('alinearFinal'))).toEqual([
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+    ]);
   });
 
   it('muestra el proceso de una garantía finalizada (antes la celda quedaba vacía)', () => {
