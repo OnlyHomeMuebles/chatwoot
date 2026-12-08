@@ -256,7 +256,6 @@
       },
       "SORT": {
         "TITLE": "Ordenar",
-        "FILTER": "Filtrar",
         "AZ": "A → Z",
         "ZA": "Z → A",
         "NEWEST": "Más recientes primero",
@@ -266,7 +265,25 @@
         "DUE_FIRST": "Vence primero",
         "DUE_LAST": "Vence último",
         "CLEAR": "Quitar orden",
-        "ARIA": "Ordenar y filtrar por {column}"
+        "ARIA": "Ordenar y filtrar por {column}",
+        "SEARCH": "Buscar",
+        "CLIENT_PLACEHOLDER": "Nombre o cédula",
+        "RADICADO_PLACEHOLDER": "# radicado",
+        "SECTIONS": {
+          "CATEGORY": "Categoría",
+          "MOTIVE": "Motivo",
+          "STAGE": "Etapa de la PQR",
+          "DEADLINE": "Estado del plazo",
+          "ASSIGNEE": "Responsable"
+        },
+        "HINTS": {
+          "TEXT": "Texto",
+          "SEQUENCE": "Consecutivo",
+          "CATALOG": "Catálogo",
+          "FLOW": "Flujo de la PQR",
+          "BUSINESS_DAYS": "Días hábiles",
+          "PERSON_OR_TEAM": "Persona o equipo"
+        }
       },
       "WARRANTY_FILTER": {
         "STATE": "Estado de la garantía",

@@ -6,19 +6,24 @@ import Icon from 'dashboard/components-next/icon/Icon.vue';
 import PanelFiltro from './PanelFiltro.vue';
 import ListaOpciones from './ListaOpciones.vue';
 
-// BAN-10: menu propio de cada columna de la bandeja. Arriba, los dos ordenes de
-// la columna con su nombre («A → Z», «Vence primero»...) y «Quitar orden» si la
-// columna ordena; abajo, el filtro de la columna (el mismo de la barra, por el
-// slot). El orden lo resuelve el servidor: se emite 'asc', 'desc' o '' (el orden
-// por defecto, BAN-06). Se cierra al elegir, con Esc o con un clic afuera.
+// BAN-10: menu propio de cada columna de la bandeja. Arriba, «Ordenar» con los
+// dos ordenes de la columna con su nombre («A → Z», «Vence primero»...); en el
+// medio, las secciones de la columna (buscar y su filtro, el mismo de la barra,
+// por el slot); abajo, «Quitar orden» y una pista del tipo de dato. El orden lo
+// resuelve el servidor: se emite 'asc', 'desc' o '' (el orden por defecto,
+// BAN-06). Se cierra al elegir, con Esc o con un clic afuera.
 const props = defineProps({
   label: { type: String, required: true },
   // clave de orden que entiende el backend
   columna: { type: String, required: true },
-  // orden vigente de la bandeja: { sort, direction }
+  // orden que se ve en la bandeja (el pedido o el por defecto): { sort, direction }
   orden: { type: Object, default: () => ({ sort: '', direction: '' }) },
+  // la columna tiene un orden pedido que se puede quitar
+  ordenado: { type: Boolean, default: false },
   // filtros activos de la columna (se ven como numero en la cabecera)
   activos: { type: Number, default: 0 },
+  // tipo de dato de la columna, al pie del menu
+  pista: { type: String, default: '' },
   // las columnas cerca del borde derecho abren hacia la izquierda
   alinearFinal: { type: Boolean, default: false },
 });
@@ -57,28 +62,27 @@ const ORDENES = {
   ],
   responsable: A_Z,
 };
+const FLECHAS = { asc: 'i-lucide-arrow-up', desc: 'i-lucide-arrow-down' };
+// Las columnas que siguen el proceso ordenan «hacia adelante» o «hacia atras».
+const FLECHAS_PROCESO = {
+  asc: 'i-lucide-arrow-right',
+  desc: 'i-lucide-arrow-left',
+};
 
 const direccionActiva = computed(() =>
   props.orden.sort === props.columna ? props.orden.direction : ''
 );
 
 const opcionesOrden = computed(() => {
-  const opciones = ORDENES[props.columna].map(([value, rotulo]) => ({
+  const flechas =
+    ORDENES[props.columna] === DEL_PROCESO ? FLECHAS_PROCESO : FLECHAS;
+  return ORDENES[props.columna].map(([value, rotulo]) => ({
     value,
     label: t(`TICKETS.INBOX.SORT.${rotulo}`),
     count: null,
+    icono: flechas[value],
   }));
-  if (direccionActiva.value)
-    opciones.push({ value: '', label: t('TICKETS.INBOX.SORT.CLEAR') });
-  return opciones;
 });
-
-const icono = computed(
-  () =>
-    ({ asc: 'i-lucide-arrow-up', desc: 'i-lucide-arrow-down' })[
-      direccionActiva.value
-    ] || 'i-lucide-chevron-down'
-);
 
 const ordenar = direccion => {
   cerrar();
@@ -90,17 +94,24 @@ const ordenar = direccion => {
   <div v-on-clickaway="cerrar" class="relative inline-flex">
     <button
       type="button"
-      class="inline-flex items-center gap-1 -mx-1 px-1 py-0.5 font-medium rounded-md hover:bg-n-alpha-2 hover:text-n-slate-12"
-      :class="direccionActiva || activos ? 'text-n-slate-12' : ''"
+      class="inline-flex items-center gap-1 -mx-1.5 px-1.5 py-0.5 font-medium rounded-md whitespace-nowrap"
+      :class="
+        direccionActiva
+          ? 'bg-n-blue-3 text-n-blue-11'
+          : [
+              'hover:bg-n-alpha-2 hover:text-n-slate-12',
+              activos ? 'text-n-slate-12' : '',
+            ]
+      "
       :aria-label="t('TICKETS.INBOX.SORT.ARIA', { column: label })"
       :aria-expanded="abierto"
       @click="abierto = !abierto"
     >
       {{ label }}
       <Icon
-        :icon="icono"
+        :icon="FLECHAS[direccionActiva] || 'i-lucide-arrow-up-down'"
         class="size-3.5 shrink-0"
-        :class="direccionActiva ? 'text-n-blue-11' : 'text-n-slate-9'"
+        :class="direccionActiva ? '' : 'text-n-slate-9'"
       />
       <span
         v-if="activos"
@@ -116,13 +127,21 @@ const ordenar = direccion => {
         :titulo="t('TICKETS.INBOX.SORT.TITLE')"
         @elegir="ordenar"
       />
-      <div class="h-px my-1 bg-n-weak" />
-      <p
-        class="px-2 pt-1 pb-1 mb-0 text-xs font-medium tracking-wide uppercase text-n-slate-11"
-      >
-        {{ t('TICKETS.INBOX.SORT.FILTER') }}
-      </p>
+      <div v-if="$slots.default" class="h-px my-1 bg-n-weak" />
       <slot :cerrar="cerrar" />
+      <div
+        class="sticky flex items-center justify-between gap-3 px-4 py-2 mt-1 -mx-2 -mb-2 border-t -bottom-2 shrink-0 rounded-b-xl border-n-weak bg-n-solid-2"
+      >
+        <button
+          type="button"
+          class="text-xs font-medium disabled:cursor-default disabled:text-n-slate-9 text-n-blue-11 enabled:hover:underline"
+          :disabled="!ordenado"
+          @click="ordenar('')"
+        >
+          {{ t('TICKETS.INBOX.SORT.CLEAR') }}
+        </button>
+        <span v-if="pista" class="text-xs text-n-slate-10">{{ pista }}</span>
+      </div>
     </PanelFiltro>
   </div>
 </template>

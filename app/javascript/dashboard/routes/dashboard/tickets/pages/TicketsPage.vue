@@ -309,29 +309,41 @@ const garantiaChip = garantia => {
   };
 };
 
-// BAN-10: cada columna con su clave de orden (la que entiende el backend) y el
-// filtro de la barra que trae su menu.
+// BAN-10: cada columna con su clave de orden (la que entiende el backend), el
+// filtro de la barra que trae su menu con el titulo de su seccion, el buscador
+// (Cliente y Radicado buscan con q) y la pista del tipo de dato al pie.
+const seccion = clave => t(`TICKETS.INBOX.SORT.SECTIONS.${clave}`);
+const pista = clave => t(`TICKETS.INBOX.SORT.HINTS.${clave}`);
 const COLUMNAS = computed(() => [
   {
     key: 'cliente',
     label: t('TICKETS.INBOX.COLUMNS.CLIENT'),
     filtro: 'q',
+    buscar: t('TICKETS.INBOX.SORT.CLIENT_PLACEHOLDER'),
+    pista: pista('TEXT'),
     cls: 'px-6',
   },
   {
     key: 'radicado',
     label: t('TICKETS.INBOX.COLUMNS.RADICADO'),
     filtro: 'categoria_id',
+    titulo: seccion('CATEGORY'),
+    buscar: t('TICKETS.INBOX.SORT.RADICADO_PLACEHOLDER'),
+    pista: pista('SEQUENCE'),
   },
   {
     key: 'motivo',
     label: t('TICKETS.INBOX.COLUMNS.MOTIVE'),
     filtro: 'motivo_pqr_id',
+    titulo: seccion('MOTIVE'),
+    pista: pista('CATALOG'),
   },
   {
     key: 'etapa',
     label: t('TICKETS.INBOX.COLUMNS.STAGE_PQR'),
     filtro: 'etapa_id',
+    titulo: seccion('STAGE'),
+    pista: pista('FLOW'),
   },
   {
     key: 'garantia',
@@ -342,13 +354,22 @@ const COLUMNAS = computed(() => [
     key: 'vencimiento',
     label: t('TICKETS.INBOX.COLUMNS.CLOCK'),
     filtro: 'plazo',
+    titulo: seccion('DEADLINE'),
+    pista: pista('BUSINESS_DAYS'),
   },
   {
     key: 'responsable',
     label: t('TICKETS.INBOX.COLUMNS.ASSIGNEE'),
     filtro: 'assignee_id',
+    titulo: seccion('ASSIGNEE'),
+    pista: pista('PERSON_OR_TEAM'),
   },
 ]);
+
+// Sin orden pedido, la bandeja va por radicado de mayor a menor (BAN-06) y la
+// cabecera lo muestra asi.
+const ORDEN_POR_DEFECTO = { sort: 'radicado', direction: 'desc' };
+const ordenVisible = computed(() => (orden.sort ? orden : ORDEN_POR_DEFECTO));
 
 // Plazo como chip con punto de semaforo: respondida dentro del plazo, vencida,
 // dias restantes, o una raya. Conserva la regla: sin umbrales, no se pinta color.
@@ -586,8 +607,8 @@ const relojPill = fila => {
                   class="py-3 font-medium"
                   :class="columna.cls || 'px-4'"
                   :aria-sort="
-                    orden.sort === columna.key
-                      ? orden.direction === 'asc'
+                    ordenVisible.sort === columna.key
+                      ? ordenVisible.direction === 'asc'
                         ? 'ascending'
                         : 'descending'
                       : undefined
@@ -596,17 +617,34 @@ const relojPill = fila => {
                   <MenuColumna
                     :label="columna.label"
                     :columna="columna.key"
-                    :orden="orden"
+                    :orden="ordenVisible"
+                    :ordenado="orden.sort === columna.key"
                     :activos="activos(columna.filtro)"
+                    :pista="columna.pista"
                     :alinear-final="indice >= COLUMNAS.length - 2"
                     @ordenar="direccion => ordenarPor(columna.key, direccion)"
                   >
                     <template #default="{ cerrar }">
                       <ContenidoFiltro
+                        v-if="columna.buscar"
+                        clave="q"
+                        :filtros="filtros"
+                        :listas="listas"
+                        :titulo="t('TICKETS.INBOX.SORT.SEARCH')"
+                        :placeholder="columna.buscar"
+                        @cambiar="cambiar"
+                      />
+                      <div
+                        v-if="columna.buscar && columna.filtro !== 'q'"
+                        class="h-px my-1 bg-n-weak"
+                      />
+                      <ContenidoFiltro
+                        v-if="columna.filtro !== 'q'"
                         :clave="columna.filtro"
                         :filtros="filtros"
                         :listas="listas"
                         :conteo-mios="conteoMios"
+                        :titulo="columna.titulo"
                         @cambiar="cambiar"
                         @listo="cerrar"
                       />

@@ -8,7 +8,7 @@ import Icon from 'dashboard/components-next/icon/Icon.vue';
 // tildes y mayusculas. La usan la barra, los menus de columna (BAN-10) y el
 // panel «Más filtros» (BAN-11).
 const props = defineProps({
-  // [{ value, label, count }]; count null = sin conteo todavia
+  // [{ value, label, count, icono? }]; count null = sin conteo todavia
   opciones: { type: Array, required: true },
   // valor elegido; una lista si el filtro acepta varios
   seleccionado: { type: [String, Number, Array], default: '' },
@@ -79,6 +79,11 @@ const elegida = valor => {
       :aria-pressed="elegida(opcion.value)"
       @click="emit('elegir', opcion.value)"
     >
+      <Icon
+        v-if="opcion.icono"
+        :icon="opcion.icono"
+        class="size-3.5 shrink-0 text-n-slate-10"
+      />
       <span class="flex-1 truncate">{{ opcion.label }}</span>
       <span
         v-if="opcion.count !== null && opcion.count !== undefined"

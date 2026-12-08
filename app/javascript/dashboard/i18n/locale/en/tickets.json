@@ -256,7 +256,6 @@
       },
       "SORT": {
         "TITLE": "Sort",
-        "FILTER": "Filter",
         "AZ": "A → Z",
         "ZA": "Z → A",
         "NEWEST": "Newest first",
@@ -266,7 +265,25 @@
         "DUE_FIRST": "Due first",
         "DUE_LAST": "Due last",
         "CLEAR": "Remove sort",
-        "ARIA": "Sort and filter by {column}"
+        "ARIA": "Sort and filter by {column}",
+        "SEARCH": "Search",
+        "CLIENT_PLACEHOLDER": "Name or ID number",
+        "RADICADO_PLACEHOLDER": "Case #",
+        "SECTIONS": {
+          "CATEGORY": "Category",
+          "MOTIVE": "Reason",
+          "STAGE": "PQR stage",
+          "DEADLINE": "Deadline status",
+          "ASSIGNEE": "Assignee"
+        },
+        "HINTS": {
+          "TEXT": "Text",
+          "SEQUENCE": "Sequential",
+          "CATALOG": "Catalog",
+          "FLOW": "PQR flow",
+          "BUSINESS_DAYS": "Business days",
+          "PERSON_OR_TEAM": "Person or team"
+        }
       },
       "WARRANTY_FILTER": {
         "STATE": "Warranty status",

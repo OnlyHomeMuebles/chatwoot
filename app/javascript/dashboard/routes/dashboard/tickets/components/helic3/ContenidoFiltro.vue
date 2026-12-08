@@ -17,6 +17,9 @@ const props = defineProps({
   listas: { type: Object, required: true },
   // casos asignados al usuario actual (BAN-07), null si aun no llega
   conteoMios: { type: Number, default: null },
+  // titulo de la seccion en el menu de columna; la barra no lo usa
+  titulo: { type: String, default: '' },
+  placeholder: { type: String, default: '' },
 });
 
 const emit = defineEmits(['cambiar', 'listo']);
@@ -121,6 +124,7 @@ const CLASE_CAMPO =
     :opciones="listas[clave]"
     :seleccionado="elegido"
     :todos="t(`TICKETS.INBOX.FILTERS.${lista.todos}`)"
+    :titulo="titulo"
     :buscador="lista.buscador"
     @elegir="elegirDeLista"
   />
@@ -176,16 +180,24 @@ const CLASE_CAMPO =
     :opciones="responsables"
     :seleccionado="responsableElegido"
     :todos="t('TICKETS.INBOX.FILTERS.ALL_ASSIGNEES')"
+    :titulo="titulo"
     buscador
     @elegir="elegirResponsable"
   />
-  <input
-    v-else-if="clave === 'q'"
-    type="search"
-    :value="filtros.q"
-    :placeholder="t('TICKETS.INBOX.FILTERS.SEARCH')"
-    class="w-full"
-    :class="CLASE_CAMPO"
-    @input="emit('cambiar', { q: $event.target.value })"
-  />
+  <label v-else-if="clave === 'q'" class="flex flex-col">
+    <span
+      v-if="titulo"
+      class="px-2 pt-1 pb-1 text-xs font-medium tracking-wide uppercase text-n-slate-11"
+    >
+      {{ titulo }}
+    </span>
+    <input
+      type="search"
+      :value="filtros.q"
+      :placeholder="placeholder || t('TICKETS.INBOX.FILTERS.SEARCH')"
+      class="w-full"
+      :class="CLASE_CAMPO"
+      @input="emit('cambiar', { q: $event.target.value })"
+    />
+  </label>
 </template>
