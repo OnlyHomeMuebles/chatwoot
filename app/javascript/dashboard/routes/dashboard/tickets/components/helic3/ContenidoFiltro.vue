@@ -1,0 +1,191 @@
+<script setup>
+import { computed } from 'vue';
+import { useI18n } from 'vue-i18n';
+import ListaOpciones from './ListaOpciones.vue';
+import { atajosFecha } from '../../composables/helic3/useRotulosFiltros';
+
+// BAN-09/BAN-10: lo que se elige dentro de un filtro de la bandeja. Lo usan el
+// boton de la barra y el menu de la columna, asi que el filtro es el mismo en
+// los dos: cambiarlo en uno lo cambia en el otro. No toca los filtros: emite
+// `cambiar` con los parametros nuevos y `listo` cuando la eleccion cierra el
+// desplegable.
+const props = defineProps({
+  // filtro de la barra: categoria_id, garantia, radicada, assignee_id, q...
+  clave: { type: String, required: true },
+  filtros: { type: Object, required: true },
+  // listas de useRotulosFiltros: { clave: [{ value, label, count }] }
+  listas: { type: Object, required: true },
+  // casos asignados al usuario actual (BAN-07), null si aun no llega
+  conteoMios: { type: Number, default: null },
+});
+
+const emit = defineEmits(['cambiar', 'listo']);
+const { t } = useI18n();
+
+const MIOS = 'mine';
+
+const elegir = cambios => {
+  emit('cambiar', cambios);
+  emit('listo');
+};
+
+// Filtros de lista simple: catalogo con «Todas/Todos» primero.
+const LISTAS = {
+  categoria_id: { todos: 'ALL_CATEGORIES' },
+  tipo_id: { todos: 'ALL_TYPES' },
+  motivo_pqr_id: { todos: 'ALL_MOTIVES', buscador: true },
+  etapa_id: { todos: 'ALL_STAGES' },
+  plazo: { todos: 'ALL_DEADLINES' },
+  ciudad: { todos: 'ALL_CITIES', buscador: true },
+};
+const lista = computed(() => LISTAS[props.clave]);
+
+// vencidas=true es el alias viejo de plazo=vencida; elegir un plazo lo quita.
+const elegido = computed(() => {
+  if (props.clave === 'plazo')
+    return props.filtros.plazo || (props.filtros.vencidas ? 'vencida' : '');
+  return props.filtros[props.clave];
+});
+const elegirDeLista = valor =>
+  elegir(
+    props.clave === 'plazo'
+      ? { plazo: valor, vencidas: false }
+      : { [props.clave]: valor }
+  );
+
+const estadosGarantia = computed(() =>
+  props.listas.garantia_estado.filter(op => op.value !== 'con_garantia')
+);
+// «Sin garantía» y un proceso se excluyen (un proceso implica garantía).
+const elegirEstadoGarantia = valor => {
+  const cambios = { garantia_estado: valor };
+  if (valor === 'sin_garantia') cambios.garantia_proceso_id = '';
+  emit('cambiar', cambios);
+};
+const elegirProcesoGarantia = valor => {
+  const cambios = { garantia_proceso_id: valor };
+  if (valor !== '' && props.filtros.garantia_estado === 'sin_garantia')
+    cambios.garantia_estado = '';
+  elegir(cambios);
+};
+
+const responsables = computed(() => [
+  {
+    value: MIOS,
+    label: t('TICKETS.INBOX.FILTERS.MINE'),
+    count: props.conteoMios,
+  },
+  ...props.listas.assignee_id,
+]);
+const responsableElegido = computed(() =>
+  props.filtros.mine ? MIOS : props.filtros.assignee_id
+);
+const elegirResponsable = valor =>
+  elegir(
+    valor === MIOS
+      ? { mine: true, assignee_id: '' }
+      : { mine: false, assignee_id: valor }
+  );
+
+const atajos = computed(() =>
+  atajosFecha().map(a => ({
+    value: a.clave,
+    label: t(`TICKETS.INBOX.DATES.${a.clave}`),
+    count: null,
+    ...a,
+  }))
+);
+const atajoElegido = computed(
+  () =>
+    atajos.value.find(
+      a =>
+        a.desde === props.filtros.radicada_desde &&
+        a.hasta === props.filtros.radicada_hasta
+    )?.value || ''
+);
+const elegirAtajo = clave => {
+  const atajo = atajos.value.find(a => a.value === clave);
+  elegir({
+    radicada_desde: atajo?.desde || '',
+    radicada_hasta: atajo?.hasta || '',
+  });
+};
+
+const CLASE_CAMPO =
+  'h-8 px-2 text-sm border-none rounded-lg reset-base bg-n-alpha-black2 dark:bg-n-solid-1 text-n-slate-12';
+</script>
+
+<template>
+  <ListaOpciones
+    v-if="lista"
+    :opciones="listas[clave]"
+    :seleccionado="elegido"
+    :todos="t(`TICKETS.INBOX.FILTERS.${lista.todos}`)"
+    :buscador="lista.buscador"
+    @elegir="elegirDeLista"
+  />
+  <div v-else-if="clave === 'garantia'" class="flex flex-col gap-1">
+    <ListaOpciones
+      :opciones="estadosGarantia"
+      :seleccionado="filtros.garantia_estado"
+      :todos="t('TICKETS.INBOX.WARRANTY_FILTER.ALL')"
+      :titulo="t('TICKETS.INBOX.WARRANTY_FILTER.STATE')"
+      @elegir="elegirEstadoGarantia"
+    />
+    <div class="h-px my-1 bg-n-weak" />
+    <ListaOpciones
+      :opciones="listas.garantia_proceso_id"
+      :seleccionado="filtros.garantia_proceso_id"
+      :todos="t('TICKETS.INBOX.WARRANTY_FILTER.ALL_PROCESSES')"
+      :titulo="t('TICKETS.INBOX.WARRANTY_FILTER.PROCESS')"
+      @elegir="elegirProcesoGarantia"
+    />
+  </div>
+  <div v-else-if="clave === 'radicada'" class="flex flex-col gap-1">
+    <ListaOpciones
+      :opciones="atajos"
+      :seleccionado="atajoElegido"
+      @elegir="elegirAtajo"
+    />
+    <div class="h-px my-1 bg-n-weak" />
+    <div class="grid grid-cols-2 gap-2 px-2 pb-1">
+      <label class="flex flex-col gap-1 text-xs text-n-slate-11">
+        {{ t('TICKETS.INBOX.DATES.FROM') }}
+        <input
+          type="date"
+          :value="filtros.radicada_desde"
+          :max="filtros.radicada_hasta || undefined"
+          :class="CLASE_CAMPO"
+          @change="emit('cambiar', { radicada_desde: $event.target.value })"
+        />
+      </label>
+      <label class="flex flex-col gap-1 text-xs text-n-slate-11">
+        {{ t('TICKETS.INBOX.DATES.TO') }}
+        <input
+          type="date"
+          :value="filtros.radicada_hasta"
+          :min="filtros.radicada_desde || undefined"
+          :class="CLASE_CAMPO"
+          @change="emit('cambiar', { radicada_hasta: $event.target.value })"
+        />
+      </label>
+    </div>
+  </div>
+  <ListaOpciones
+    v-else-if="clave === 'assignee_id'"
+    :opciones="responsables"
+    :seleccionado="responsableElegido"
+    :todos="t('TICKETS.INBOX.FILTERS.ALL_ASSIGNEES')"
+    buscador
+    @elegir="elegirResponsable"
+  />
+  <input
+    v-else-if="clave === 'q'"
+    type="search"
+    :value="filtros.q"
+    :placeholder="t('TICKETS.INBOX.FILTERS.SEARCH')"
+    class="w-full"
+    :class="CLASE_CAMPO"
+    @input="emit('cambiar', { q: $event.target.value })"
+  />
+</template>
