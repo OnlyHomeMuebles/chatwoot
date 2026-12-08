@@ -108,47 +108,10 @@ class Api::V1::Accounts::Helic3::PqrController < Api::V1::Accounts::BaseControll
                                      { conversation: :contact })
   end
 
-  # Filtros por columna directa: cada uno se aplica solo si viene el parametro.
-  FILTROS_DIRECTOS = %i[categoria_id tipo_id etapa_id assignee_id].freeze
-
+  # Un solo lugar para filtrar (BAN-05): la tabla, las metricas y Exportar pasan
+  # por aqui, asi que cuentan lo mismo. Los filtros viven en Helic3::Bandeja::Filtros.
   def aplicar_filtros(scope)
-    scope = FILTROS_DIRECTOS.reduce(scope) do |acc, columna|
-      params[columna].present? ? acc.where(columna => params[columna]) : acc
-    end
-    scope = filtrar_por_texto(scope)
-    scope = solo_sin_responder(scope)
-    scope = solo_vencidas(scope)
-    scope = filtrar_por_estado_garantia(scope)
-    scope = filtrar_por_proceso_garantia(scope)
-    filtrar_por_origen(scope)
-  end
-
-  # BAN-03: estado de la garantia, independiente de la etapa de la PQR (una PQR
-  # solucionada puede tener su garantia aun en proceso). El estado sale de
-  # cerrada_at, como en el expediente y en Indicadores. Subconsulta por ticket_id:
-  # no agrega JOIN, asi que no infla los conteos de las metricas.
-  # sin_garantia: las PQR que no abrieron garantia (ticket_id es NOT NULL, asi
-  # que el NOT IN no tropieza con nulos).
-  ESTADOS_GARANTIA = %w[en_proceso finalizada sin_garantia].freeze
-
-  def filtrar_por_estado_garantia(scope)
-    estado = params[:garantia_estado].to_s
-    return scope unless ESTADOS_GARANTIA.include?(estado)
-
-    garantias = Helic3::Garantia.where(account_id: Current.account.id)
-    return scope.where.not(id: garantias.select(:ticket_id)) if estado == 'sin_garantia'
-
-    garantias = estado == 'en_proceso' ? garantias.where(cerrada_at: nil) : garantias.where.not(cerrada_at: nil)
-    scope.where(id: garantias.select(:ticket_id))
-  end
-
-  # BAN-03: el proceso que muestra la columna (proceso_actual, en SQL).
-  def filtrar_por_proceso_garantia(scope)
-    return scope if params[:garantia_proceso_id].blank?
-
-    garantias = Helic3::Garantia.where(account_id: Current.account.id)
-                                .where("#{Helic3::Garantia.sql_proceso_actual} = ?", params[:garantia_proceso_id].to_i)
-    scope.where(id: garantias.select(:ticket_id))
+    Helic3::Bandeja::Filtros.new(account: Current.account, user: Current.user, params: params).aplicar(scope)
   end
 
   # BAN-03: orden por columna desde el encabezado. Lista blanca de expresiones (el
@@ -193,40 +156,6 @@ class Api::V1::Accounts::Helic3::PqrController < Api::V1::Accounts::BaseControll
     direccion = params[:direction].to_s.casecmp('desc').zero? ? 'DESC' : 'ASC'
     clausulas = expresiones.map { |sql| "#{sql} #{direccion} NULLS LAST" }
     scope.order(Arel.sql(clausulas.join(', ')), created_at: :desc, id: :desc)
-  end
-
-  # Tab "Sin responder" (VIS-02): sin sello de respuesta. Columna directa, en SQL.
-  def solo_sin_responder(scope)
-    return scope unless ActiveModel::Type::Boolean.new.cast(params[:sin_responder])
-
-    scope.where(respondida_at: nil)
-  end
-
-  # q busca por nombre del cliente, titulo o numero de radicado (el display_id).
-  # references(:contacts) para que el LEFT JOIN conviva con el includes de arriba.
-  def filtrar_por_texto(scope)
-    return scope if params[:q].blank?
-
-    termino = "%#{params[:q].to_s.strip}%"
-    scope.left_joins(conversation: :contact)
-         .references(:contacts)
-         .where('contacts.name ILIKE :q OR helic3_tickets.title ILIKE :q OR ' \
-                'CAST(helic3_tickets.display_id AS TEXT) ILIKE :q', q: termino)
-  end
-
-  # Vencidas: con plazo pasado y sin responder. Ambas son columnas, se resuelve en SQL.
-  def solo_vencidas(scope)
-    return scope unless ActiveModel::Type::Boolean.new.cast(params[:vencidas])
-
-    scope.where(respondida_at: nil).where('plazo_respuesta_vence_at < ?', Time.current)
-  end
-
-  # Bandeja del Agente IA (BAN-02): solo los expedientes que el agente radico
-  # por su cuenta. Mismo patron de filtro opcional que los de arriba.
-  def filtrar_por_origen(scope)
-    return scope unless params[:origen] == 'agente'
-
-    scope.origen_agente
   end
 
   # Umbrales del semaforo PQR, leidos una sola vez por peticion. Si la cuenta aun
