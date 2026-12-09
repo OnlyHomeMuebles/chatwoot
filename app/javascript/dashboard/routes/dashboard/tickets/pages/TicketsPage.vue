@@ -16,6 +16,7 @@ import MasFiltros from '../components/helic3/MasFiltros.vue';
 import PqrInboxAPI from 'dashboard/api/pqr';
 import {
   columnaDeOrden,
+  estaActivo,
   useFiltrosBandeja,
 } from '../composables/helic3/useFiltrosBandeja';
 import { useOpcionesFiltros } from '../composables/helic3/useOpcionesFiltros';
@@ -189,14 +190,16 @@ const etapaIdPorCodigo = codigo =>
   (catalogos.value.etapas_pqr || []).find(e => e.codigo === codigo)?.id || '';
 
 // BAN-08: la pestaña se deduce de los filtros (que vienen de la URL), no se
-// guarda aparte.
+// guarda aparte. BAN-12: una etapa sin pestaña propia (p. ej. Nuevo) no deja
+// ninguna marcada.
 const TAB_POR_ETAPA = { en_gestion: 'in_review', solucionado: 'answered' };
 const tabActivo = computed(() => {
   if (filtros.sin_responder) return 'unanswered';
+  if (!estaActivo(filtros.etapa_id)) return 'all';
   const etapa = (catalogos.value.etapas_pqr || []).find(
     e => String(e.id) === String(filtros.etapa_id)
   );
-  return TAB_POR_ETAPA[etapa?.codigo] || 'all';
+  return TAB_POR_ETAPA[etapa?.codigo] || null;
 });
 
 const aplicarTab = key => {

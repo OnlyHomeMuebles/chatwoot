@@ -85,6 +85,17 @@ RSpec.describe 'Helic3 Bandeja de PQR: opciones y conteos de los filtros (BAN-07
     expect(conteo(body['centro_operacion'], 'OM NEIVA')).to eq(3)
   end
 
+  it 'ciudades: la misma con y sin tilde es una sola opcion con la suma (BAN-12)' do
+    ficha(radicar, ciudad: 'Jamundí')
+    ficha(radicar, ciudad: 'Jamundí')
+    ficha(radicar, ciudad: 'JAMUNDI')
+
+    body = opciones
+
+    expect(body['ciudad'].pluck('label')).to eq(['Jamundí'])
+    expect(conteo(body['ciudad'], 'Jamundí')).to eq(3)
+  end
+
   it 'las opciones de catalogo son solo las activas, en el orden de su posicion' do
     radicar
     Helic3::Catalogo::MotivoPqr.where(account: account).where.not(id: motivo.id).first.update!(activo: false)
@@ -95,6 +106,45 @@ RSpec.describe 'Helic3 Bandeja de PQR: opciones y conteos de los filtros (BAN-07
     expect(body['motivo_pqr_id'].pluck('value')).to eq(activos.pluck(:id))
     expect(body['motivo_pqr_id'].pluck('label')).to eq(activos.pluck(:nombre))
     expect(conteo(body['motivo_pqr_id'], motivo.id)).to eq(1)
+  end
+
+  describe 'catalogos inactivos (BAN-12)' do
+    it 'una categoria inactiva con casos se sigue ofreciendo con su conteo; sin casos, no' do
+      radicar
+      radicar
+      con_casos = motivo.categoria
+      sin_casos = Helic3::Catalogo::Categoria.where(account: account).where.not(id: con_casos.id).first
+      [con_casos, sin_casos].each { |categoria| categoria.update!(activo: false) }
+
+      body = opciones(motivo_pqr_id: motivo_logistica.id)
+
+      expect(conteo(body['categoria_id'], con_casos.id)).to eq(0)
+      expect(conteo(opciones['categoria_id'], con_casos.id)).to eq(2)
+      expect(body['categoria_id'].pluck('value')).not_to include(sin_casos.id)
+    end
+
+    it 'un detalle tipificado inactivo con casos se sigue ofreciendo; sin casos, no' do
+      con_casos, sin_casos = Helic3::Catalogo::DetalleTipificado.where(account: account).first(2)
+      ficha(radicar, detalle_tipificado_id: con_casos.id)
+      [con_casos, sin_casos].each { |detalle| detalle.update!(activo: false) }
+
+      body = opciones
+
+      expect(conteo(body['detalle_tipificado_id'], con_casos.id)).to eq(1)
+      expect(body['detalle_tipificado_id'].pluck('value')).not_to include(sin_casos.id)
+    end
+
+    it 'un proceso de garantia inactivo con casos se sigue ofreciendo; sin casos, no' do
+      con_casos, sin_casos = Helic3::Catalogo::ProcesoGarantia.where(account: account).first(2)
+      garantia = Helic3::Garantia.create!(account: account, ticket: radicar)
+      garantia.items.create!(account: account, producto_nombre: 'Puerta').avanzar_a!(con_casos)
+      [con_casos, sin_casos].each { |proceso| proceso.update!(activo: false) }
+
+      body = opciones
+
+      expect(conteo(body['garantia_proceso_id'], con_casos.id)).to eq(1)
+      expect(body['garantia_proceso_id'].pluck('value')).not_to include(sin_casos.id)
+    end
   end
 
   it 'listas fijas: cada opcion cuenta con la misma regla del filtro' do

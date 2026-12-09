@@ -83,7 +83,7 @@ export function useRotulosFiltros({
   usuarioId,
   umbralAmarillo = ref(null),
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
 
   // «Vence pronto» dice hasta cuantos dias habiles, si la cuenta tiene el umbral.
   const rotuloFijo = (clave, valor) => {
@@ -161,13 +161,21 @@ export function useRotulosFiltros({
       )?.count ?? null
   );
 
+  // BAN-12: en el idioma de la cuenta, no del navegador. Chatwoot usa pt_BR;
+  // Intl pide pt-BR.
   const formatoFecha = valor =>
-    new Date(`${valor}T00:00:00`).toLocaleDateString(undefined, {
-      day: 'numeric',
-      month: 'short',
-    });
+    new Date(`${valor}T00:00:00`).toLocaleDateString(
+      locale.value.replace('_', '-'),
+      { day: 'numeric', month: 'short' }
+    );
 
-  const textoRango = (desde, hasta) => {
+  const textoRango = (desdeCrudo, hastaCrudo) => {
+    // Un rango al revés se muestra al derecho, como lo aplica el backend (BAN-12).
+    // Las fechas son AAAA-MM-DD: compararlas como texto las ordena bien.
+    const [desde, hasta] =
+      desdeCrudo && hastaCrudo && desdeCrudo > hastaCrudo
+        ? [hastaCrudo, desdeCrudo]
+        : [desdeCrudo, hastaCrudo];
     const atajo = atajosFecha().find(
       a => a.desde === desde && a.hasta === hasta
     );

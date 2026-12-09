@@ -142,7 +142,11 @@ class Api::V1::Accounts::Helic3::PqrController < Api::V1::Accounts::BaseControll
 
   def ordenes_por_columna
     {
-      'cliente' => ['LOWER(COALESCE((SELECT contacts.name FROM conversations ' \
+      # BAN-12: el nombre de la ficha; si falta, el del contacto; si falta, el titulo.
+      'cliente' => ['LOWER(COALESCE(' \
+                    "(SELECT NULLIF(BTRIM(h3_d.cliente_nombre), '') FROM helic3_ticket_datos h3_d " \
+                    'WHERE h3_d.ticket_id = helic3_tickets.id), ' \
+                    '(SELECT contacts.name FROM conversations ' \
                     'INNER JOIN contacts ON contacts.id = conversations.contact_id ' \
                     'WHERE conversations.id = helic3_tickets.conversation_id), helic3_tickets.title))'],
       'radicado' => ['helic3_tickets.display_id'],

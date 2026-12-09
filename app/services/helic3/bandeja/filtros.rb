@@ -34,12 +34,6 @@ class Helic3::Bandeja::Filtros
   }.freeze
   CANAL_MANUAL = 'manual'
 
-  # Ciudad y centro de operación son texto libre: se comparan sin distinguir
-  # mayúsculas ni espacios de más. BAN-07 agrupa las opciones con la misma regla.
-  def self.texto_normalizado(columna)
-    "LOWER(BTRIM(REGEXP_REPLACE(helic3_ticket_datos.#{columna}, '\\s+', ' ', 'g')))"
-  end
-
   # Cada filtro, por la clave con la que BAN-07 lo excluye al contar sus opciones.
   FILTROS = %i[
     categoria_id tipo_id etapa_id motivo_pqr_id detalle_tipificado_id assignee_id mine q sin_responder
@@ -101,20 +95,24 @@ class Helic3::Bandeja::Filtros
     lista.empty? ? scope : por_datos(scope, datos.where(detalle_tipificado_id: lista))
   end
 
-  # q busca por nombre del cliente, titulo, numero de radicado (el display_id) y
-  # por la cedula o el numero de factura de la ficha del caso (lo que promete el
-  # buscador de la bandeja). references(:contacts) para que el LEFT JOIN conviva
-  # con el includes de la tabla.
+  # q busca por nombre del cliente (ficha o contacto), titulo, numero de radicado
+  # (el display_id) y por la cedula o el numero de factura de la ficha. Nombres y
+  # titulo sin distinguir tildes (BAN-12); cedula, factura y radicado tal cual.
+  # references(:contacts) para que el LEFT JOIN conviva con el includes de la tabla.
   def filtrar_q(scope)
     termino = @parametros.texto(:q)
     return scope if termino.nil?
 
     patron = contiene(termino)
-    en_ficha = datos.where('cedula ILIKE :q OR factura_numero ILIKE :q', q: patron).select(:ticket_id)
+    nombre = contiene(Helic3::Bandeja::Texto.sin_tildes(termino))
+    en_ficha = datos.where("cedula ILIKE :q OR factura_numero ILIKE :q OR #{Helic3::Bandeja::Texto.sql_sin_tildes('cliente_nombre')} LIKE :n",
+                           q: patron, n: nombre).select(:ticket_id)
     scope.left_joins(conversation: :contact)
          .references(:contacts)
-         .where('contacts.name ILIKE :q OR helic3_tickets.title ILIKE :q OR ' \
-                "CAST(helic3_tickets.display_id AS TEXT) ILIKE :q OR helic3_tickets.id IN (#{en_ficha.to_sql})", q: patron)
+         .where("#{Helic3::Bandeja::Texto.sql_sin_tildes('contacts.name')} LIKE :n OR " \
+                "#{Helic3::Bandeja::Texto.sql_sin_tildes('helic3_tickets.title')} LIKE :n OR " \
+                "CAST(helic3_tickets.display_id AS TEXT) ILIKE :q OR helic3_tickets.id IN (#{en_ficha.to_sql})",
+                q: patron, n: nombre)
   end
 
   # --- personas --------------------------------------------------------------
@@ -157,8 +155,10 @@ class Helic3::Bandeja::Filtros
     end
   end
 
-  # Ambos extremos incluidos, por días de America/Bogota.
+  # Ambos extremos incluidos, por días de America/Bogota. Un rango al revés se lee
+  # al derecho (BAN-12).
   def rango_en_zona(scope, columna, desde, hasta)
+    desde, hasta = al_derecho(desde, hasta)
     scope = scope.where(columna => desde.in_time_zone(ZONA)..) if desde
     scope = scope.where(columna => ...(hasta + 1).in_time_zone(ZONA)) if hasta
     scope
@@ -200,19 +200,14 @@ class Helic3::Bandeja::Filtros
 
   # --- ubicación y compra ----------------------------------------------------
 
-  def filtrar_ciudad(scope)
-    filtrar_texto_exacto(scope, :ciudad, :ciudad)
-  end
+  # Texto libre de la ficha: exacto, sin tildes, mayúsculas ni espacios de más (BAN-12).
+  { ciudad: :ciudad, centro_operacion: :centro_operacion_nombre }.each do |clave, columna|
+    define_method(:"filtrar_#{clave}") do |scope|
+      lista = @parametros.valores(clave).map { |valor| Helic3::Bandeja::Texto.sin_tildes(valor.squish) }
+      return scope if lista.empty?
 
-  def filtrar_centro_operacion(scope)
-    filtrar_texto_exacto(scope, :centro_operacion, :centro_operacion_nombre)
-  end
-
-  def filtrar_texto_exacto(scope, clave, columna)
-    lista = @parametros.valores(clave).map { |valor| valor.squish.downcase }
-    return scope if lista.empty?
-
-    por_datos(scope, datos.where("#{self.class.texto_normalizado(columna)} IN (?)", lista))
+      por_datos(scope, datos.where("#{Helic3::Bandeja::Texto.ficha_normalizada(columna)} IN (?)", lista))
+    end
   end
 
   def filtrar_factura(scope)
@@ -232,14 +227,18 @@ class Helic3::Bandeja::Filtros
   end
 
   def filtrar_compra(scope)
-    desde = @parametros.fecha(:compra_desde)
-    hasta = @parametros.fecha(:compra_hasta)
+    desde, hasta = al_derecho(@parametros.fecha(:compra_desde), @parametros.fecha(:compra_hasta))
     return scope unless desde || hasta
 
     compra = datos
     compra = compra.where(factura_fecha: desde..) if desde
     compra = compra.where(factura_fecha: ..hasta) if hasta
     por_datos(scope, compra)
+  end
+
+  # BAN-12: Desde posterior a Hasta se intercambian, como lo muestra la etiqueta.
+  def al_derecho(desde, hasta)
+    desde && hasta && desde > hasta ? [hasta, desde] : [desde, hasta]
   end
 
   def contiene(termino)

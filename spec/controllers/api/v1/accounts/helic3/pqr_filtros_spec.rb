@@ -193,6 +193,17 @@ RSpec.describe 'Helic3 Bandeja de PQR: filtros nuevos (BAN-05)', type: :request 
       get_pqr(vence_hasta: '2026-12-09')
       expect(ids).to eq([antes.id])
     end
+
+    it 'vence_desde posterior a vence_hasta se lee al derecho (BAN-12)' do
+      zona = Time.find_zone!('America/Bogota')
+      vence = ->(hora) { radicar.tap { |t| t.update!(plazo_respuesta_vence_at: hora) } }
+      dentro = vence.call(zona.local(2026, 12, 5, 12))
+      vence.call(zona.local(2026, 12, 20, 12))
+
+      get_pqr(vence_desde: '2026-12-15', vence_hasta: '2026-11-30')
+
+      expect(ids).to eq([dentro.id])
+    end
   end
 
   describe 'ubicacion y compra' do
@@ -230,6 +241,35 @@ RSpec.describe 'Helic3 Bandeja de PQR: filtros nuevos (BAN-05)', type: :request 
       expect(ids).to contain_exactly(por_cedula.id, por_factura.id)
     end
 
+    it 'ciudad=JAMUNDI trae también los casos escritos con tilde (BAN-12)' do
+      con_tilde = ficha(radicar, ciudad: 'Jamundí')
+      sin_tilde = ficha(radicar, ciudad: 'JAMUNDI')
+      ficha(radicar, ciudad: 'Cali')
+
+      get_pqr(ciudad: 'JAMUNDI')
+
+      expect(ids).to contain_exactly(con_tilde.id, sin_tilde.id)
+    end
+
+    it 'q: el nombre y el titulo sin distinguir tildes (BAN-12)' do
+      maria = radicar(titulo: 'Garantía #3508 – MARÍA DE LA HOZ')
+      radicar(titulo: 'Garantía #3509 – MARIO DE LA CRUZ')
+
+      get_pqr(q: 'maria de la hoz')
+
+      expect(ids).to eq([maria.id])
+    end
+
+    it 'q: por el nombre del cliente de la ficha aunque el titulo no lo diga (BAN-12)' do
+      andres = ficha(radicar(titulo: 'Garantía #1159'), cliente_nombre: 'ANDRÉS BARELA')
+      ficha(radicar(titulo: 'Garantía #1160'), cliente_nombre: 'Zoila Pérez')
+      ajeno(cliente_nombre: 'Andres Barela')
+
+      get_pqr(q: 'andres barela')
+
+      expect(ids).to eq([andres.id])
+    end
+
     it 'factura: contiene el texto, sin comodines del usuario' do
       con_factura = ficha(radicar, factura_numero: 'FV-1001')
       ficha(radicar, factura_numero: 'FV-2002')
@@ -262,6 +302,15 @@ RSpec.describe 'Helic3 Bandeja de PQR: filtros nuevos (BAN-05)', type: :request 
       get_pqr(compra_desde: '2026-01-01', compra_hasta: '2026-02-28')
 
       expect(ids).to contain_exactly(enero.id, febrero.id)
+    end
+
+    it 'compra_desde posterior a compra_hasta se lee al derecho (BAN-12)' do
+      enero = ficha(radicar, factura_fecha: Date.new(2026, 1, 15))
+      ficha(radicar, factura_fecha: Date.new(2026, 3, 1))
+
+      get_pqr(compra_desde: '2026-02-28', compra_hasta: '2026-01-01')
+
+      expect(ids).to eq([enero.id])
     end
   end
 
