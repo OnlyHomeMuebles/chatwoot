@@ -193,6 +193,17 @@ RSpec.describe 'Helic3 Bandeja de PQR: filtros nuevos (BAN-05)', type: :request 
       get_pqr(vence_hasta: '2026-12-09')
       expect(ids).to eq([antes.id])
     end
+
+    it 'vence_desde posterior a vence_hasta se lee al derecho (BAN-12)' do
+      zona = Time.find_zone!('America/Bogota')
+      vence = ->(hora) { radicar.tap { |t| t.update!(plazo_respuesta_vence_at: hora) } }
+      dentro = vence.call(zona.local(2026, 12, 5, 12))
+      vence.call(zona.local(2026, 12, 20, 12))
+
+      get_pqr(vence_desde: '2026-12-15', vence_hasta: '2026-11-30')
+
+      expect(ids).to eq([dentro.id])
+    end
   end
 
   describe 'ubicacion y compra' do
@@ -291,6 +302,15 @@ RSpec.describe 'Helic3 Bandeja de PQR: filtros nuevos (BAN-05)', type: :request 
       get_pqr(compra_desde: '2026-01-01', compra_hasta: '2026-02-28')
 
       expect(ids).to contain_exactly(enero.id, febrero.id)
+    end
+
+    it 'compra_desde posterior a compra_hasta se lee al derecho (BAN-12)' do
+      enero = ficha(radicar, factura_fecha: Date.new(2026, 1, 15))
+      ficha(radicar, factura_fecha: Date.new(2026, 3, 1))
+
+      get_pqr(compra_desde: '2026-02-28', compra_hasta: '2026-01-01')
+
+      expect(ids).to eq([enero.id])
     end
   end
 

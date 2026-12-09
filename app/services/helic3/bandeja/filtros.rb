@@ -155,8 +155,10 @@ class Helic3::Bandeja::Filtros
     end
   end
 
-  # Ambos extremos incluidos, por días de America/Bogota.
+  # Ambos extremos incluidos, por días de America/Bogota. Un rango al revés se lee
+  # al derecho (BAN-12).
   def rango_en_zona(scope, columna, desde, hasta)
+    desde, hasta = al_derecho(desde, hasta)
     scope = scope.where(columna => desde.in_time_zone(ZONA)..) if desde
     scope = scope.where(columna => ...(hasta + 1).in_time_zone(ZONA)) if hasta
     scope
@@ -225,14 +227,18 @@ class Helic3::Bandeja::Filtros
   end
 
   def filtrar_compra(scope)
-    desde = @parametros.fecha(:compra_desde)
-    hasta = @parametros.fecha(:compra_hasta)
+    desde, hasta = al_derecho(@parametros.fecha(:compra_desde), @parametros.fecha(:compra_hasta))
     return scope unless desde || hasta
 
     compra = datos
     compra = compra.where(factura_fecha: desde..) if desde
     compra = compra.where(factura_fecha: ..hasta) if hasta
     por_datos(scope, compra)
+  end
+
+  # BAN-12: Desde posterior a Hasta se intercambian, como lo muestra la etiqueta.
+  def al_derecho(desde, hasta)
+    desde && hasta && desde > hasta ? [hasta, desde] : [desde, hasta]
   end
 
   def contiene(termino)
