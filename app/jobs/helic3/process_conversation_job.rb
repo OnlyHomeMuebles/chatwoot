@@ -136,6 +136,9 @@ class Helic3::ProcessConversationJob < ApplicationJob
     # de llamar. El texto leido viaja en el state y PqrsAgent lo inyecta en el prompt (camino :bd
     # incluido, ver RunnerService#instrucciones_pqrs).
     @texto_imagenes = Helic3::Agents::LectorDeImagenes.leer(imagenes)
+    # Solo cuando hay imagenes: si el OCR de respaldo no esta instalado, PqrsAgent da un mensaje
+    # honesto en vez de decir que la foto "no tenia texto legible", que seria falso (AGT-09).
+    @ocr_disponible = Helic3::Agents::LectorDeImagenes.disponible? if imagenes.present?
 
     entrada = { content: content, imagenes: imagenes, hay_adjuntos: hay_adjuntos }
     reply = generate_reply(@client, memory, conversation_id, entrada)
@@ -290,7 +293,7 @@ class Helic3::ProcessConversationJob < ApplicationJob
       context[:account_id] = @account_id
       context[:state] = { conversation_id: conversation_id, chatwoot_client: client,
                           consentimiento_datos_at: @consentimiento_datos_at, imagenes: entrada[:imagenes],
-                          texto_imagenes: @texto_imagenes }
+                          texto_imagenes: @texto_imagenes, ocr_disponible: @ocr_disponible }
       # se conserva el runner de E4 (por cuenta/bandeja: respeta la bandera agentes_desde_bd)
       result = @runner_service.run(mensaje, context: context)
       return result if result.output.to_s.strip.present?

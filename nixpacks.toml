@@ -30,7 +30,9 @@ NODE_OPTIONS = "--max-old-space-size=4096"
 
 # FMT-01: LibreOffice headless convierte los .docx de Karen a PDF (Helic3::Formatos::Conversor).
 # Las fuentes dan las metricas de Calibri/Cambria/Arial/Times para que el PDF salga como en Word.
-# Si choca con AGT-09 (tesseract) en la misma lista al integrar, se queda la union.
+# AGT-09: tesseract-ocr (+ spa) es el respaldo OCR del lector de imagenes cuando la vision
+# falla, y libvips-tools (vipsthumbnail) normaliza las fotos HEIC antes de leerlas. Debe
+# quedar en sync con railpack.json (Dokploy construye con railpack).
 [phases.setup]
 aptPkgs = [
   "...",
@@ -38,6 +40,9 @@ aptPkgs = [
   "fonts-crosextra-carlito",
   "fonts-crosextra-caladea",
   "fonts-liberation",
+  "tesseract-ocr",
+  "tesseract-ocr-spa",
+  "libvips-tools",
 ]
 
 [start]

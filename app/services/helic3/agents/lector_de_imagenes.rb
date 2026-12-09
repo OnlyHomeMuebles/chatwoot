@@ -2,6 +2,7 @@
 
 require 'open3'
 require 'timeout'
+require 'tempfile'
 
 # AGT-08: lee el texto de las fotos que el cliente adjunta, con el binario local
 # `tesseract`, invocado DIRECTAMENTE por Open3 (sin gema).
@@ -44,6 +45,16 @@ class Helic3::Agents::LectorDeImagenes
   # tesseract, aqui Timeout.timeout SI interrumpe la operacion (es una llamada de red en
   # Ruby, no un proceso externo), y al vencer cae al OCR por el mismo rescue de leer_con_vision.
   TIMEOUT_VISION = 25
+  # Chequeo de que el OCR de respaldo esta instalado (tesseract --list-langs). Rapido:
+  # ENOENT responde al instante; solo paga el timeout si de verdad se cuelga.
+  TIMEOUT_DISPONIBLE = 5
+  # AGT-09: tesseract/leptonica no decodifican HEIC/HEIF (formato por defecto del iPhone).
+  # Se normalizan a PNG con vipsthumbnail (libvips-tools) ANTES de leer, acotando el lado a
+  # LADO_MAXIMO_NORMALIZAR: reduce antes de escribir (una foto de 48MP no trabaja de mas) y el
+  # proceso SI se puede matar con SIGKILL si se cuelga (ver correr_con_timeout).
+  TIMEOUT_NORMALIZAR = 10
+  LADO_MAXIMO_NORMALIZAR = 4000
+  FORMATOS_SIN_SOPORTE_DIRECTO = %w[image/heic image/heif image/heic-sequence image/heif-sequence].freeze
   # Instruccion para el modelo de vision (cuando esta configurado). Texto plano, sin inventar.
   PROMPT_VISION = <<~TXT
     Eres el lector de evidencias de atencion al cliente de Only Home. Mira la imagen y responde en
@@ -72,25 +83,56 @@ class Helic3::Agents::LectorDeImagenes
     new.leer(urls)
   end
 
-  # Corre `tesseract <archivo> stdout -l <IDIOMA>` por Open3 y devuelve el texto.
-  # Si el proceso excede TIMEOUT_OCR, se MATA con SIGKILL (a diferencia de
-  # Timeout.timeout, que no mata el shell-out) y se levanta Timeout::Error para que
-  # el rescue de leer_texto_seguro lo registre sin tumbar el job. La stderr de
-  # tesseract (avisos de resolucion, etc.) se descarta para no ensuciar el log.
+  # AGT-09: el OCR de respaldo (tesseract) se instala por railpack/nixpacks. Si un despliegue se
+  # queda sin el paquete, cada lectura fallaria en silencio y el agente le diria al cliente que la
+  # foto no tenia texto legible, lo cual seria falso. disponible? lo chequea para que el consumidor
+  # (PqrsAgent) de un mensaje honesto. Solo se memoiza el `true`: un `false` puede ser transitorio
+  # (timeout con el worker cargado), y memoizarlo apagaria el OCR hasta el proximo reinicio.
+  def self.disponible?
+    return true if @disponible
+
+    @disponible = idioma_instalado?
+  end
+
+  def self.idioma_instalado?
+    salida = correr_con_timeout('tesseract', '--list-langs', timeout: TIMEOUT_DISPONIBLE, combinar_stderr: true)
+    salida.lines.map(&:strip).include?(IDIOMA)
+  rescue StandardError
+    false
+  end
+  private_class_method :idioma_instalado?
+
+  # Corre `tesseract <archivo> stdout -l <IDIOMA>` y devuelve el texto; la stderr se descarta.
   def self.ocr(ruta)
-    Open3.popen2('tesseract', ruta, 'stdout', '-l', IDIOMA, err: File::NULL) do |entrada, salida, hilo|
+    correr_con_timeout('tesseract', ruta, 'stdout', '-l', IDIOMA, timeout: TIMEOUT_OCR).strip
+  end
+
+  # Reescribe ruta_original como PNG en ruta_destino, con el lado acotado a LADO_MAXIMO_NORMALIZAR.
+  # vipsthumbnail (libvips-tools) decodifica HEIC/HEIF, que tesseract no entiende.
+  def self.normalizar(ruta_original, ruta_destino)
+    lado = "#{LADO_MAXIMO_NORMALIZAR}x#{LADO_MAXIMO_NORMALIZAR}"
+    correr_con_timeout('vipsthumbnail', ruta_original, '-s', lado, '-o', ruta_destino, timeout: TIMEOUT_NORMALIZAR)
+  end
+
+  # Corre un binario externo con el pid vivo para matarlo con SIGKILL si se cuelga mas del timeout
+  # (Timeout.timeout por si solo NO mata el proceso externo: seguiria consumiendo CPU del worker).
+  # La comparten ocr, idioma_instalado? y normalizar.
+  def self.correr_con_timeout(*comando, timeout:, combinar_stderr: false)
+    err = combinar_stderr ? %i[child out] : File::NULL
+    Open3.popen2(*comando, err: err) do |entrada, salida, hilo|
       entrada.close
-      # se lee en un hilo aparte para no bloquear si tesseract llena el buffer del pipe
+      # se lee en un hilo aparte para no bloquear si el comando llena el buffer del pipe
       lector = Thread.new { salida.read }
-      if hilo.join(TIMEOUT_OCR)
-        lector.value.to_s.strip
+      if hilo.join(timeout)
+        lector.value.to_s
       else
         Process.kill('KILL', hilo.pid)
         lector.kill
-        raise Timeout::Error, "tesseract excedio el limite de #{TIMEOUT_OCR}s"
+        raise Timeout::Error, "#{comando.first} excedio el limite de #{timeout}s"
       end
     end
   end
+  private_class_method :correr_con_timeout
 
   # nil si no hay imagenes, o si ninguna trae texto legible; el texto unido
   # (varias imagenes, separadas) si encuentra algo. Una imagen que falla
@@ -143,11 +185,30 @@ class Helic3::Agents::LectorDeImagenes
   def leer_texto(url)
     modelo = Helic3::Agents::LlmRuntime.modelo_vision
     SafeFetch.fetch(url, allowed_content_type_prefixes: ['image/'], read_timeout: TIMEOUT_DESCARGA) do |archivo|
-      if modelo.present?
-        leer_con_vision(archivo.tempfile.path, modelo)
-      else
-        self.class.ocr(archivo.tempfile.path)
+      con_formato_legible(archivo) do |ruta|
+        if modelo.present?
+          leer_con_vision(ruta, modelo)
+        else
+          self.class.ocr(ruta)
+        end
       end
+    end
+  end
+
+  # HEIC/HEIF (el formato por defecto del iPhone) no los entienden ni tesseract ni, de forma
+  # fiable, el modelo de vision; se normalizan a PNG con vipsthumbnail ANTES de elegir camino,
+  # para que sirva igual a la vision y al OCR. Un formato ya soportado se usa tal cual. El
+  # Tempfile se mantiene vivo durante toda la lectura: si solo se devolviera la ruta, el GC
+  # podria borrarlo (via el finalizer de Tempfile) mientras todavia se esta leyendo.
+  def con_formato_legible(archivo)
+    return yield(archivo.tempfile.path) unless FORMATOS_SIN_SOPORTE_DIRECTO.include?(archivo.content_type)
+
+    convertido = Tempfile.new(['helic3-ocr-normalizado', '.png'])
+    begin
+      self.class.normalizar(archivo.tempfile.path, convertido.path)
+      yield convertido.path
+    ensure
+      convertido.close!
     end
   end
 

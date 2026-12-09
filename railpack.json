@@ -15,7 +15,10 @@
       "libreoffice-writer-nogui",
       "fonts-crosextra-carlito",
       "fonts-crosextra-caladea",
-      "fonts-liberation"
+      "fonts-liberation",
+      "tesseract-ocr",
+      "tesseract-ocr-spa",
+      "libvips-tools"
     ],
     "startCommand": "bash deployment/start.sh"
   }

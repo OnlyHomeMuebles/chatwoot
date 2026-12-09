@@ -75,6 +75,17 @@ RSpec.describe Helic3::Agents::PqrsAgent do
       expect(prompt).to match(/no se encontró texto legible/i)
     end
 
+    it 'da un mensaje honesto (no "sin texto") cuando el OCR de respaldo esta caido (AGT-09)' do
+      prompt = agent.get_system_prompt(
+        Agents::RunContext.new({ state: { imagenes: ['https://cdn.chatwoot.test/factura.jpg'],
+                                          texto_imagenes: nil, ocr_disponible: false } })
+      )
+
+      expect(prompt).to match(/no se pudo leer automáticamente/i)
+      expect(prompt).to match(/número de factura/i)
+      expect(prompt).not_to match(/no se encontró texto legible/i)
+    end
+
     it 'no menciona fotos si no llego ninguna imagen' do
       prompt = agent.get_system_prompt(Agents::RunContext.new({ state: {} }))
 

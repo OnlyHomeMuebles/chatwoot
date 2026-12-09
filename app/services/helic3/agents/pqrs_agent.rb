@@ -176,13 +176,18 @@ class Helic3::Agents::PqrsAgent
   # AGT-08: el texto de la foto ya se leyó (OCR determinista, ver LectorDeImagenes) antes de
   # correr el agente — nunca se le pide al modelo que "llame" a nada para verlo.
   def self.linea_de_imagen(state)
-    if state[:texto_imagenes].present?
-      ["- Texto leído automáticamente de la foto que el cliente adjuntó (OCR): #{state[:texto_imagenes]}"]
-    elsif state[:imagenes].present?
+    return ["- Texto leído automáticamente de la foto que el cliente adjuntó (OCR): #{state[:texto_imagenes]}"] if state[:texto_imagenes].present?
+    return [] if state[:imagenes].blank?
+
+    if state[:ocr_disponible] == false
+      # AGT-09: la lectura automática está caída (problema nuestro, no de la foto). Mensaje honesto
+      # en vez de "no tenía texto legible", que sería falso y haría que el cliente no insista.
+      ['- El cliente adjuntó una foto, pero ahora mismo no se pudo leer automáticamente ' \
+       '(problema técnico nuestro, no de la foto). Si era la factura, pídele el número de ' \
+       'factura u orden directamente por el chat.']
+    else
       ['- El cliente adjuntó una foto, pero no se encontró texto legible en ella ' \
        '(puede ser del producto, no de un documento).']
-    else
-      []
     end
   end
 
