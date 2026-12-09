@@ -88,10 +88,10 @@ class Helic3::Bandeja::OpcionesFiltros
   end
 
   # Texto libre de la ficha: las opciones son los valores distintos de la cuenta,
-  # agrupados sin distinguir mayúsculas ni espacios de más (como los compara el
-  # filtro). Se muestra la forma más usada; en empate, la primera alfabética.
+  # agrupados sin distinguir tildes, mayúsculas ni espacios de más (como los
+  # compara el filtro). Se muestra la forma más usada; en empate, la primera alfabética.
   def texto_libre(clave, columna)
-    normalizado = Helic3::Bandeja::Filtros.texto_normalizado(columna)
+    normalizado = Helic3::Bandeja::Texto.ficha_normalizada(columna)
     escrito = "BTRIM(REGEXP_REPLACE(#{columna}, '\\s+', ' ', 'g'))"
     conteos = fichas_de(sin(clave)).group(Arel.sql(normalizado)).count
     fichas_de(tickets).where("#{normalizado} <> ''")

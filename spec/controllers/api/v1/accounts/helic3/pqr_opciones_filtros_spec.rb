@@ -85,6 +85,17 @@ RSpec.describe 'Helic3 Bandeja de PQR: opciones y conteos de los filtros (BAN-07
     expect(conteo(body['centro_operacion'], 'OM NEIVA')).to eq(3)
   end
 
+  it 'ciudades: la misma con y sin tilde es una sola opcion con la suma (BAN-12)' do
+    ficha(radicar, ciudad: 'Jamundí')
+    ficha(radicar, ciudad: 'Jamundí')
+    ficha(radicar, ciudad: 'JAMUNDI')
+
+    body = opciones
+
+    expect(body['ciudad'].pluck('label')).to eq(['Jamundí'])
+    expect(conteo(body['ciudad'], 'Jamundí')).to eq(3)
+  end
+
   it 'las opciones de catalogo son solo las activas, en el orden de su posicion' do
     radicar
     Helic3::Catalogo::MotivoPqr.where(account: account).where.not(id: motivo.id).first.update!(activo: false)
