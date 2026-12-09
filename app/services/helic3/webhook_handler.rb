@@ -6,6 +6,9 @@
 # the message id.
 class Helic3::WebhookHandler
   IDEMPOTENCY_TTL = 1.hour.to_i
+  # AGT-09: un HEIC/HEIF enviado como documento (WhatsApp lo marca file_type: file) tambien es una
+  # foto para el lector de imagenes; el resto de documentos (PDF, audio, video) no.
+  TIPOS_IMAGEN_COMO_DOCUMENTO = %w[image/heic image/heif].freeze
 
   def initialize(payload)
     @payload = payload.to_h.with_indifferent_access
@@ -84,7 +87,10 @@ class Helic3::WebhookHandler
   # audio o un PDF no le sirven de nada al OCR.
   def imagenes
     Array(@payload[:attachments]).filter_map do |adjunto|
-      adjunto[:data_url] if adjunto[:file_type].to_s == 'image' && adjunto[:data_url].present?
+      next if adjunto[:data_url].blank?
+
+      adjunto[:data_url] if adjunto[:file_type].to_s == 'image' ||
+                            TIPOS_IMAGEN_COMO_DOCUMENTO.include?(adjunto[:content_type].to_s)
     end
   end
 

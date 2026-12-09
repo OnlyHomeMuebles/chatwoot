@@ -110,5 +110,29 @@ RSpec.describe Helic3::WebhookHandler do
         .to have_enqueued_job(Helic3::ProcessConversationJob)
         .with(account_id: 1, conversation_id: 7, content: '', imagenes: [], hay_adjuntos: true)
     end
+
+    # AGT-09: un HEIC/HEIF enviado como DOCUMENTO entra con file_type 'file' (WhatsApp lo marca
+    # asi), pero sigue siendo una foto para el lector. Se deja pasar por su content_type.
+    it 'un HEIC enviado como documento (file_type file) entra como imagen para el lector' do
+      heic_doc = incoming_payload.merge(
+        content: '',
+        attachments: [{ file_type: 'file', content_type: 'image/heic', data_url: 'https://x.test/foto.heic' }]
+      )
+
+      expect { described_class.new(heic_doc).process }
+        .to have_enqueued_job(Helic3::ProcessConversationJob)
+        .with(account_id: 1, conversation_id: 7, content: '', imagenes: ['https://x.test/foto.heic'], hay_adjuntos: true)
+    end
+
+    it 'un PDF enviado como documento NO entra como imagen' do
+      pdf_doc = incoming_payload.merge(
+        content: '',
+        attachments: [{ file_type: 'file', content_type: 'application/pdf', data_url: 'https://x.test/factura.pdf' }]
+      )
+
+      expect { described_class.new(pdf_doc).process }
+        .to have_enqueued_job(Helic3::ProcessConversationJob)
+        .with(account_id: 1, conversation_id: 7, content: '', imagenes: [], hay_adjuntos: true)
+    end
   end
 end
