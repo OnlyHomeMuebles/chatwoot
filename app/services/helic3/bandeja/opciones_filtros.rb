@@ -56,23 +56,33 @@ class Helic3::Bandeja::OpcionesFiltros
     { value: value, label: label, count: conteos.fetch(value, 0) }
   end
 
-  # Registros activos del catálogo, en el orden de su posición.
+  # Registros activos del catálogo más los inactivos que todavía tienen casos en
+  # la cuenta (BAN-12): desactivar un valor en Parámetros lo quita al radicar, no
+  # del filtro. En uso se mide sin filtros, para que las opciones no aparezcan y
+  # desaparezcan al filtrar. Orden: posición del catálogo.
   def catalogo(clave, modelo)
     conteos = sin(clave).group(clave).count
-    modelo.where(account_id: @account.id).activos.map { |registro| opcion(registro.id, registro.nombre, conteos) }
+    en_uso = tickets.where.not(clave => nil).select(clave)
+    visibles(modelo, en_uso).map { |registro| opcion(registro.id, registro.nombre, conteos) }
   end
 
   def detalles
     conteos = fichas_de(sin(:detalle_tipificado_id)).group(:detalle_tipificado_id).count
-    Helic3::Catalogo::DetalleTipificado.where(account_id: @account.id).activos
-                                       .map { |detalle| opcion(detalle.id, detalle.nombre, conteos) }
+    en_uso = Helic3::TicketDato.where(account_id: @account.id).where.not(detalle_tipificado_id: nil)
+                               .select(:detalle_tipificado_id)
+    visibles(Helic3::Catalogo::DetalleTipificado, en_uso).map { |detalle| opcion(detalle.id, detalle.nombre, conteos) }
   end
 
   def procesos_garantia
     garantias = Helic3::Garantia.where(account_id: @account.id, ticket_id: sin(:garantia_proceso_id).select(:id))
     conteos = garantias.group(Arel.sql(Helic3::Garantia.sql_proceso_actual)).count
-    Helic3::Catalogo::ProcesoGarantia.where(account_id: @account.id).activos
-                                     .map { |proceso| opcion(proceso.id, proceso.nombre, conteos) }
+    en_uso = Helic3::Garantia.where(account_id: @account.id).select(Arel.sql(Helic3::Garantia.sql_proceso_actual))
+    visibles(Helic3::Catalogo::ProcesoGarantia, en_uso).map { |proceso| opcion(proceso.id, proceso.nombre, conteos) }
+  end
+
+  def visibles(modelo, en_uso)
+    base = modelo.where(account_id: @account.id)
+    base.where(activo: true).or(base.where(id: en_uso)).order(:posicion)
   end
 
   # Sin asignar primero y luego los agentes de la cuenta por nombre.
