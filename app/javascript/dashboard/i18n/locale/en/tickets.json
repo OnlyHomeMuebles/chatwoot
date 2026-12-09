@@ -181,19 +181,40 @@
       "PENDING": "Pending",
       "COUNT": "{shown} of {total}",
       "FILTERS": {
-        "SEARCH": "Search by client or case number",
+        "SEARCH": "Client, ID number, case number or invoice",
         "ALL_CATEGORIES": "All categories",
         "ALL_TYPES": "All types",
         "ALL_STAGES": "All stages",
         "ALL_ASSIGNEES": "All assignees",
-        "OVERDUE": "Overdue only",
-        "LABEL": "Filter",
         "CATEGORY": "Category",
         "TYPE": "Type",
         "WARRANTY": "Warranty",
         "ASSIGNEE": "Assignee",
-        "CLEAR": "Clear filters",
-        "REMOVE": "Remove {filter} filter"
+        "REMOVE": "Remove {filter} filter",
+        "MOTIVE": "Reason",
+        "DETAIL": "Typified detail",
+        "STAGE": "PQR stage",
+        "WARRANTY_PROCESS": "Warranty process",
+        "DEADLINE": "Due date",
+        "FILED_DATE": "Filing date",
+        "CITY": "City",
+        "OPERATION_CENTER": "Operation center",
+        "CHANNEL": "Channel",
+        "CREATED_BY": "Created by",
+        "PURCHASE_DATE": "Purchase date",
+        "COVERAGE": "Warranty coverage",
+        "INVOICE": "Invoice",
+        "PRODUCT": "Product",
+        "SEARCH_TAG": "Search",
+        "UNASSIGNED": "Unassigned",
+        "MINE": "Assigned to me",
+        "ALL_MOTIVES": "All reasons",
+        "ALL_DEADLINES": "All",
+        "ALL_CITIES": "All cities",
+        "SEARCH_OPTIONS": "Search",
+        "NO_MATCHES": "No matches",
+        "ALL_DETAILS": "All",
+        "ALL_CENTERS": "All"
       },
       "COLUMNS": {
         "CLIENT": "Client",
@@ -221,7 +242,8 @@
         "ALL": "All",
         "UNANSWERED": "Unanswered",
         "IN_REVIEW": "In review",
-        "ANSWERED": "Answered"
+        "ANSWERED": "Answered",
+        "LABEL": "PQR status"
       },
       "NEW": "New PQR",
       "EXPORT": "Export",
@@ -233,19 +255,114 @@
         "SUMMARY": "{numero} · {estado}"
       },
       "SORT": {
-        "ASC": "Lowest to highest",
-        "DESC": "Highest to lowest",
-        "DEFAULT": "Default",
-        "ARIA": "Sort by {column}"
+        "TITLE": "Sort",
+        "AZ": "A → Z",
+        "ZA": "Z → A",
+        "NEWEST": "Newest first",
+        "OLDEST": "Oldest first",
+        "PROCESS": "Process order",
+        "PROCESS_REVERSE": "Reverse order",
+        "DUE_FIRST": "Due first",
+        "DUE_LAST": "Due last",
+        "CLEAR": "Remove sort",
+        "ARIA": "Sort and filter by {column}",
+        "SEARCH": "Search",
+        "CLIENT_PLACEHOLDER": "Name or ID number",
+        "RADICADO_PLACEHOLDER": "Case #",
+        "SECTIONS": {
+          "CATEGORY": "Category",
+          "MOTIVE": "Reason",
+          "STAGE": "PQR stage",
+          "DEADLINE": "Deadline status",
+          "ASSIGNEE": "Assignee"
+        },
+        "HINTS": {
+          "TEXT": "Text",
+          "SEQUENCE": "Sequential",
+          "CATALOG": "Catalog",
+          "FLOW": "PQR flow",
+          "BUSINESS_DAYS": "Business days",
+          "PERSON_OR_TEAM": "Person or team"
+        },
+        "MOST_FREQUENT": "Most frequent first",
+        "MOST_CASES": "Most cases first"
       },
       "WARRANTY_FILTER": {
         "STATE": "Warranty status",
         "PROCESS": "Current process",
         "ALL": "All",
-        "IN_PROGRESS": "In progress",
-        "FINISHED": "Finished",
-        "NONE": "No warranty",
         "ALL_PROCESSES": "All"
+      },
+      "GROUPS": {
+        "CASE": "Case",
+        "PROCESS": "Process",
+        "DEADLINE": "Deadline",
+        "PEOPLE": "People"
+      },
+      "LINKED_WARRANTY": {
+        "LABEL": "Linked warranty",
+        "ALL": "All",
+        "WITH": "With warranty",
+        "WITHOUT": "No warranty"
+      },
+      "DEADLINE": {
+        "VENCIDA": "Overdue",
+        "VENCE_PRONTO": "Due soon",
+        "EN_PLAZO": "On time",
+        "RESPONDIDA_EN_PLAZO": "Answered within the deadline",
+        "RESPONDIDA_FUERA_PLAZO": "Answered after the deadline",
+        "VENCE_PRONTO_DAYS": "Due in ≤ {n} day | Due in ≤ {n} days",
+        "DUE_BETWEEN": "Due between"
+      },
+      "WARRANTY_STATE_FILTER": {
+        "EN_PROCESO": "In progress",
+        "FINALIZADA": "Finished",
+        "SIN_GARANTIA": "No warranty",
+        "CON_GARANTIA": "With warranty"
+      },
+      "CHANNEL": {
+        "WHATSAPP": "WhatsApp",
+        "INSTAGRAM": "Instagram",
+        "MESSENGER": "Messenger",
+        "MANUAL": "Manual / in person"
+      },
+      "CREATED_BY": {
+        "AGENTE": "AI agent",
+        "ASESOR": "Advisor",
+        "MIGRADO": "Migrated from previous CRM"
+      },
+      "COVERAGE": {
+        "DENTRO": "Within coverage",
+        "FUERA": "Out of coverage",
+        "SIN_FECHA": "No purchase date"
+      },
+      "DATES": {
+        "TODAY": "Today",
+        "LAST_7_DAYS": "Last 7 days",
+        "THIS_MONTH": "This month",
+        "LAST_MONTH": "Last month",
+        "FROM": "From",
+        "TO": "To",
+        "FROM_DATE": "From {fecha}",
+        "UNTIL_DATE": "Until {fecha}"
+      },
+      "ACTIVE_FILTERS": {
+        "RESULTS": "{n} result with: | {n} results with:",
+        "CLEAR_ALL": "Clear all"
+      },
+      "MORE_FILTERS": {
+        "BUTTON": "More filters",
+        "BUTTON_COUNT": "More filters ({n})",
+        "TITLE": "More filters",
+        "ORIGIN": "Origin",
+        "DATES": "Dates and coverage",
+        "LOCATION": "Location and purchase",
+        "INVOICE_PLACEHOLDER": "Invoice number",
+        "PRODUCT_PLACEHOLDER": "Product name",
+        "CLEAR": "Clear",
+        "APPLY": "Show cases",
+        "APPLY_COUNT": "Show {n} case | Show {n} cases",
+        "SUBTITLE": "Criteria on top of the filter bar"
       }
     },
     "AGENT_INBOX": {

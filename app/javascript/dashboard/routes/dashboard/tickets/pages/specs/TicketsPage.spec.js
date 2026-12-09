@@ -1,5 +1,6 @@
-import { shallowMount } from '@vue/test-utils';
-import { nextTick, ref } from 'vue';
+import { enableAutoUnmount, shallowMount } from '@vue/test-utils';
+import { nextTick, reactive, ref } from 'vue';
+import PqrInboxAPI from 'dashboard/api/pqr';
 import TicketsPage from '../TicketsPage.vue';
 
 const recordsRef = ref([]);
@@ -7,6 +8,14 @@ const metaRef = ref({ count: 0, perPage: 25, metricas: null });
 const catalogosRef = ref({});
 const dispatch = vi.fn().mockResolvedValue();
 const push = vi.fn();
+const route = reactive({
+  name: 'tickets_index',
+  params: { accountId: '1' },
+  query: {},
+});
+const replace = vi.fn(({ query }) => {
+  route.query = query;
+});
 
 vi.mock('dashboard/composables/store', () => ({
   useStore: () => ({ dispatch }),
@@ -15,15 +24,20 @@ vi.mock('dashboard/composables/store', () => ({
     if (getter === 'pqrInbox/getMeta') return metaRef;
     if (getter === 'tickets/getCatalogos') return catalogosRef;
     if (getter === 'agents/getAgents') return ref([]);
+    if (getter === 'getCurrentUserID') return ref(1);
     return ref({ isFetching: false }); // pqrInbox/getUIFlags
   },
 }));
 
 vi.mock('dashboard/composables', () => ({ useAlert: vi.fn() }));
 
+vi.mock('dashboard/api/pqr', () => ({
+  default: { filtros: vi.fn(() => Promise.resolve({ data: {} })) },
+}));
+
 vi.mock('vue-router', () => ({
-  useRoute: () => ({ params: { accountId: '1' } }),
-  useRouter: () => ({ push }),
+  useRoute: () => route,
+  useRouter: () => ({ push, replace }),
 }));
 
 vi.mock('vue-i18n', () => ({
@@ -41,17 +55,22 @@ const fila = garantia => ({
   garantia,
 });
 
+// Las instancias siguen la ruta compartida: se desmontan al terminar cada test.
+enableAutoUnmount(afterEach);
+
 const ultimoFetch = () =>
   dispatch.mock.calls.filter(([accion]) => accion === 'pqrInbox/fetch').at(-1);
 
 const montar = () =>
   shallowMount(TicketsPage, { global: { directives: { tooltip: {} } } });
 
-describe('TicketsPage.vue — orden y filtro por garantía (BAN-03)', () => {
+describe('TicketsPage.vue — orden y columna de garantía (BAN-03)', () => {
   beforeEach(() => {
     dispatch.mockReset();
     dispatch.mockResolvedValue();
     push.mockClear();
+    replace.mockClear();
+    route.query = {};
     recordsRef.value = [];
     catalogosRef.value = {};
   });
@@ -60,7 +79,7 @@ describe('TicketsPage.vue — orden y filtro por garantía (BAN-03)', () => {
     recordsRef.value = [fila(null)];
     const wrapper = montar();
 
-    const columnas = wrapper.findAllComponents({ name: 'OrdenColumna' });
+    const columnas = wrapper.findAllComponents({ name: 'MenuColumna' });
     expect(columnas.map(c => c.props('columna'))).toEqual([
       'cliente',
       'radicado',
@@ -77,10 +96,10 @@ describe('TicketsPage.vue — orden y filtro por garantía (BAN-03)', () => {
     recordsRef.value = [fila(null)];
     const wrapper = montar();
     const vencimiento = wrapper
-      .findAllComponents({ name: 'OrdenColumna' })
+      .findAllComponents({ name: 'MenuColumna' })
       .find(c => c.props('columna') === 'vencimiento');
 
-    vencimiento.vm.$emit('ordenar', 'desc');
+    vencimiento.vm.$emit('ordenar', 'vencimiento', 'desc');
     await nextTick();
     expect(ultimoFetch()[1]).toEqual({
       page: 1,
@@ -88,92 +107,29 @@ describe('TicketsPage.vue — orden y filtro por garantía (BAN-03)', () => {
       direction: 'desc',
     });
 
-    vencimiento.vm.$emit('ordenar', '');
+    vencimiento.vm.$emit('ordenar', 'vencimiento', '');
     await nextTick();
     expect(ultimoFetch()[1]).toEqual({ page: 1 });
   });
 
-  // FiltroChip real (no stub) para poder abrir el panel de garantía.
-  const montarConChips = () =>
-    shallowMount(TicketsPage, {
-      global: {
-        directives: { tooltip: {}, onClickaway: {} },
-        stubs: { FiltroChip: false },
-      },
-    });
+  it('cada columna trae su filtro de la barra y cuenta los activos (BAN-10)', () => {
+    route.query = { garantia_estado: 'en_proceso', mine: 'true' };
+    recordsRef.value = [fila(null)];
+    const wrapper = montar();
 
-  const chipGarantia = wrapper =>
-    wrapper
-      .findAllComponents({ name: 'FiltroChip' })
-      .find(c => c.props('label') === 'TICKETS.INBOX.FILTERS.WARRANTY');
-
-  const botonConTexto = (wrapper, texto) =>
-    wrapper.findAll('button').find(b => b.text() === texto);
-
-  it('el chip Garantía filtra por estado y muestra el resumen', async () => {
-    catalogosRef.value = {
-      procesos_garantia: [
-        { id: 3, codigo: 'recoleccion', nombre: 'Recolección' },
-      ],
-    };
-    const wrapper = montarConChips();
-    await chipGarantia(wrapper).find('button').trigger('click');
-
-    await botonConTexto(
-      wrapper,
-      'TICKETS.INBOX.WARRANTY_FILTER.IN_PROGRESS'
-    ).trigger('click');
-    await botonConTexto(wrapper, 'Recolección').trigger('click');
-    await nextTick();
-
-    expect(ultimoFetch()[1]).toEqual({
-      page: 1,
-      garantia_estado: 'en_proceso',
-      garantia_proceso_id: 3,
-    });
-    expect(chipGarantia(wrapper).props('resumen')).toBe(
-      'TICKETS.INBOX.WARRANTY_FILTER.IN_PROGRESS · Recolección'
-    );
-  });
-
-  it('"Sin garantía" quita el proceso elegido (no tienen sentido juntos)', async () => {
-    catalogosRef.value = {
-      procesos_garantia: [
-        { id: 3, codigo: 'recoleccion', nombre: 'Recolección' },
-      ],
-    };
-    const wrapper = montarConChips();
-    await chipGarantia(wrapper).find('button').trigger('click');
-    await botonConTexto(wrapper, 'Recolección').trigger('click');
-
-    await botonConTexto(wrapper, 'TICKETS.INBOX.WARRANTY_FILTER.NONE').trigger(
-      'click'
-    );
-    await nextTick();
-
-    expect(ultimoFetch()[1]).toEqual({
-      page: 1,
-      garantia_estado: 'sin_garantia',
-    });
-  });
-
-  it('"Limpiar filtros" aparece con un filtro activo y los quita todos', async () => {
-    const wrapper = montarConChips();
-    expect(
-      botonConTexto(wrapper, 'TICKETS.INBOX.FILTERS.CLEAR')
-    ).toBeUndefined();
-
-    await chipGarantia(wrapper).find('button').trigger('click');
-    await botonConTexto(
-      wrapper,
-      'TICKETS.INBOX.WARRANTY_FILTER.FINISHED'
-    ).trigger('click');
-    await botonConTexto(wrapper, 'TICKETS.INBOX.FILTERS.CLEAR').trigger(
-      'click'
-    );
-    await nextTick();
-
-    expect(ultimoFetch()[1]).toEqual({ page: 1 });
+    const columnas = wrapper.findAllComponents({ name: 'MenuColumna' });
+    expect(columnas.map(c => c.props('activos'))).toEqual([
+      0, 0, 0, 0, 1, 0, 1,
+    ]);
+    expect(columnas.map(c => c.props('alinearFinal'))).toEqual([
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+    ]);
   });
 
   it('muestra el proceso de una garantía finalizada (antes la celda quedaba vacía)', () => {
@@ -190,14 +146,185 @@ describe('TicketsPage.vue — orden y filtro por garantía (BAN-03)', () => {
     expect(wrapper.text()).toContain('Garantía finalizada');
     expect(wrapper.text()).toContain('TICKETS.INBOX.WARRANTY_STATE.FINISHED');
   });
+});
 
-  it('los chips de lista usan el catálogo y marcan la opción elegida', () => {
+describe('TicketsPage.vue — estado de la bandeja en la URL (BAN-08)', () => {
+  const fetches = () =>
+    dispatch.mock.calls.filter(([accion]) => accion === 'pqrInbox/fetch');
+
+  beforeEach(() => {
+    dispatch.mockReset();
+    dispatch.mockResolvedValue();
+    push.mockClear();
+    replace.mockClear();
+    recordsRef.value = [];
+    catalogosRef.value = {};
+  });
+
+  it('restaura la vista de la URL antes de la primera carga', async () => {
+    route.query = {
+      tipo_id: '5',
+      sort: 'radicado',
+      direction: 'asc',
+      page: '3',
+    };
+    montar();
+    await nextTick();
+
+    expect(fetches()).toHaveLength(1);
+    expect(fetches()[0][1]).toEqual({
+      tipo_id: '5',
+      sort: 'radicado',
+      direction: 'asc',
+      page: 3,
+    });
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it('al abrir un caso lleva la vista en la query, pagina incluida', async () => {
+    route.query = { q: 'perez', page: '2' };
+    recordsRef.value = [fila(null)];
+    const wrapper = montar();
+
+    await wrapper.find('tbody tr').trigger('click');
+
+    expect(push).toHaveBeenCalledWith({
+      name: 'helic3_pqr_detail',
+      params: { accountId: '1', id: 7 },
+      query: { q: 'perez', page: '2' },
+    });
+  });
+
+  it('la pestaña se deduce de la URL', () => {
+    catalogosRef.value = {
+      etapas_pqr: [{ id: 4, codigo: 'en_gestion', nombre: 'En gestión' }],
+    };
+    route.query = { etapa_id: '4' };
+    const wrapper = montar();
+
+    const activa = wrapper.find('[role="tab"][aria-selected="true"]');
+    expect(activa.text()).toBe('TICKETS.INBOX.TABS.IN_REVIEW');
+  });
+
+  it('descarta de la URL un valor invalido o un id que no esta en el catalogo', async () => {
     catalogosRef.value = { tipos: [{ id: 5, nombre: 'Reclamo' }] };
-    const wrapper = montarConChips();
+    route.query = { tipo_id: '99', garantia_estado: 'quizas', page: 'x' };
+    montar();
+    await nextTick();
 
-    const tipo = wrapper
-      .findAllComponents({ name: 'FiltroChip' })
-      .find(c => c.props('label') === 'TICKETS.INBOX.FILTERS.TYPE');
-    expect(tipo.props('resumen')).toBe('');
+    expect(replace).toHaveBeenCalledWith({ query: {} });
+    expect(fetches().at(-1)[1]).toEqual({ page: 1 });
+  });
+});
+
+describe('TicketsPage.vue — barra de filtros y etiquetas activas (BAN-09)', () => {
+  const fetches = () =>
+    dispatch.mock.calls.filter(([accion]) => accion === 'pqrInbox/fetch');
+  const barra = wrapper => wrapper.findComponent({ name: 'BarraFiltros' });
+  const etiquetasActivas = wrapper =>
+    wrapper.findComponent({ name: 'EtiquetasActivas' });
+  const botonConTexto = (wrapper, texto) =>
+    wrapper.findAll('button').find(b => b.text() === texto);
+
+  beforeEach(() => {
+    dispatch.mockReset();
+    dispatch.mockResolvedValue();
+    replace.mockClear();
+    PqrInboxAPI.filtros.mockClear();
+    route.query = {};
+    recordsRef.value = [];
+    catalogosRef.value = {
+      procesos_garantia: [{ id: 3, nombre: 'Recolección' }],
+    };
+  });
+
+  it('pide las opciones de cada filtro con los parametros de la vista, sin la pagina', async () => {
+    route.query = { tipo_id: '5', page: '2' };
+    montar();
+    await nextTick();
+
+    expect(PqrInboxAPI.filtros).toHaveBeenCalledWith(
+      { tipo_id: '5' },
+      { signal: expect.any(AbortSignal) }
+    );
+  });
+
+  it('varios cambios de la barra recargan una sola vez desde la pagina 1', async () => {
+    route.query = { page: '3' };
+    const wrapper = montar();
+    await nextTick();
+
+    barra(wrapper).vm.$emit('cambiar', {
+      garantia_estado: 'en_proceso',
+      garantia_proceso_id: 3,
+    });
+    await nextTick();
+
+    expect(fetches()).toHaveLength(2);
+    expect(fetches()[1][1]).toEqual({
+      page: 1,
+      garantia_estado: 'en_proceso',
+      garantia_proceso_id: 3,
+    });
+  });
+
+  it('las pestañas van bajo «Estado de la PQR» y al lado «Garantía vinculada»', () => {
+    const wrapper = montar();
+
+    expect(wrapper.text()).toContain('TICKETS.INBOX.TABS.LABEL');
+    expect(wrapper.text()).toContain('TICKETS.INBOX.LINKED_WARRANTY.LABEL');
+  });
+
+  it('«Garantía vinculada»: un estado de garantía cuenta como «Con garantía» y «Sin garantía» quita el proceso', async () => {
+    route.query = { garantia_estado: 'en_proceso', garantia_proceso_id: '3' };
+    const wrapper = montar();
+    await nextTick();
+
+    expect(
+      botonConTexto(wrapper, 'TICKETS.INBOX.LINKED_WARRANTY.WITH').attributes(
+        'aria-pressed'
+      )
+    ).toBe('true');
+
+    await botonConTexto(
+      wrapper,
+      'TICKETS.INBOX.LINKED_WARRANTY.WITHOUT'
+    ).trigger('click');
+
+    expect(fetches().at(-1)[1]).toEqual({
+      page: 1,
+      garantia_estado: 'sin_garantia',
+    });
+  });
+
+  it('las etiquetas activas salen solo con filtros y su ✕ quita el filtro', async () => {
+    const wrapper = montar();
+    expect(etiquetasActivas(wrapper).exists()).toBe(false);
+
+    route.query = { mine: 'true', sin_responder: 'true' };
+    await nextTick();
+    expect(
+      etiquetasActivas(wrapper)
+        .props('etiquetas')
+        .map(e => e.clave)
+    ).toEqual(['sin_responder', 'assignee_id']);
+
+    etiquetasActivas(wrapper).vm.$emit('quitar', 'assignee_id');
+    await nextTick();
+
+    expect(route.query).toEqual({ sin_responder: 'true' });
+  });
+
+  it('«Limpiar todo» deja la bandeja y la URL como al entrar sin parametros', async () => {
+    route.query = { ciudad: 'Bogotá', canal: ['manual'], page: '2' };
+    const wrapper = montar();
+    await nextTick();
+
+    etiquetasActivas(wrapper).vm.$emit('limpiarTodo');
+    await nextTick();
+
+    expect(replace).toHaveBeenLastCalledWith({ query: {} });
+    expect(fetches().at(-1)[1]).toEqual({ page: 1 });
+    expect(etiquetasActivas(wrapper).exists()).toBe(false);
   });
 });

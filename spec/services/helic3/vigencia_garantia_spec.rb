@@ -108,4 +108,51 @@ RSpec.describe Helic3::VigenciaGarantia do
       expect(described_class.para(ticket)).to be_nil
     end
   end
+
+  # BAN-05: el filtro de la bandeja usa la misma regla en SQL. Sobre los mismos
+  # expedientes, debe marcar exactamente lo que marca el aviso del expediente.
+  describe '.expedientes' do
+    let(:zona) { Time.find_zone!('America/Bogota') }
+
+    before do
+      Helic3::Catalogo::Parametro.create!(account: account, clave: 'amparo_garantia', valor: '12', unidad: 'meses')
+    end
+
+    it 'devuelve los mismos casos que .para en cada estado, incluidos los bordes' do
+      otra_categoria = Helic3::Catalogo::Categoria.create!(account: account, nombre: 'Logística', codigo: 'logistica')
+      con_garantia_abierta = expediente(radicada: zona.local(2026, 11, 25, 12), factura: Date.new(2024, 1, 1),
+                                        categoria: otra_categoria)
+      Helic3::Garantia.create!(account: account, ticket: con_garantia_abierta)
+      expedientes = [
+        expediente(radicada: zona.local(2026, 11, 25, 12), factura: Date.new(2026, 2, 10)),
+        expediente(radicada: zona.local(2026, 11, 25, 12), factura: Date.new(2024, 9, 13)),
+        # el dia exacto del vencimiento sigue dentro
+        expediente(radicada: zona.local(2026, 9, 13, 18), factura: Date.new(2025, 9, 13)),
+        # 23:30 en Bogota ya es el dia siguiente en UTC: cuenta el dia de Colombia
+        expediente(radicada: zona.local(2026, 9, 13, 23, 30), factura: Date.new(2025, 9, 13)),
+        expediente(radicada: zona.local(2026, 9, 14, 0, 30), factura: Date.new(2025, 9, 13)),
+        # 29 de febrero + 12 meses = 28 de febrero, en Ruby y en Postgres
+        expediente(radicada: zona.local(2025, 2, 28, 12), factura: Date.new(2024, 2, 29)),
+        expediente(radicada: zona.local(2025, 3, 1, 12), factura: Date.new(2024, 2, 29)),
+        expediente(radicada: zona.local(2026, 11, 25, 12), factura: nil),
+        con_garantia_abierta,
+        expediente(radicada: zona.local(2026, 11, 25, 12), factura: Date.new(2026, 2, 10), categoria: otra_categoria)
+      ]
+
+      por_aviso = expedientes.group_by { |t| described_class.para(t)&.dig(:estado) }
+      described_class::ESTADOS.each do |estado|
+        expect(described_class.expedientes(account, estado).pluck(:id)).to match_array(Array(por_aviso[estado]).map(&:id))
+      end
+      expect(por_aviso[nil].map(&:id)).to eq([expedientes.last.id])
+      expect(por_aviso.keys).to include(:dentro, :fuera, :sin_fecha_compra)
+    end
+
+    it 'sin el parametro amparo_garantia no devuelve ninguno, igual que el aviso' do
+      Helic3::Catalogo::Parametro.find_by!(account: account, clave: 'amparo_garantia').destroy!
+      ticket = expediente(radicada: zona.local(2026, 11, 25, 12), factura: Date.new(2026, 2, 10))
+
+      expect(described_class.para(ticket)).to be_nil
+      expect(described_class.expedientes(account, :dentro)).to be_empty
+    end
+  end
 end

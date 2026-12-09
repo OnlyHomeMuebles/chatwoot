@@ -48,6 +48,12 @@ class Api::V1::Accounts::Helic3::PqrController < Api::V1::Accounts::BaseControll
               filename: "pqr-garantias-#{Helic3::CalendarioHabil.hoy.iso8601}.csv", type: 'text/csv'
   end
 
+  # Opciones y conteos de cada filtro (BAN-07): cada uno cuenta con todos los
+  # demas filtros activos menos el suyo. La regla vive en Helic3::Bandeja::Filtros.
+  def filtros
+    render json: Helic3::Bandeja::OpcionesFiltros.new(account: Current.account, user: Current.user, params: params).call
+  end
+
   # Contadores del rail (VIS-05): solo dos numeros con COUNT. NO trae registros ni
   # escribe el estado de la bandeja, y corre en cada carga del dashboard, asi que
   # debe ser barato. Fuente propia justamente para no pisar records/meta de index.
@@ -108,54 +114,18 @@ class Api::V1::Accounts::Helic3::PqrController < Api::V1::Accounts::BaseControll
                                      { conversation: :contact })
   end
 
-  # Filtros por columna directa: cada uno se aplica solo si viene el parametro.
-  FILTROS_DIRECTOS = %i[categoria_id tipo_id etapa_id assignee_id].freeze
-
+  # Un solo lugar para filtrar (BAN-05): la tabla, las metricas y Exportar pasan
+  # por aqui, asi que cuentan lo mismo. Los filtros viven en Helic3::Bandeja::Filtros.
   def aplicar_filtros(scope)
-    scope = FILTROS_DIRECTOS.reduce(scope) do |acc, columna|
-      params[columna].present? ? acc.where(columna => params[columna]) : acc
-    end
-    scope = filtrar_por_texto(scope)
-    scope = solo_sin_responder(scope)
-    scope = solo_vencidas(scope)
-    scope = filtrar_por_estado_garantia(scope)
-    scope = filtrar_por_proceso_garantia(scope)
-    filtrar_por_origen(scope)
-  end
-
-  # BAN-03: estado de la garantia, independiente de la etapa de la PQR (una PQR
-  # solucionada puede tener su garantia aun en proceso). El estado sale de
-  # cerrada_at, como en el expediente y en Indicadores. Subconsulta por ticket_id:
-  # no agrega JOIN, asi que no infla los conteos de las metricas.
-  # sin_garantia: las PQR que no abrieron garantia (ticket_id es NOT NULL, asi
-  # que el NOT IN no tropieza con nulos).
-  ESTADOS_GARANTIA = %w[en_proceso finalizada sin_garantia].freeze
-
-  def filtrar_por_estado_garantia(scope)
-    estado = params[:garantia_estado].to_s
-    return scope unless ESTADOS_GARANTIA.include?(estado)
-
-    garantias = Helic3::Garantia.where(account_id: Current.account.id)
-    return scope.where.not(id: garantias.select(:ticket_id)) if estado == 'sin_garantia'
-
-    garantias = estado == 'en_proceso' ? garantias.where(cerrada_at: nil) : garantias.where.not(cerrada_at: nil)
-    scope.where(id: garantias.select(:ticket_id))
-  end
-
-  # BAN-03: el proceso que muestra la columna (proceso_actual, en SQL).
-  def filtrar_por_proceso_garantia(scope)
-    return scope if params[:garantia_proceso_id].blank?
-
-    garantias = Helic3::Garantia.where(account_id: Current.account.id)
-                                .where("#{Helic3::Garantia.sql_proceso_actual} = ?", params[:garantia_proceso_id].to_i)
-    scope.where(id: garantias.select(:ticket_id))
+    Helic3::Bandeja::Filtros.new(account: Current.account, user: Current.user, params: params).aplicar(scope)
   end
 
   # BAN-03: orden por columna desde el encabezado. Lista blanca de expresiones (el
   # parametro nunca se interpola). Cada una es una subconsulta escalar sobre la
   # fila, no un JOIN: no choca con el includes ni con el LEFT JOIN del buscador.
   # Los vacios (sin motivo, sin garantia, sin asignar) siempre van al final, en
-  # ambas direcciones. Sin orden pedido, el de siempre: lo mas reciente primero.
+  # ambas direcciones. Sin orden pedido (BAN-06), por radicado de mayor a menor:
+  # created_at no sirve porque la migracion lo dejo en el dia de la carga.
   GARANTIA_DEL_TICKET = 'FROM helic3_garantias h3_g WHERE h3_g.ticket_id = helic3_tickets.id LIMIT 1'.freeze
 
   def orden_garantia_sql
@@ -181,51 +151,28 @@ class Api::V1::Accounts::Helic3::PqrController < Api::V1::Accounts::BaseControll
       'etapa' => ['(SELECT h3_e.posicion FROM helic3_catalogo_etapas_pqr h3_e WHERE h3_e.id = helic3_tickets.etapa_id)'],
       'garantia' => orden_garantia_sql,
       'vencimiento' => ['helic3_tickets.plazo_respuesta_vence_at'],
-      'responsable' => ['(SELECT LOWER(users.name) FROM users WHERE users.id = helic3_tickets.assignee_id)']
+      'responsable' => ['(SELECT LOWER(users.name) FROM users WHERE users.id = helic3_tickets.assignee_id)'],
+      # «Más frecuentes primero» / «Con más casos primero»: cuántos expedientes de
+      # la cuenta comparten el motivo o el responsable; dentro del mismo conteo,
+      # juntos por valor.
+      'motivo_frecuencia' => [frecuencia_sql('motivo_pqr_id'), 'helic3_tickets.motivo_pqr_id'],
+      'responsable_frecuencia' => [frecuencia_sql('assignee_id'), 'helic3_tickets.assignee_id']
     }
+  end
+
+  # Sin valor, NULL: va al final como los demás vacíos. columna sale de la lista fija de arriba.
+  def frecuencia_sql(columna)
+    'NULLIF((SELECT COUNT(*) FROM helic3_tickets h3_f WHERE h3_f.account_id = helic3_tickets.account_id ' \
+      "AND h3_f.#{columna} = helic3_tickets.#{columna}), 0)"
   end
 
   def ordenar(scope)
     expresiones = ordenes_por_columna[params[:sort].to_s]
-    return scope.order(created_at: :desc) unless expresiones
+    return scope.order(display_id: :desc) unless expresiones
 
     direccion = params[:direction].to_s.casecmp('desc').zero? ? 'DESC' : 'ASC'
     clausulas = expresiones.map { |sql| "#{sql} #{direccion} NULLS LAST" }
     scope.order(Arel.sql(clausulas.join(', ')), created_at: :desc, id: :desc)
-  end
-
-  # Tab "Sin responder" (VIS-02): sin sello de respuesta. Columna directa, en SQL.
-  def solo_sin_responder(scope)
-    return scope unless ActiveModel::Type::Boolean.new.cast(params[:sin_responder])
-
-    scope.where(respondida_at: nil)
-  end
-
-  # q busca por nombre del cliente, titulo o numero de radicado (el display_id).
-  # references(:contacts) para que el LEFT JOIN conviva con el includes de arriba.
-  def filtrar_por_texto(scope)
-    return scope if params[:q].blank?
-
-    termino = "%#{params[:q].to_s.strip}%"
-    scope.left_joins(conversation: :contact)
-         .references(:contacts)
-         .where('contacts.name ILIKE :q OR helic3_tickets.title ILIKE :q OR ' \
-                'CAST(helic3_tickets.display_id AS TEXT) ILIKE :q', q: termino)
-  end
-
-  # Vencidas: con plazo pasado y sin responder. Ambas son columnas, se resuelve en SQL.
-  def solo_vencidas(scope)
-    return scope unless ActiveModel::Type::Boolean.new.cast(params[:vencidas])
-
-    scope.where(respondida_at: nil).where('plazo_respuesta_vence_at < ?', Time.current)
-  end
-
-  # Bandeja del Agente IA (BAN-02): solo los expedientes que el agente radico
-  # por su cuenta. Mismo patron de filtro opcional que los de arriba.
-  def filtrar_por_origen(scope)
-    return scope unless params[:origen] == 'agente'
-
-    scope.origen_agente
   end
 
   # Umbrales del semaforo PQR, leidos una sola vez por peticion. Si la cuenta aun

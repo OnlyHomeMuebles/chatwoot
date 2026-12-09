@@ -88,13 +88,45 @@ RSpec.describe 'Helic3 Bandeja de PQR: orden y filtro por garantia (BAN-03)', ty
   end
 
   describe 'orden por columna' do
-    it 'sin orden pedido conserva el de siempre: lo mas reciente primero' do
-      primero = radicar
-      segundo = radicar
+    # BAN-06: lo migrado tiene created_at del dia de la carga, asi que un radicado
+    # bajo puede ser el "mas reciente" por created_at. Manda el radicado.
+    it 'sin orden pedido va por radicado de mayor a menor, no por created_at, y sin casos de otra cuenta' do
+      migrado = radicar
+      nuevo = radicar
+      migrado.update!(created_at: 1.day.from_now)
+      otra = create(:account)
+      Helic3::Catalogo::SeederService.new(otra).sembrar!
+      ajeno = Helic3::Casos::Radicar.new(
+        account: otra, titulo: 'Ajeno', origen: :humano,
+        motivo_pqr: Helic3::Catalogo::MotivoPqr.find_by!(account: otra, codigo: 'garantia_producto')
+      ).call
+
+      get_pqr
+      expect(ids).to eq([nuevo.id, migrado.id])
+      expect(ids).not_to include(ajeno.id)
 
       get_pqr(sort: 'no_existe')
+      expect(ids).to eq([nuevo.id, migrado.id])
+    end
 
-      expect(ids).to eq([segundo.id, primero.id])
+    it 'sin orden pedido tambien ordena por radicado al buscar (sin ambiguedad con el JOIN)' do
+      migrado = radicar
+      nuevo = radicar
+      migrado.update!(created_at: 1.day.from_now)
+
+      get_pqr(q: 'Caso')
+
+      expect(ids).to eq([nuevo.id, migrado.id])
+    end
+
+    it 'en el orden por columna el desempate sigue siendo created_at desc' do
+      primero = radicar
+      segundo = radicar
+      primero.update!(created_at: 1.day.from_now)
+
+      get_pqr(sort: 'motivo', direction: 'asc')
+
+      expect(ids).to eq([primero.id, segundo.id])
     end
 
     it 'radicado de menor a mayor y de mayor a menor' do
@@ -119,6 +151,34 @@ RSpec.describe 'Helic3 Bandeja de PQR: orden y filtro por garantia (BAN-03)', ty
 
       get_pqr(sort: 'responsable', direction: 'desc')
       expect(ids).to eq([karen.id, ana.id, sin_asignar.id])
+    end
+
+    it 'motivo_frecuencia: el motivo mas usado primero, con el desempate de siempre' do
+      logistica = Helic3::Catalogo::MotivoPqr.find_by!(account: account, codigo: 'error_despacho_entrega')
+      unico = radicar(motivo_pqr: logistica)
+      primero = radicar
+      segundo = radicar
+
+      get_pqr(sort: 'motivo_frecuencia', direction: 'desc')
+      expect(ids).to eq([segundo.id, primero.id, unico.id])
+
+      get_pqr(q: 'Caso', sort: 'motivo_frecuencia', direction: 'desc')
+      expect(ids).to eq([segundo.id, primero.id, unico.id])
+    end
+
+    it 'responsable_frecuencia: cuenta solo los casos de la cuenta y deja los sin asignar al final' do
+      ana = create(:user, account: account, role: :agent, name: 'Ana Gómez')
+      otra = create(:account)
+      create(:account_user, account: otra, user: ana)
+      ajenos = Array.new(3) { Helic3::Ticket.create!(account: otra, title: 'Ajeno', assignee: ana) }
+      sin_asignar = radicar
+      de_ana = radicar.tap { |t| t.update!(assignee: ana) }
+      de_karen = Array.new(2) { radicar.tap { |t| t.update!(assignee: agent) } }
+
+      get_pqr(sort: 'responsable_frecuencia', direction: 'desc')
+
+      expect(ids).to eq([de_karen[1].id, de_karen[0].id, de_ana.id, sin_asignar.id])
+      expect(ids).not_to include(*ajenos.map(&:id))
     end
 
     it 'garantia: primero las en proceso por avance del proceso, luego las finalizadas, sin garantia al final' do
