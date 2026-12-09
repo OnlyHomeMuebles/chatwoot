@@ -32,10 +32,11 @@ json.respondida_at ticket.respondida_at
 json.reloj_detenido ticket.reloj_detenido?
 json.dias_habiles_restantes ticket.dias_habiles_restantes
 
-# Cliente: nombre de la conversacion y documento de los datos del caso (DAT-01);
-# si aun no se recolecto la cedula, va nulo y la fila lo muestra como pendiente.
+# Cliente (BAN-12): nombre de la ficha del caso (ERP o migracion); si falta, el
+# del contacto de la conversacion. Documento de los datos del caso (DAT-01); si
+# aun no se recolecto la cedula, va nulo y la fila lo muestra como pendiente.
 json.cliente do
-  json.nombre ticket.conversation&.contact&.name
+  json.nombre ticket.datos&.cliente_nombre.presence || ticket.conversation&.contact&.name
   json.documento ticket.datos&.cedula
 end
 
