@@ -4,6 +4,7 @@ import { atajosFecha, useRotulosFiltros } from '../useRotulosFiltros';
 vi.mock('vue-i18n', () => ({
   useI18n: () => ({
     t: (key, args) => (args ? `${key} ${JSON.stringify(args)}` : key),
+    locale: { value: 'es' },
   }),
 }));
 
@@ -141,6 +142,18 @@ describe('useRotulosFiltros — rótulos y etiquetas de los filtros (BAN-09)', (
     filtros.radicada_hasta = '';
     expect(resumen('radicada')).toMatch(/^TICKETS\.INBOX\.DATES\.FROM_DATE /);
     vi.useRealTimers();
+  });
+
+  it('un rango al revés se nombra al derecho y en el idioma de la cuenta (BAN-12)', () => {
+    const filtros = filtrosVacios();
+    Object.assign(filtros, {
+      vence_desde: '2026-12-15',
+      vence_hasta: '2026-11-30',
+    });
+    const { resumen } = montar({ filtros });
+
+    // Algunos motores escriben «nov.» con punto: se compara sin él.
+    expect(resumen('plazo').replace(/\./g, '')).toBe('30 nov – 15 dic');
   });
 
   it('el alias vencidas se ve como Vencimiento: Vencida', () => {
