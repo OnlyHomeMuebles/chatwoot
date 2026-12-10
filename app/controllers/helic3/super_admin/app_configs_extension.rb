@@ -13,6 +13,8 @@ module Helic3::SuperAdmin::AppConfigsExtension
   # MIG-02: no es una página de config (campos clave-valor) sino una con acciones,
   # así que la tarjeta no abre el formulario de app_config: redirige a su controlador.
   PAGINA_MIGRACION = 'helic3_migracion'
+  # CIU-01: catálogo DANE de ciudades, también con su propia pantalla (no config).
+  PAGINA_CATALOGO_DANE = 'helic3_catalogo_dane'
 
   # Metadatos que pinta app/views/super_admin/app_configs/show.html.erb.
   CAMPOS_IA = {
@@ -75,6 +77,7 @@ module Helic3::SuperAdmin::AppConfigsExtension
 
   def show
     return redirect_to(helic3_admin_migraciones_path) if params[:config] == PAGINA_MIGRACION
+    return redirect_to(helic3_admin_municipios_path) if params[:config] == PAGINA_CATALOGO_DANE
 
     super
     @installation_configs.merge!(PAGINAS[@config]) if PAGINAS.key?(@config)

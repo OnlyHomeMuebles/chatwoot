@@ -878,6 +878,14 @@ Rails.application.routes.draw do
         end
         collection { post :vaciar }
       end
+      # CIU-01: catalogo DANE de municipios y departamentos (sin destroy: se
+      # desactiva, no se borra).
+      resources :municipios, only: %i[index new create edit update] do
+        member { post :toggle }
+      end
+      resources :departamentos, only: %i[index new create edit update] do
+        member { post :toggle }
+      end
     end
     authenticated :super_admin do
       mount Sidekiq::Web => '/monitoring/sidekiq'
