@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.2].define(version: 2026_12_10_120100) do
+ActiveRecord::Schema[7.2].define(version: 2026_12_10_130000) do
   # These extensions should be enabled to support this database
   enable_extension "pg_stat_statements"
   enable_extension "pg_trgm"
@@ -1712,8 +1712,10 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_10_120100) do
     t.string "centro_operacion_compania"
     t.string "centro_operacion_nombre"
     t.string "centro_operacion_ciudad"
+    t.bigint "municipio_id"
     t.index ["account_id"], name: "idx_h3_ticket_datos_account"
     t.index ["detalle_tipificado_id"], name: "idx_h3_ticket_datos_detalle"
+    t.index ["municipio_id"], name: "idx_h3_ticket_datos_municipio"
     t.index ["ticket_id"], name: "idx_h3_ticket_datos_ticket", unique: true
   end
 
@@ -2310,6 +2312,7 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_10_120100) do
   add_foreign_key "helic3_pqrs_detalles", "helic3_pqrs_motivos", column: "motivo_id"
   add_foreign_key "helic3_ticket_datos", "accounts"
   add_foreign_key "helic3_ticket_datos", "helic3_catalogo_detalles_tipificados", column: "detalle_tipificado_id"
+  add_foreign_key "helic3_ticket_datos", "helic3_municipios", column: "municipio_id"
   add_foreign_key "helic3_ticket_datos", "helic3_tickets", column: "ticket_id"
   add_foreign_key "helic3_tickets", "helic3_catalogo_categorias", column: "categoria_id"
   add_foreign_key "helic3_tickets", "helic3_catalogo_etapas_pqr", column: "etapa_id"
