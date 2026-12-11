@@ -81,6 +81,27 @@ RSpec.describe Helic3::Formatos::Conversor do
     end
   end
 
+  describe '.a_csv (IND-20)' do
+    it 'pasa el .xlsx a .fods con LibreOffice y devuelve la primera hoja como CSV' do
+      stub_soffice(contenido: <<~XML)
+        <office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
+                         xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0"
+                         xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0">
+          <table:table><table:table-row>
+            <table:table-cell office:value-type="string"><text:p>Fecha</text:p></table:table-cell>
+            <table:table-cell office:value-type="float" office:value="10.5"><text:p>10,50</text:p></table:table-cell>
+          </table:table-row></table:table>
+        </office:document>
+      XML
+
+      expect(described_class.a_csv('xlsx-bytes')).to eq("Fecha\t10,5\n")
+    end
+
+    it 'no acepta un .xlsx para sacar PDF' do
+      expect { described_class.a_pdf('x', extension: 'xlsx') }.to raise_error(described_class::Error, /no soportada/)
+    end
+  end
+
   describe 'aislamiento por conversion (concurrencia, CA3)' do
     it 'cada conversion usa su propio -env:UserInstallation' do
       perfiles = []

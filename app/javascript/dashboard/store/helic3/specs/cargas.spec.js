@@ -6,6 +6,7 @@ vi.mock('dashboard/api/helic3/cargas', () => ({
   default: {
     get: vi.fn(),
     subir: vi.fn(),
+    validar: vi.fn(),
     delete: vi.fn(),
   },
 }));
@@ -86,5 +87,19 @@ describe('helic3Cargas store', () => {
 
     await expect(store.eliminarCarga(1)).rejects.toThrow('422');
     expect(store.getCargas).toEqual([carga]);
+  });
+
+  it('validarArchivo devuelve lo que trae el API sin tocar la lista', async () => {
+    const validacion = { registros: 2, faltantes: [], encontradas: [] };
+    CargasAPI.validar.mockResolvedValue({ data: validacion });
+    const store = useCargasStore();
+
+    const resultado = await store.validarArchivo({
+      tipo: 'facturas',
+      archivo: new Blob(),
+    });
+
+    expect(resultado).toEqual(validacion);
+    expect(store.getCargas).toEqual([]);
   });
 });
