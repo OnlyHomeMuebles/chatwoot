@@ -21,6 +21,7 @@ del API con el proveedor (Siesa).
 | `telefono` | texto | Teléfono (opcional) |
 | `ciudad` | texto | Ciudad del cliente (opcional); decide si la garantía va a visita técnica |
 | `direccion` | texto | Dirección del cliente (opcional); a donde se visita o se recoge |
+| `municipio_id` | número | Municipio del catálogo DANE que respalda a `ciudad` (CIU-02, opcional); lo usa la cobertura (CIU-05) |
 
 ### 2. Facturas del cliente — `invoices(cedula:)`
 - **Entrada:** `cedula` (texto)
