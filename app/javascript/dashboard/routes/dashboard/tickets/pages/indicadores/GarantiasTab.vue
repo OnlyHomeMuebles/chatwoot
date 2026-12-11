@@ -805,19 +805,12 @@ const textoVencimiento = fila => {
     : t('HELIC3_INDICADORES.GARANTIAS.CASES.DUE_REMAINING', { dias });
 };
 
-// Mismo patron de PqrDetailPage.vue (conversacionUrl): se navega por
-// display_id (el id de conversacion que expone Chatwoot), nunca por el id de
-// base de datos -- "Ver caso" abre la conversacion real, no un modal.
-const conversacionUrlDe = fila =>
-  fila.conversation_display_id
-    ? {
-        name: 'inbox_conversation',
-        params: {
-          accountId: route.params.accountId,
-          conversation_id: fila.conversation_display_id,
-        },
-      }
-    : null;
+// IND-29: "Ver caso" abre el expediente, como la bandeja; ya no depende de
+// que el caso tenga conversación (los migrados no la tienen).
+const expedienteUrlDe = fila => ({
+  name: 'helic3_pqr_detail',
+  params: { accountId: route.params.accountId, id: fila.ticket_id },
+});
 </script>
 
 <template>
@@ -1419,8 +1412,7 @@ const conversacionUrlDe = fila =>
                     </td>
                     <td class="px-4 py-3 text-right whitespace-nowrap">
                       <router-link
-                        v-if="conversacionUrlDe(fila)"
-                        :to="conversacionUrlDe(fila)"
+                        :to="expedienteUrlDe(fila)"
                         class="text-n-brand hover:underline"
                       >
                         {{ t('HELIC3_INDICADORES.GARANTIAS.CASES.VIEW_CASE') }}

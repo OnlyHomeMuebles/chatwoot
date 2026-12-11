@@ -71,15 +71,6 @@ describe('CargaTab.vue: devoluciones (IND-27)', () => {
     });
   });
 
-  it('la pestaña Devoluciones está habilitada; Garantías y Peticiones no', async () => {
-    const wrapper = montar();
-    await flushPromises();
-
-    expect(tab(wrapper, 'DEVOLUCIONES').attributes('disabled')).toBeUndefined();
-    expect(tab(wrapper, 'GARANTIAS').attributes('disabled')).toBeDefined();
-    expect(tab(wrapper, 'PETICIONES').attributes('disabled')).toBeDefined();
-  });
-
   it('muestra las columnas del Excel de devoluciones, el año y la nota del encabezado', async () => {
     const wrapper = montar();
     await tab(wrapper, 'DEVOLUCIONES').trigger('click');

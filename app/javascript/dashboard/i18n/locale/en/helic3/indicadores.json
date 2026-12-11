@@ -5,7 +5,6 @@
       "GARANTIAS": "Warranties",
       "PQR": "Right of Petition",
       "DEVOLUCIONES": "Returns",
-      "TODAS": "All cases",
       "CARGA": "Data upload"
     },
     "FILTERS": {
@@ -224,10 +223,7 @@
       "SUBTITLE": "Upload invoices or refunds from Excel (.xlsx), CSV or TXT, with the same duplicate mode as the CX Dash.",
       "TYPE_LABEL": "Type",
       "TIPO_FACTURAS": "Invoices",
-      "TIPO_GARANTIAS": "Warranties",
-      "TIPO_PETICIONES": "Petitions",
       "TIPO_DEVOLUCIONES": "Returns",
-      "TIPO_PENDIENTE": "{tipo} (columns pending definition)",
       "MODE_LABEL": "Duplicate mode",
       "MODE_ANEXAR": "Append (skip existing)",
       "MODE_SOBRESCRIBIR": "Overwrite / Update",

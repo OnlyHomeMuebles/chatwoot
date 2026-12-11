@@ -11,8 +11,8 @@ import Select from 'dashboard/components-next/select/Select.vue';
 import { useCargasStore } from 'dashboard/store/helic3/cargas';
 
 // IND-03 (parcial): "Carga de Datos". IND-27: Facturas y Devoluciones (el
-// Excel de devoluciones de dinero de Pedro) tienen parser; Garantías y
-// Peticiones se muestran deshabilitadas (decisión D4, IND-29).
+// Excel de devoluciones de dinero de Pedro). IND-29 (D4): sin Garantías ni
+// Peticiones -- las garantías ya nacen en el CRM.
 const { t } = useI18n();
 const cargasStore = useCargasStore();
 
@@ -20,26 +20,14 @@ const cargando = computed(() => cargasStore.getUIFlags.isFetching);
 const subiendo = computed(() => cargasStore.getUIFlags.isSubiendo);
 const cargas = computed(() => cargasStore.getCargas);
 
-const TIPOS = [
-  { value: 'facturas', label: 'FACTURAS', disponible: true },
-  { value: 'garantias', label: 'GARANTIAS', disponible: false },
-  { value: 'peticiones', label: 'PETICIONES', disponible: false },
-  { value: 'devoluciones', label: 'DEVOLUCIONES', disponible: true },
-];
-// Tabs de tipo (estilo Dash CX): los que aún no tienen parser (IND-04) quedan
-// deshabilitados, con un title que explica por qué, en vez de desaparecer.
-const tiposTab = computed(() =>
-  TIPOS.map(tipo => ({
-    value: tipo.value,
-    label: t(`HELIC3_INDICADORES.CARGA.TIPO_${tipo.label}`),
-    disabled: !tipo.disponible,
-    pendiente: tipo.disponible
-      ? null
-      : t('HELIC3_INDICADORES.CARGA.TIPO_PENDIENTE', {
-          tipo: t(`HELIC3_INDICADORES.CARGA.TIPO_${tipo.label}`),
-        }),
-  }))
-);
+// Tabs de tipo (estilo Dash CX).
+const tiposTab = computed(() => [
+  { value: 'facturas', label: t('HELIC3_INDICADORES.CARGA.TIPO_FACTURAS') },
+  {
+    value: 'devoluciones',
+    label: t('HELIC3_INDICADORES.CARGA.TIPO_DEVOLUCIONES'),
+  },
+]);
 
 // Orden y valor por defecto como el Dash CX (IND-20): Sobrescribir / Actualizar.
 const MODOS = [
@@ -280,10 +268,8 @@ const borrarCarga = async carga => {
           :key="tt.value"
           type="button"
           role="tab"
-          :disabled="tt.disabled"
           :aria-selected="tipo === tt.value"
-          :title="tt.pendiente || undefined"
-          class="px-1 py-3 text-sm border-b-2 disabled:opacity-40 disabled:cursor-not-allowed"
+          class="px-1 py-3 text-sm border-b-2"
           :class="
             tipo === tt.value
               ? 'border-n-blue-9 text-n-blue-11 font-medium'
