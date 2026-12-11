@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.2].define(version: 2026_11_30_120000) do
+ActiveRecord::Schema[7.2].define(version: 2026_12_10_120100) do
   # These extensions should be enabled to support this database
   enable_extension "pg_stat_statements"
   enable_extension "pg_trgm"
@@ -1353,6 +1353,15 @@ ActiveRecord::Schema[7.2].define(version: 2026_11_30_120000) do
     t.check_constraint "codigo::text ~ '^[a-z0-9_]+$'::text", name: "helic3_catalogo_tipos_codigo_slug"
   end
 
+  create_table "helic3_departamentos", force: :cascade do |t|
+    t.string "codigo_dane", limit: 2, null: false
+    t.string "nombre", null: false
+    t.boolean "activo", default: true, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["codigo_dane"], name: "idx_h3_departamentos_codigo_dane", unique: true
+  end
+
   create_table "helic3_devolucion_items", force: :cascade do |t|
     t.bigint "account_id", null: false
     t.bigint "devolucion_id", null: false
@@ -1581,6 +1590,26 @@ ActiveRecord::Schema[7.2].define(version: 2026_11_30_120000) do
     t.index ["account_id"], name: "idx_h3_migraciones_account"
     t.index ["confirmado_por_id"], name: "idx_h3_migraciones_confirmado_por"
     t.index ["subido_por_id"], name: "idx_h3_migraciones_subido_por"
+  end
+
+  create_table "helic3_municipio_alias", force: :cascade do |t|
+    t.bigint "municipio_id", null: false
+    t.string "alias_normalizado", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["alias_normalizado"], name: "idx_h3_municipio_alias_normalizado", unique: true
+    t.index ["municipio_id"], name: "idx_h3_municipio_alias_municipio"
+  end
+
+  create_table "helic3_municipios", force: :cascade do |t|
+    t.bigint "departamento_id", null: false
+    t.string "codigo_dane", limit: 5, null: false
+    t.string "nombre", null: false
+    t.boolean "activo", default: true, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["codigo_dane"], name: "idx_h3_municipios_codigo_dane", unique: true
+    t.index ["departamento_id"], name: "idx_h3_municipios_departamento"
   end
 
   create_table "helic3_plantillas_correo", force: :cascade do |t|
@@ -2270,6 +2299,8 @@ ActiveRecord::Schema[7.2].define(version: 2026_11_30_120000) do
   add_foreign_key "helic3_migraciones", "accounts"
   add_foreign_key "helic3_migraciones", "users", column: "confirmado_por_id", on_delete: :nullify
   add_foreign_key "helic3_migraciones", "users", column: "subido_por_id", on_delete: :nullify
+  add_foreign_key "helic3_municipio_alias", "helic3_municipios", column: "municipio_id"
+  add_foreign_key "helic3_municipios", "helic3_departamentos", column: "departamento_id"
   add_foreign_key "helic3_plantillas_correo", "accounts"
   add_foreign_key "helic3_plantillas_correo", "helic3_catalogo_procesos_garantia", column: "proceso_garantia_id"
   add_foreign_key "helic3_plantillas_formato", "accounts"

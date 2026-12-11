@@ -14,7 +14,10 @@ module Helic3::SuperAdmin::FeaturesExtension
                                      'Conexión de Helic3 con el ERP Siesa.', 'icon-building-4-line'),
       paginas::PAGINA_MIGRACION => tarjeta(paginas::PAGINA_MIGRACION, 'Helic3 · Migración de garantías',
                                            'Vaciar los PQR de prueba y migrar las garantías del CRM anterior.',
-                                           'icon-upload-2-line')
+                                           'icon-upload-2-line'),
+      paginas::PAGINA_CATALOGO_DANE => tarjeta(paginas::PAGINA_CATALOGO_DANE, 'Helic3 · Catálogo de ciudades (DANE)',
+                                               'Departamentos y municipios de Colombia (DIVIPOLA) para la ciudad de los clientes.',
+                                               'icon-map-pin-line')
     )
   end
 

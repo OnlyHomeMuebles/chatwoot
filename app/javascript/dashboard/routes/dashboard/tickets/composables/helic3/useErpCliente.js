@@ -33,11 +33,10 @@ export function useErpCliente(form) {
 
   const tieneBadge = campo => Boolean(badges[campo]);
 
-  // ERP-05: Siesa trae nombre, telefono, correo y direccion; la ciudad llega como codigo (no
-  // nombre), asi que por ahora no se llena. Si la consulta encontro al cliente y el campo quedo
-  // vacio sin badge, es que Siesa no lo trae: se avisa para que el agente lo llene a mano. No se
-  // hardcodea la lista de campos; cuando la ciudad se traduzca (catalogo DANE), le pondra badge y
-  // este aviso desaparece solo.
+  // ERP-05 / CIU-02: Siesa trae nombre, telefono, correo, direccion y la ciudad (traducida del
+  // codigo DANE contra el catalogo). Si la consulta encontro al cliente y el campo quedo vacio sin
+  // badge, es que Siesa no lo trae (p. ej. ciudad fuera de Colombia o codigo sin municipio): se
+  // avisa para que el agente lo llene a mano. La lista de campos no se hardcodea aqui.
   const sinDato = campo =>
     estado.value === 'encontrado' && !badges[campo] && !form[campo];
 
