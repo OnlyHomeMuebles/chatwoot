@@ -1,0 +1,37 @@
+<% content_for(:title) do %>Helic3 · Normalización #<%= @corrida.id %><% end %>
+
+<header class="main-content__header" role="banner">
+  <h1 class="main-content__page-title" id="page-title">Helic3 · Normalización #<%= @corrida.id %></h1>
+</header>
+
+<section class="main-content__body">
+  <p class="mb-2"><strong>Estado:</strong> <%= @corrida.estado %></p>
+  <p class="mb-2"><strong>Cuenta:</strong> <%= @corrida.account.name %></p>
+  <p class="mb-4"><strong>Fecha:</strong> <%= @corrida.created_at.strftime('%d/%m/%Y %H:%M') %></p>
+
+  <% if @corrida.en_curso? %>
+    <p class="mb-6 p-3 rounded-md bg-amber-50 text-amber-800">
+      Procesando… actualiza la página en unos segundos.
+      <%= link_to 'Actualizar', helic3_admin_normalizacione_path(@corrida), class: 'text-blue-600 ml-2' %>
+    </p>
+  <% end %>
+
+  <% if @corrida.estado == 'fallida' && @corrida.mensaje_error.present? %>
+    <p class="mb-6 p-3 rounded-md bg-red-50 text-red-800"><%= @corrida.mensaje_error %></p>
+  <% end %>
+
+  <% if @corrida.conteos.present? %>
+    <ul class="text-sm mb-6">
+      <li>Fichas tocadas: <strong><%= @corrida.conteos['fichas_tocadas'] %></strong></li>
+      <li>Valores procesados: <strong><%= @corrida.conteos['valores'] %></strong></li>
+    </ul>
+  <% end %>
+
+  <div class="flex items-center gap-4">
+    <%= link_to '← Volver', helic3_admin_normalizaciones_path(account_id: @corrida.account_id), class: 'text-blue-600' %>
+    <% if @corrida.estado == 'completada' %>
+      <%= button_to 'Revertir esta normalización', revertir_helic3_admin_normalizacione_path(@corrida),
+                    method: :post, class: 'button button--danger' %>
+    <% end %>
+  </div>
+</section>

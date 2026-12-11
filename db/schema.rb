@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.2].define(version: 2026_12_10_120100) do
+ActiveRecord::Schema[7.2].define(version: 2026_12_11_120000) do
   # These extensions should be enabled to support this database
   enable_extension "pg_stat_statements"
   enable_extension "pg_trgm"
@@ -1612,6 +1612,29 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_10_120100) do
     t.index ["departamento_id"], name: "idx_h3_municipios_departamento"
   end
 
+  create_table "helic3_normalizacion_cambios", force: :cascade do |t|
+    t.bigint "normalizacion_id", null: false
+    t.bigint "ticket_dato_id", null: false
+    t.string "ciudad_anterior"
+    t.bigint "municipio_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["normalizacion_id"], name: "idx_h3_normalizacion_cambios_normalizacion"
+    t.index ["ticket_dato_id"], name: "idx_h3_normalizacion_cambios_ticket_dato"
+  end
+
+  create_table "helic3_normalizaciones", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.string "estado", default: "aplicando", null: false
+    t.jsonb "conteos", default: {}, null: false
+    t.text "mensaje_error"
+    t.bigint "creada_por_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id"], name: "idx_h3_normalizaciones_account"
+    t.index ["creada_por_id"], name: "idx_h3_normalizaciones_creada_por"
+  end
+
   create_table "helic3_plantillas_correo", force: :cascade do |t|
     t.bigint "account_id", null: false
     t.bigint "proceso_garantia_id"
@@ -1712,8 +1735,10 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_10_120100) do
     t.string "centro_operacion_compania"
     t.string "centro_operacion_nombre"
     t.string "centro_operacion_ciudad"
+    t.bigint "municipio_id"
     t.index ["account_id"], name: "idx_h3_ticket_datos_account"
     t.index ["detalle_tipificado_id"], name: "idx_h3_ticket_datos_detalle"
+    t.index ["municipio_id"], name: "idx_h3_ticket_datos_municipio"
     t.index ["ticket_id"], name: "idx_h3_ticket_datos_ticket", unique: true
   end
 
@@ -2301,6 +2326,10 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_10_120100) do
   add_foreign_key "helic3_migraciones", "users", column: "subido_por_id", on_delete: :nullify
   add_foreign_key "helic3_municipio_alias", "helic3_municipios", column: "municipio_id"
   add_foreign_key "helic3_municipios", "helic3_departamentos", column: "departamento_id"
+  add_foreign_key "helic3_normalizacion_cambios", "helic3_normalizaciones", column: "normalizacion_id"
+  add_foreign_key "helic3_normalizacion_cambios", "helic3_ticket_datos", column: "ticket_dato_id"
+  add_foreign_key "helic3_normalizaciones", "accounts"
+  add_foreign_key "helic3_normalizaciones", "users", column: "creada_por_id", on_delete: :nullify
   add_foreign_key "helic3_plantillas_correo", "accounts"
   add_foreign_key "helic3_plantillas_correo", "helic3_catalogo_procesos_garantia", column: "proceso_garantia_id"
   add_foreign_key "helic3_plantillas_formato", "accounts"
@@ -2310,6 +2339,7 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_10_120100) do
   add_foreign_key "helic3_pqrs_detalles", "helic3_pqrs_motivos", column: "motivo_id"
   add_foreign_key "helic3_ticket_datos", "accounts"
   add_foreign_key "helic3_ticket_datos", "helic3_catalogo_detalles_tipificados", column: "detalle_tipificado_id"
+  add_foreign_key "helic3_ticket_datos", "helic3_municipios", column: "municipio_id"
   add_foreign_key "helic3_ticket_datos", "helic3_tickets", column: "ticket_id"
   add_foreign_key "helic3_tickets", "helic3_catalogo_categorias", column: "categoria_id"
   add_foreign_key "helic3_tickets", "helic3_catalogo_etapas_pqr", column: "etapa_id"

@@ -1,0 +1,97 @@
+<% content_for(:title) do %>Helic3 · Normalizar ciudades<% end %>
+<% opciones = @municipios.map { |m| ["#{m.nombre} (#{m.departamento.nombre})", m.id] } %>
+
+<header class="main-content__header" role="banner">
+  <h1 class="main-content__page-title" id="page-title">Helic3 · Normalizar ciudades de las fichas</h1>
+</header>
+
+<section class="main-content__body">
+  <div class="flex items-center justify-between mb-6">
+    <%= form_with url: helic3_admin_normalizaciones_path, method: :get, local: true do |f| %>
+      <div class="flex items-center">
+        <span class="field-unit__label mr-2">Cuenta</span>
+        <%= f.select :account_id, @cuentas.map { |c| [c.name, c.id] }, { selected: @cuenta&.id },
+                     onchange: 'this.form.submit()', class: 'border border-slate-100 p-1 rounded-md' %>
+      </div>
+    <% end %>
+    <%= link_to '← Catálogo de ciudades (DANE)', helic3_admin_municipios_path, class: 'text-blue-600' %>
+  </div>
+
+  <% if @cuenta %>
+    <% if @en_curso %>
+      <p class="mb-6 p-3 rounded-md bg-amber-50 text-amber-800">
+        Hay una normalización en curso en esta cuenta. Espera a que termine para lanzar otra.
+      </p>
+    <% end %>
+
+    <p class="text-sm text-slate-500 mb-4">
+      Se agrupan los valores distintos de ciudad de las fichas. Lo que el catálogo reconoce ya viene
+      propuesto; revisa los que piden elección y pulsa «Aplicar». Nada se cambia hasta que apliques.
+    </p>
+
+    <%= form_with url: helic3_admin_normalizaciones_path(account_id: @cuenta.id), method: :post, local: true do %>
+      <table class="w-full text-sm mb-4">
+        <thead>
+          <tr class="text-left border-b">
+            <th class="py-1">Ciudad actual</th><th>Casos</th><th>Estado</th><th>Municipio destino</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% @filas.each_with_index do |fila, i| %>
+            <tr class="border-b">
+              <td class="py-1"><%= fila.valor %></td>
+              <td><%= fila.num_casos %></td>
+              <td>
+                <% case fila.estado %>
+                <% when :automatico %>
+                  <span class="text-green-700">Automático</span>
+                <% when :ambiguo %>
+                  <span class="text-amber-700">Ambiguo · elige</span>
+                <% else %>
+                  <span class="text-slate-500">Sin coincidencia · elige</span>
+                <% end %>
+              </td>
+              <td>
+                <%= hidden_field_tag "decisiones[#{i}][valor]", fila.valor %>
+                <%= select_tag "decisiones[#{i}][municipio_id]",
+                               options_for_select(opciones, fila.municipio&.id),
+                               include_blank: '— sin asignar —',
+                               class: 'border border-slate-100 p-1 rounded-md w-72' %>
+              </td>
+            </tr>
+          <% end %>
+          <% if @filas.empty? %>
+            <tr><td colspan="4" class="py-4 text-slate-400 italic">No hay ciudades por normalizar en esta cuenta.</td></tr>
+          <% end %>
+        </tbody>
+      </table>
+
+      <% unless @filas.empty? || @en_curso %>
+        <%= submit_tag 'Aplicar normalización', class: 'button' %>
+      <% end %>
+    <% end %>
+
+    <h2 class="text-lg mt-8 mb-2">Historial</h2>
+    <table class="w-full text-sm">
+      <thead>
+        <tr class="text-left border-b">
+          <th class="py-1">#</th><th>Estado</th><th>Fichas</th><th>Fecha</th><th></th>
+        </tr>
+      </thead>
+      <tbody>
+        <% @corridas.each do |c| %>
+          <tr class="border-b">
+            <td class="py-1"><%= c.id %></td>
+            <td><%= c.estado %></td>
+            <td><%= c.conteos['fichas_tocadas'] %></td>
+            <td><%= c.created_at.strftime('%d/%m/%Y %H:%M') %></td>
+            <td><%= link_to 'Ver', helic3_admin_normalizacione_path(c), class: 'text-blue-600' %></td>
+          </tr>
+        <% end %>
+        <% if @corridas.empty? %>
+          <tr><td colspan="5" class="py-4 text-slate-400 italic">Aún no hay corridas.</td></tr>
+        <% end %>
+      </tbody>
+    </table>
+  <% end %>
+</section>

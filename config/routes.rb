@@ -886,6 +886,11 @@ Rails.application.routes.draw do
       resources :departamentos, only: %i[index new create edit update] do
         member { post :toggle }
       end
+      # CIU-03: normalización de las ciudades ya guardadas en las fichas. index analiza
+      # (solo lee), create aplica en Sidekiq, revertir deshace. Sin destroy ni edit.
+      resources :normalizaciones, only: %i[index show create] do
+        member { post :revertir }
+      end
     end
     authenticated :super_admin do
       mount Sidekiq::Web => '/monitoring/sidekiq'
