@@ -150,6 +150,7 @@ class Api::V1::Accounts::Helic3::IndicadoresController < Api::V1::Accounts::Base
   # tabla de tiendas.
   def filas_garantias(datos, seccion)
     return filas_centro(datos[:por_centro]) if seccion == 'por_centro'
+    return filas_matriz_garantias(datos, seccion) if MATRICES_GARANTIAS.key?(seccion)
     return filas_radicado_periodo(datos, seccion, 'Garantías') unless %w[mensual trimestral].include?(seccion)
 
     encabezados = [seccion == 'mensual' ? 'Mes' : 'Trimestre', 'Garantías', 'Facturas', 'Ratio', 'Solucionadas',
@@ -158,6 +159,21 @@ class Api::V1::Accounts::Helic3::IndicadoresController < Api::V1::Accounts::Base
       [f[:periodo], f[:cantidad], f[:facturas], f[:ratio], f[:solucionadas], f[:en_proceso], f[:subtotal]]
     end
     [encabezados, filas]
+  end
+
+  # IND-25: las matrices de Garantias como en pantalla -- solo los trimestres
+  # con datos y la fila Total.
+  MATRICES_GARANTIAS = { 'motivo_por_trimestre' => [:motivo, 'por_motivo'],
+                         'detalle_por_trimestre' => [:detalle, 'por_detalle'] }.freeze
+
+  def filas_matriz_garantias(datos, seccion)
+    campo, fallback = MATRICES_GARANTIAS[seccion]
+    registros = datos[seccion.to_sym]
+    sumas = %i[t1 t2 t3 t4 total].index_with { |clave| registros.sum { |f| f[clave] } }
+    columnas = sumas.select { |_clave, suma| suma.positive? }.keys | [:total]
+    filas = registros.map { |f| [f[campo] || FALLBACK_ETIQUETA[fallback], *f.values_at(*columnas)] }
+    encabezados = [campo.to_s.capitalize, *columnas.map { |clave| clave == :total ? 'Total' : clave.to_s.upcase }]
+    [encabezados, filas + [['Total', *sumas.values_at(*columnas)]]]
   end
 
   def filas_centro(registros)

@@ -727,15 +727,23 @@ const pivotPorMes = (filas, campo, trimestre, etiquetaSinDato) => {
   return { categorias, series };
 };
 
+// IND-25: el id del catálogo de un motivo/detalle a partir de su nombre (el
+// que traen las matrices), para filtrar desde la gráfica con el mismo filtro
+// de arriba. "Sin motivo"/"Sin detalle" no tienen id y no filtran.
+const idDeCatalogo = (tipo, nombre) =>
+  (catalogos.value[tipo] || []).find(fila => fila.nombre === nombre)?.id ??
+  null;
+
 // IND-21: la matriz (por trimestre o desplegada por mes) sale como columnas +
 // filas + Total para TablaIndicador, y como categorías + series para la
-// gráfica; las dos vistas comparten los mismos números.
+// gráfica; las dos vistas comparten los mismos números. IND-25: como el Dash
+// CX, solo los trimestres con datos, celdas en 0 vacías y orden por total.
 const armarMatriz = ({
-  titulo,
   columna,
   filasTrimestre,
   filasMes,
   campo,
+  catalogo,
   seleccionado,
   etiquetaSinDato,
 }) => {
@@ -747,7 +755,19 @@ const armarMatriz = ({
       }));
   const categorias = seleccionado
     ? pivotPorMes(filasMes, campo, seleccionado, etiquetaSinDato).categorias
-    : TRIMESTRES;
+    : TRIMESTRES.filter((_, indice) =>
+        series.some(serie => serie.valores[indice] > 0)
+      );
+  const valoresDe = serie =>
+    seleccionado
+      ? serie.valores
+      : categorias.map(
+          categoria => serie.valores[TRIMESTRES_NUMERO[categoria] - 1]
+        );
+  const seriesVisibles = series.map(serie => ({
+    nombre: serie.nombre,
+    valores: valoresDe(serie),
+  }));
   const etiquetasCategoria = categorias.map(categoria =>
     seleccionado ? etiquetaDeMes(categoria) : etiquetaDeTrimestre(categoria)
   );
@@ -757,6 +777,7 @@ const armarMatriz = ({
       clave: categoria,
       etiqueta: etiquetasCategoria[indice],
       numerica: true,
+      vacioSiCero: true,
     })),
     {
       clave: 'total',
@@ -765,58 +786,104 @@ const armarMatriz = ({
       clase: 'font-medium text-n-slate-12',
     },
   ];
-  const filas = series.map(serie => ({
-    nombre: serie.nombre,
-    ...Object.fromEntries(
-      categorias.map((categoria, indice) => [categoria, serie.valores[indice]])
-    ),
-    total: serie.valores.reduce((suma, valor) => suma + (valor || 0), 0),
-  }));
+  const filas = seriesVisibles
+    .map(serie => ({
+      nombre: serie.nombre,
+      valor:
+        serie.nombre === etiquetaSinDato
+          ? null
+          : idDeCatalogo(catalogo, serie.nombre),
+      ...Object.fromEntries(
+        categorias.map((categoria, indice) => [
+          categoria,
+          serie.valores[indice],
+        ])
+      ),
+      total: serie.valores.reduce((suma, valor) => suma + (valor || 0), 0),
+    }))
+    .sort((a, b) => b.total - a.total);
   return {
-    titulo,
     columnas,
     filas,
     total: filaTotal(filas, [...categorias, 'total'], 'nombre'),
     categorias,
     etiquetasCategoria,
-    series,
+    series: filas.map(fila => ({
+      nombre: fila.nombre,
+      valores: categorias.map(categoria => fila[categoria]),
+    })),
   };
+};
+
+// IND-25: clic sobre un motivo/detalle ya filtrado quita el filtro.
+const alternarFiltro = (clave, id) => {
+  if (id === null) return;
+  filtros[clave] = String(filtros[clave]) === String(id) ? '' : id;
 };
 
 const bloquesMatriz = computed(() => [
   {
     clave: 'motivo_por_trimestre',
-    subtitulo: 'MOTIVE_QUARTER_SUBTITLE',
+    tipo: 'motivo',
+    filtro: 'motivo_garantia_id',
+    tituloTexto: t('HELIC3_INDICADORES.GARANTIAS.MOTIVE_QUARTER'),
+    subtituloTexto: t('HELIC3_INDICADORES.GARANTIAS.MOTIVE_QUARTER_SUBTITLE'),
     seleccionado: trimestreMotivoSeleccionado.value,
     seleccionar: trimestre =>
       alternarTrimestre(trimestreMotivoSeleccionado, trimestre),
     ...armarMatriz({
-      titulo: 'MOTIVE_QUARTER',
       columna: 'MOTIVE_COLUMN',
       filasTrimestre: datos.value?.motivo_por_trimestre || [],
       filasMes: datos.value?.motivo_por_mes || [],
       campo: 'motivo',
+      catalogo: 'motivos_garantia',
       seleccionado: trimestreMotivoSeleccionado.value,
       etiquetaSinDato: t('HELIC3_INDICADORES.GARANTIAS.NO_MOTIVE'),
     }),
   },
   {
     clave: 'detalle_por_trimestre',
-    subtitulo: 'DETAIL_QUARTER_SUBTITLE',
+    tipo: 'detalle',
+    filtro: 'detalle_tipificado_id',
+    tituloTexto: t('HELIC3_INDICADORES.GARANTIAS.DETAIL_QUARTER'),
+    subtituloTexto: t('HELIC3_INDICADORES.GARANTIAS.DETAIL_QUARTER_SUBTITLE'),
     seleccionado: trimestreDetalleSeleccionado.value,
     seleccionar: trimestre =>
       alternarTrimestre(trimestreDetalleSeleccionado, trimestre),
     ...armarMatriz({
-      titulo: 'DETAIL_QUARTER',
       columna: 'DETAIL_COLUMN',
       filasTrimestre: datos.value?.detalle_por_trimestre || [],
       filasMes: datos.value?.detalle_por_mes || [],
       campo: 'detalle',
+      catalogo: 'detalles_tipificados',
       seleccionado: trimestreDetalleSeleccionado.value,
       etiquetaSinDato: t('HELIC3_INDICADORES.GARANTIAS.NO_DETAIL'),
     }),
   },
 ]);
+
+// "Garantías por motivo": sin trimestre abierto, clic en una barra abre ese
+// trimestre; con el trimestre abierto, clic en una barra filtra ese motivo.
+const SIN_DATO = 'sin-dato';
+const clicGraficaMotivo = (bloque, categoria, serie) => {
+  if (!bloque.seleccionado) {
+    bloque.seleccionar(categoria);
+    return;
+  }
+  const fila = bloque.filas.find(item => item.nombre === serie);
+  if (fila) alternarFiltro(bloque.filtro, fila.valor);
+};
+// "Detalle tipificado": barras horizontales con el total por detalle; clic
+// filtra ese detalle.
+const barrasDe = bloque =>
+  bloque.filas.map(fila => ({
+    clave: fila.valor ?? SIN_DATO,
+    etiqueta: fila.nombre,
+    valor: fila.total,
+  }));
+const clicBarraDetalle = (bloque, clave) => {
+  if (clave !== SIN_DATO) alternarFiltro(bloque.filtro, clave);
+};
 
 // "Detalle de clientes y casos" (mockup v12, data-stats-record/data-month):
 // el semaforo ya viene calculado del backend (PLZ-01); aqui solo se traduce
@@ -1208,10 +1275,28 @@ const conversacionUrlDe = fila =>
         <BloqueIndicador
           v-for="bloque in bloquesMatriz"
           :key="bloque.clave"
-          :titulo="t(`HELIC3_INDICADORES.GARANTIAS.${bloque.titulo}`)"
-          :subtitulo="t(`HELIC3_INDICADORES.GARANTIAS.${bloque.subtitulo}`)"
+          :titulo="bloque.tituloTexto"
+          :subtitulo="bloque.subtituloTexto"
         >
           <template #acciones>
+            <Button
+              v-if="bloque.seleccionado"
+              icon="i-lucide-arrow-left"
+              :label="t('HELIC3_INDICADORES.GARANTIAS.BACK_TO_QUARTERS')"
+              variant="ghost"
+              color="slate"
+              size="xs"
+              @click="bloque.seleccionar(bloque.seleccionado)"
+            />
+            <Button
+              v-if="filtros[bloque.filtro]"
+              icon="i-lucide-x"
+              :label="t('HELIC3_INDICADORES.FILTERS.REMOVE')"
+              variant="ghost"
+              color="slate"
+              size="xs"
+              @click="filtros[bloque.filtro] = ''"
+            />
             <Button
               icon="i-lucide-download"
               variant="ghost"
@@ -1228,28 +1313,46 @@ const conversacionUrlDe = fila =>
               :filas="bloque.filas"
               :total="bloque.total"
               clave-fila="nombre"
-            />
+            >
+              <!-- IND-25: "T1 ↓" despliega los meses de ese trimestre -->
+              <template
+                v-for="categoria in bloque.seleccionado
+                  ? []
+                  : bloque.categorias"
+                :key="categoria"
+                #[`encabezado-${categoria}`]="{ columna }"
+              >
+                <button
+                  type="button"
+                  class="inline-flex items-center gap-1 hover:text-n-brand"
+                  data-testid="abrir-trimestre"
+                  @click="bloque.seleccionar(categoria)"
+                >
+                  {{ columna.etiqueta }}
+                  <span class="i-lucide-chevron-down size-3" />
+                </button>
+              </template>
+            </TablaIndicador>
             <div class="min-w-0">
-              <Button
-                v-if="bloque.seleccionado"
-                variant="faded"
-                color="slate"
-                size="xs"
-                icon="i-lucide-arrow-left"
-                :label="t('HELIC3_INDICADORES.GARANTIAS.BACK_TO_QUARTERS')"
-                class="mb-2"
-                @click="bloque.seleccionar(bloque.seleccionado)"
-              />
               <MultiSeriesBarChart
+                v-if="bloque.tipo === 'motivo'"
                 :categories="bloque.categorias"
                 :category-labels="bloque.etiquetasCategoria"
                 :series="bloque.series"
                 :selected-category="bloque.seleccionado"
-                :aria-label="t(`HELIC3_INDICADORES.GARANTIAS.${bloque.titulo}`)"
+                :aria-label="bloque.tituloTexto"
                 @select-category="
-                  categoria =>
-                    !bloque.seleccionado && bloque.seleccionar(categoria)
+                  (categoria, serie) =>
+                    clicGraficaMotivo(bloque, categoria, serie)
                 "
+              />
+              <HorizontalBarChart
+                v-else
+                :items="barrasDe(bloque)"
+                :value-label="t('HELIC3_INDICADORES.GARANTIAS.COUNT_PRODUCTS')"
+                :selected="filtros[bloque.filtro] || null"
+                :aria-label="bloque.tituloTexto"
+                @select="clave => clicBarraDetalle(bloque, clave)"
               />
             </div>
           </div>

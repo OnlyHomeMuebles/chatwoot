@@ -7,9 +7,11 @@ import { formatearValor } from 'dashboard/helper/helic3/numero';
 // Una celda se personaliza con el slot `celda-<clave>` (p. ej. el mes que se
 // puede clickear para filtrar); la fila Total no usa slots. IND-22: una
 // columna con `formato` ('numero' | 'porcentaje' | 'moneda') se pinta con ese
-// formato, también en la fila Total.
+// formato, también en la fila Total. IND-25: un encabezado se personaliza con
+// el slot `encabezado-<clave>` (el trimestre que se despliega) y una columna
+// con `vacioSiCero` deja en blanco las celdas en 0, como las matrices del Dash CX.
 const props = defineProps({
-  // [{ clave, etiqueta, numerica?, formato?, clase? }]
+  // [{ clave, etiqueta, numerica?, formato?, clase?, vacioSiCero? }]
   columnas: { type: Array, required: true },
   filas: { type: Array, required: true },
   total: { type: Object, default: null },
@@ -18,10 +20,12 @@ const props = defineProps({
 
 const { t, locale } = useI18n();
 
-const mostrar = (columna, valor) =>
-  columna.formato
+const mostrar = (columna, valor) => {
+  if (columna.vacioSiCero && !valor) return '';
+  return columna.formato
     ? formatearValor(valor, columna.formato, locale.value)
     : valor;
+};
 
 const claveDe = (fila, indice) =>
   typeof props.claveFila === 'function'
@@ -46,7 +50,9 @@ const claseCelda = columna => [
             class="px-3 py-2 font-medium whitespace-nowrap"
             :class="columna.numerica ? 'text-right' : 'text-left'"
           >
-            {{ columna.etiqueta }}
+            <slot :name="`encabezado-${columna.clave}`" :columna="columna">
+              {{ columna.etiqueta }}
+            </slot>
           </th>
         </tr>
       </thead>
