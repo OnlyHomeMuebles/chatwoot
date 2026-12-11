@@ -26,7 +26,7 @@ RSpec.describe 'Helic3 Catalogos API', type: :request do
         body = response.parsed_body
         expect(body.keys).to include('tipos', 'motivos_pqr', 'etapas_pqr', 'resultados', 'coberturas_ciudad',
                                      'motivos_garantia', 'detalles_tipificados', 'procesos_garantia')
-        expect(body['tipos'].first.keys).to match_array(%w[id codigo nombre plazo_dias_habiles])
+        expect(body['tipos'].first.keys).to match_array(%w[id codigo nombre plazo_dias_habiles derecho_peticion])
         expect(body['etapas_pqr'].first.keys).to match_array(%w[id codigo nombre detiene_reloj visible_cliente inicial])
         expect(body['resultados'].first.keys).to match_array(%w[id codigo nombre cierra_pqr abre_garantia aprobacion_humana requiere_admin])
       end

@@ -133,15 +133,15 @@ RSpec.describe 'Helic3 Indicadores (IND-01)', type: :request do
       expect(response).to have_http_status(:unauthorized)
     end
 
-    it 'devuelve las ocho secciones de la respuesta' do
+    it 'devuelve las secciones de la respuesta' do
       crear_ticket_pqr(radicada_at: Time.zone.local(2026, 1, 1, 12, 0))
 
-      get_pqr
+      get_pqr(anio: 2026)
 
       expect(response).to have_http_status(:success)
       body = response.parsed_body
-      expect(body.keys).to match_array(%w[kpis mensual trimestral motivo_por_trimestre motivo_por_mes por_motivo
-                                          por_tipo por_categoria por_resultado por_responsable])
+      expect(body.keys).to match_array(%w[kpis anios_disponibles mensual trimestral motivo_por_trimestre motivo_por_mes
+                                          por_motivo por_tipo por_categoria por_resultado por_responsable])
       expect(body['kpis']['radicadas']).to eq(1)
     end
 
@@ -268,16 +268,15 @@ RSpec.describe 'Helic3 Indicadores (IND-01)', type: :request do
       expect(response).to have_http_status(:unprocessable_entity)
     end
 
-    it 'descarga motivo_por_trimestre con las columnas T1-T4 y total' do
+    it 'descarga motivo_por_trimestre con los trimestres con datos y la fila Total (IND-26)' do
       Helic3::Ticket.create!(account: account, title: 'Caso', categoria: categoria, motivo_pqr: motivo,
                              radicada_at: Time.zone.local(2026, 1, 1, 12, 0))
 
-      get_pqr_csv('motivo_por_trimestre')
+      get_pqr_csv('motivo_por_trimestre', anio: 2026)
 
       expect(response.headers['Content-Type']).to eq('text/csv')
       filas = CSV.parse(response.body.delete_prefix("\xEF\xBB\xBF"), col_sep: ';')
-      expect(filas.first).to eq(%w[Motivo T1 T2 T3 T4 Total])
-      expect(filas.second).to eq(%w[Calidad 1 0 0 0 1])
+      expect(filas).to eq([%w[Motivo T1 Total], %w[Calidad 1 1], %w[Total 1 1]])
     end
   end
 

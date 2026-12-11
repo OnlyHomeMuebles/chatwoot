@@ -40,7 +40,10 @@ const CORREOS = 'correos';
 const ENUM_ABRE_GARANTIA = ['nunca', 'siempre', 'segun_analisis'];
 const CAMPOS = {
   categorias: [{ key: 'genera_radicado', tipo: 'bool', default: true }],
-  tipos: [{ key: 'plazo_dias_habiles', tipo: 'numero' }],
+  tipos: [
+    { key: 'plazo_dias_habiles', tipo: 'numero' },
+    { key: 'derecho_peticion', tipo: 'bool' },
+  ],
   motivos_pqr: [
     { key: 'categoria_id', tipo: 'categoria', requerido: true },
     { key: 'abre_garantia', tipo: 'enum', opciones: ENUM_ABRE_GARANTIA },

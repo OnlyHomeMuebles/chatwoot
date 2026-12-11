@@ -32,9 +32,11 @@ class Helic3::Catalogo::SeederService
   ].freeze
 
   # plazo legal por tipo (addendum 24/08): P, Q y R responden en 15 dias
-  # habiles; sugerencia y felicitacion no tienen plazo legal (null a proposito)
+  # habiles; sugerencia y felicitacion no tienen plazo legal (null a proposito).
+  # IND-26: derecho_peticion marca los tipos que cuenta por defecto la pestana
+  # "Derechos de Peticion" de Indicadores.
   TIPOS = [
-    { nombre: 'Petición', codigo: 'peticion', plazo_dias_habiles: 15 },
+    { nombre: 'Petición', codigo: 'peticion', plazo_dias_habiles: 15, derecho_peticion: true },
     { nombre: 'Queja', codigo: 'queja', plazo_dias_habiles: 15 },
     { nombre: 'Reclamo', codigo: 'reclamo', plazo_dias_habiles: 15 },
     { nombre: 'Sugerencia', codigo: 'sugerencia' },

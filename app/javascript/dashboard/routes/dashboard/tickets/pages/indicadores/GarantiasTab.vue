@@ -25,6 +25,10 @@ import {
   etiquetaTrimestre,
   nombreMes,
 } from 'dashboard/helper/helic3/fecha';
+import {
+  armarMatriz as armarMatrizTrimestral,
+  trimestreDeMes,
+} from 'dashboard/helper/helic3/matrizTrimestral';
 
 // IND-01: primera pestaña de Indicadores. Garantías que YA están en el CRM,
 // con filtros resueltos en el servidor (GET helic3/indicadores/garantias).
@@ -50,7 +54,6 @@ const cargando = computed(
 // IND-22: un solo año a la vez, por defecto el actual (como el servidor).
 const ANIO_ACTUAL = new Date().getFullYear();
 const MESES = Array.from({ length: 12 }, (_, i) => i + 1);
-const TRIMESTRES = ['T1', 'T2', 'T3', 'T4'];
 const ALTURA_GRAFICA = 240;
 // clave de la fila sin tienda: se ve y se despliega, pero no filtra
 const SIN_TIENDA = 'sin-tienda';
@@ -393,8 +396,6 @@ const filaTotal = (filas, campos, columnaEtiqueta) => ({
   [columnaEtiqueta]: t('HELIC3_INDICADORES.GARANTIAS.TOTAL_COLUMN'),
   ...Object.fromEntries(campos.map(campo => [campo, sumar(filas, campo)])),
 });
-const trimestreDeMes = periodo =>
-  Math.floor((Number(periodo.split('-')[1]) - 1) / 3) + 1;
 
 // mismo redondeo que Helic3::Indicadores::Garantias#ratio_de
 const ratioDe = (garantias, facturas) =>
@@ -689,42 +690,9 @@ const barrasProducto = computed(() =>
   }))
 );
 
-// Paridad con el Dash CX ("Garantías por motivo"/"Detalle tipificado"): matriz
-// motivo/detalle x trimestre con gráfico de colores; click en un trimestre lo
-// despliega por mes. Misma mecánica que DevolucionesTab.vue (la fuente es
-// motivo_por_mes/detalle_por_mes, el trimestre viene agregado del backend).
-const TRIMESTRES_NUMERO = { T1: 1, T2: 2, T3: 3, T4: 4 };
-
 const alternarTrimestre = (seleccionadoRef, trimestre) => {
   seleccionadoRef.value =
     seleccionadoRef.value === trimestre ? null : trimestre;
-};
-
-// Pivotea {motivo/detalle, periodo, cantidad} (lo que trae *_por_mes) a series
-// por nombre, recortadas al trimestre clickeado -- el periodo trae el año, así
-// que con el filtro de Año en "Todos" cada año del trimestre es su columna.
-const pivotPorMes = (filas, campo, trimestre, etiquetaSinDato) => {
-  const delTrimestre = filas.filter(
-    fila => TRIMESTRES_NUMERO[trimestre] === trimestreDeMes(fila.periodo)
-  );
-  const categorias = [
-    ...new Set(delTrimestre.map(fila => fila.periodo)),
-  ].sort();
-  const nombres = [
-    ...new Set(delTrimestre.map(fila => fila[campo] ?? etiquetaSinDato)),
-  ];
-  const series = nombres.map(nombre => ({
-    nombre,
-    valores: categorias.map(
-      periodo =>
-        delTrimestre.find(
-          fila =>
-            (fila[campo] ?? etiquetaSinDato) === nombre &&
-            fila.periodo === periodo
-        )?.cantidad || 0
-    ),
-  }));
-  return { categorias, series };
 };
 
 // IND-25: el id del catálogo de un motivo/detalle a partir de su nombre (el
@@ -734,86 +702,15 @@ const idDeCatalogo = (tipo, nombre) =>
   (catalogos.value[tipo] || []).find(fila => fila.nombre === nombre)?.id ??
   null;
 
-// IND-21: la matriz (por trimestre o desplegada por mes) sale como columnas +
-// filas + Total para TablaIndicador, y como categorías + series para la
-// gráfica; las dos vistas comparten los mismos números. IND-25: como el Dash
-// CX, solo los trimestres con datos, celdas en 0 vacías y orden por total.
-const armarMatriz = ({
-  columna,
-  filasTrimestre,
-  filasMes,
-  campo,
-  catalogo,
-  seleccionado,
-  etiquetaSinDato,
-}) => {
-  const series = seleccionado
-    ? pivotPorMes(filasMes, campo, seleccionado, etiquetaSinDato).series
-    : filasTrimestre.map(fila => ({
-        nombre: fila[campo] ?? etiquetaSinDato,
-        valores: [fila.t1, fila.t2, fila.t3, fila.t4],
-      }));
-  const categorias = seleccionado
-    ? pivotPorMes(filasMes, campo, seleccionado, etiquetaSinDato).categorias
-    : TRIMESTRES.filter((_, indice) =>
-        series.some(serie => serie.valores[indice] > 0)
-      );
-  const valoresDe = serie =>
-    seleccionado
-      ? serie.valores
-      : categorias.map(
-          categoria => serie.valores[TRIMESTRES_NUMERO[categoria] - 1]
-        );
-  const seriesVisibles = series.map(serie => ({
-    nombre: serie.nombre,
-    valores: valoresDe(serie),
-  }));
-  const etiquetasCategoria = categorias.map(categoria =>
-    seleccionado ? etiquetaDeMes(categoria) : etiquetaDeTrimestre(categoria)
-  );
-  const columnas = [
-    { clave: 'nombre', etiqueta: t(`HELIC3_INDICADORES.GARANTIAS.${columna}`) },
-    ...categorias.map((categoria, indice) => ({
-      clave: categoria,
-      etiqueta: etiquetasCategoria[indice],
-      numerica: true,
-      vacioSiCero: true,
-    })),
-    {
-      clave: 'total',
-      etiqueta: t('HELIC3_INDICADORES.GARANTIAS.TOTAL_COLUMN'),
-      numerica: true,
-      clase: 'font-medium text-n-slate-12',
-    },
-  ];
-  const filas = seriesVisibles
-    .map(serie => ({
-      nombre: serie.nombre,
-      valor:
-        serie.nombre === etiquetaSinDato
-          ? null
-          : idDeCatalogo(catalogo, serie.nombre),
-      ...Object.fromEntries(
-        categorias.map((categoria, indice) => [
-          categoria,
-          serie.valores[indice],
-        ])
-      ),
-      total: serie.valores.reduce((suma, valor) => suma + (valor || 0), 0),
-    }))
-    .sort((a, b) => b.total - a.total);
-  return {
-    columnas,
-    filas,
-    total: filaTotal(filas, [...categorias, 'total'], 'nombre'),
-    categorias,
-    etiquetasCategoria,
-    series: filas.map(fila => ({
-      nombre: fila.nombre,
-      valores: categorias.map(categoria => fila[categoria]),
-    })),
-  };
-};
+const armarMatriz = ({ columna, catalogo, ...resto }) =>
+  armarMatrizTrimestral({
+    ...resto,
+    etiquetaColumna: t(`HELIC3_INDICADORES.GARANTIAS.${columna}`),
+    etiquetaTotal: t('HELIC3_INDICADORES.GARANTIAS.TOTAL_COLUMN'),
+    etiquetarMes: etiquetaDeMes,
+    etiquetarTrimestre: etiquetaDeTrimestre,
+    idDe: nombre => idDeCatalogo(catalogo, nombre),
+  });
 
 // IND-25: clic sobre un motivo/detalle ya filtrado quita el filtro.
 const alternarFiltro = (clave, id) => {
