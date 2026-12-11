@@ -18,6 +18,7 @@ import EstadoSincronizacion from 'dashboard/components-next/helic3/EstadoSincron
 import { useIndicadoresStore } from 'dashboard/store/helic3/indicadores';
 import IndicadoresAPI from 'dashboard/api/helic3/indicadores';
 import { downloadBlobResponse } from 'dashboard/helper/helic3/downloadHelper';
+import { formatearValor } from 'dashboard/helper/helic3/numero';
 import {
   etiquetaMes,
   etiquetaTrimestre,
@@ -45,31 +46,47 @@ const cargando = computed(
   () => indicadoresStore.getUIFlags.isFetchingGarantias
 );
 
+// IND-22: un solo año a la vez, por defecto el actual (como el servidor).
 const ANIO_ACTUAL = new Date().getFullYear();
-const ANIOS = Array.from({ length: 5 }, (_, i) => ANIO_ACTUAL - i);
 const MESES = Array.from({ length: 12 }, (_, i) => i + 1);
 const TRIMESTRES = ['T1', 'T2', 'T3', 'T4'];
 const ALTURA_GRAFICA = 240;
 const DEBOUNCE_BUSQUEDA_MS = 300;
-// porcentaje: el eje derecho de "% solucionadas" nunca pasa de 100
-const TOPE_PORCENTAJE = 100;
 // clave de las barras sin ciudad: se ven, pero no filtran
 const SIN_CIUDAD = 'sin-ciudad';
 
-const filtros = reactive({
-  anio: '',
+const FILTROS_INICIALES = {
+  anio: ANIO_ACTUAL,
   mes: '',
   cobertura_ciudad_id: '',
   motivo_garantia_id: '',
+  estado: '',
   detalle_tipificado_id: '',
   proceso_id: '',
   producto: '',
-});
+};
+const filtros = reactive({ ...FILTROS_INICIALES });
 
 const todos = () => ({ value: '', label: t('HELIC3_INDICADORES.FILTERS.ALL') });
-const anioOptions = computed(() => [
+// IND-22: Año sin "Todos", solo años con datos (los trae el servidor).
+const anioOptions = computed(() =>
+  (datos.value?.anios_disponibles || [ANIO_ACTUAL]).map(anio => ({
+    value: anio,
+    label: String(anio),
+  }))
+);
+// "Etapa" del Dash CX: Solucionada / En gestión (el filtro por proceso sigue,
+// ahora con el nombre "Proceso").
+const estadoOptions = computed(() => [
   todos(),
-  ...ANIOS.map(anio => ({ value: anio, label: String(anio) })),
+  {
+    value: 'solucionada',
+    label: t('HELIC3_INDICADORES.GARANTIAS.CASES.STAGE_SOLUCIONADA'),
+  },
+  {
+    value: 'en_gestion',
+    label: t('HELIC3_INDICADORES.GARANTIAS.CASES.STAGE_EN_GESTION'),
+  },
 ]);
 
 // N4 (revision de Jhan, PR #113): Karen espera nombres de mes, no 1-12.
@@ -78,14 +95,11 @@ const mesOptions = computed(() => [
   ...MESES.map(mes => ({ value: mes, label: nombreMes(mes, locale.value) })),
 ]);
 
-// IND-21: meses por nombre y trimestres "T1 (Ene–Mar)". Mientras el año
-// admita "Todos" (hasta IND-22) la etiqueta lleva el año, para que dos
-// "Enero" de años distintos no se confundan.
-const conAnio = computed(() => filtros.anio === '');
-const etiquetaDeMes = periodo =>
-  etiquetaMes(periodo, locale.value, conAnio.value);
-const etiquetaDeTrimestre = periodo =>
-  etiquetaTrimestre(periodo, locale.value, conAnio.value);
+// IND-21: meses por nombre y trimestres "T1 (Ene–Mar)". IND-22: un solo
+// año a la vez, así que la etiqueta ya no lleva el año.
+const etiquetaDeMes = periodo => etiquetaMes(periodo, locale.value);
+const etiquetaDeTrimestre = periodo => etiquetaTrimestre(periodo, locale.value);
+const formato = (valor, tipo) => formatearValor(valor, tipo, locale.value);
 
 const opcionesDe = tipo =>
   computed(() => [
@@ -103,8 +117,8 @@ const procesoOptions = opcionesDe('procesos_garantia');
 // Panel de filtros (ajuste visual pedido sobre el mockup v12): una etiqueta
 // fija por campo en vez de que el select muestre su nombre solo cuando esta
 // vacio. Un solo array en vez de seis bloques <Select> casi identicos en el
-// template. Mismo agrupamiento del mockup v12: año/mes/ciudad/motivo/etapa en
-// una fila, detalle tipificado junto al producto en la segunda.
+// template. IND-22: orden del Dash CX (año/mes/centro/motivo/etapa); producto,
+// proceso y detalle en la segunda fila.
 const selectFiltrosPrincipales = computed(() => [
   {
     clave: 'anio',
@@ -127,17 +141,24 @@ const selectFiltrosPrincipales = computed(() => [
     opciones: motivoOptions.value,
   },
   {
-    clave: 'proceso_id',
-    label: t('HELIC3_INDICADORES.FILTERS.STAGE'),
-    opciones: procesoOptions.value,
+    clave: 'estado',
+    label: t('HELIC3_INDICADORES.FILTERS.ESTADO'),
+    opciones: estadoOptions.value,
   },
 ]);
 
-const detalleFiltro = computed(() => ({
-  clave: 'detalle_tipificado_id',
-  label: t('HELIC3_INDICADORES.FILTERS.DETAIL'),
-  opciones: detalleOptions.value,
-}));
+const selectFiltrosSecundarios = computed(() => [
+  {
+    clave: 'proceso_id',
+    label: t('HELIC3_INDICADORES.FILTERS.PROCESS'),
+    opciones: procesoOptions.value,
+  },
+  {
+    clave: 'detalle_tipificado_id',
+    label: t('HELIC3_INDICADORES.FILTERS.DETAIL'),
+    opciones: detalleOptions.value,
+  },
+]);
 
 const huboError = ref(false);
 // IND-21: "Última actualización" del encabezado = hora de la última
@@ -219,9 +240,7 @@ const trimestreMotivoSeleccionado = ref(null);
 const trimestreDetalleSeleccionado = ref(null);
 
 const limpiarFiltros = () => {
-  Object.keys(filtros).forEach(clave => {
-    filtros[clave] = '';
-  });
+  Object.assign(filtros, FILTROS_INICIALES);
   trimestreSeleccionado.value = null;
   trimestreMotivoSeleccionado.value = null;
   trimestreDetalleSeleccionado.value = null;
@@ -233,9 +252,7 @@ const limpiarFiltros = () => {
 // el resto del tablero. IND-21: como en el Dash CX, un clic sobre el valor ya
 // filtrado quita ese filtro.
 const periodoFiltrado = computed(() =>
-  filtros.anio && filtros.mes
-    ? `${filtros.anio}-${String(filtros.mes).padStart(2, '0')}`
-    : null
+  filtros.mes ? `${filtros.anio}-${String(filtros.mes).padStart(2, '0')}` : null
 );
 
 const seleccionarPeriodo = periodo => {
@@ -265,9 +282,8 @@ const seleccionarProducto = nombre => {
 };
 
 // Quitar un filtro individual sin tocar los demás (la "x" de cada tabla, igual
-// que la de las matrices por trimestre). El periodo son dos campos.
+// que la de las matrices por trimestre). IND-22: el año siempre queda puesto.
 const limpiarPeriodo = () => {
-  filtros.anio = '';
   filtros.mes = '';
 };
 
@@ -292,6 +308,7 @@ watch(
     filtros.mes,
     filtros.cobertura_ciudad_id,
     filtros.motivo_garantia_id,
+    filtros.estado,
     filtros.detalle_tipificado_id,
     filtros.proceso_id,
   ],
@@ -310,51 +327,52 @@ watch(
   }
 );
 
+// IND-22: un año (o mes) con facturas y sin garantías sí tiene datos: se ve
+// con 0 garantías y ratio 0%.
 const sinDatos = computed(
-  () => !!datos.value && datos.value.kpis.garantias === 0
+  () =>
+    !!datos.value &&
+    datos.value.kpis.garantias === 0 &&
+    !datos.value.kpis.facturas
 );
 
-// IND-21: tarjetas del Dash CX con borde de color (azul, verde, ámbar, cian,
-// azul). "Productos" queda al final hasta que IND-22 la pase al bloque
-// Productos.
-const kpiCards = computed(() => [
-  {
-    label: t('HELIC3_INDICADORES.GARANTIAS.KPI_TOTAL'),
-    valor: datos.value?.kpis.garantias,
-    descripcion: t('HELIC3_INDICADORES.GARANTIAS.KPI_TOTAL_DESC'),
-    color: 'blue',
-  },
-  {
-    label: t('HELIC3_INDICADORES.GARANTIAS.KPI_SOLVED'),
-    valor: datos.value?.kpis.solucionadas,
-    descripcion: t('HELIC3_INDICADORES.GARANTIAS.KPI_SOLVED_DESC'),
-    color: 'teal',
-  },
-  {
-    label: t('HELIC3_INDICADORES.GARANTIAS.KPI_IN_PROGRESS'),
-    valor: datos.value?.kpis.en_proceso,
-    descripcion: t('HELIC3_INDICADORES.GARANTIAS.KPI_IN_PROGRESS_DESC'),
-    color: 'amber',
-  },
-  {
-    label: t('HELIC3_INDICADORES.GARANTIAS.KPI_INVOICES'),
-    valor: datos.value?.kpis.facturas,
-    descripcion: t('HELIC3_INDICADORES.GARANTIAS.KPI_INVOICES_DESC'),
-    color: 'iris',
-  },
-  {
-    label: t('HELIC3_INDICADORES.GARANTIAS.KPI_RATIO'),
-    valor: datos.value ? `${datos.value.kpis.ratio}%` : undefined,
-    descripcion: t('HELIC3_INDICADORES.GARANTIAS.KPI_RATIO_DESC'),
-    color: 'blue',
-  },
-  {
-    label: t('HELIC3_INDICADORES.GARANTIAS.KPI_PRODUCTS'),
-    valor: datos.value?.kpis.productos,
-    descripcion: t('HELIC3_INDICADORES.GARANTIAS.KPI_PRODUCTS_DESC'),
-    color: 'slate',
-  },
-]);
+// IND-21/22: las cinco tarjetas del Dash CX con borde de color (azul, verde,
+// ámbar, cian, azul). "Productos" pasa al encabezado del bloque Productos.
+const kpiCards = computed(() => {
+  const kpis = datos.value?.kpis;
+  return [
+    {
+      label: t('HELIC3_INDICADORES.GARANTIAS.KPI_TOTAL'),
+      valor: kpis && formato(kpis.garantias),
+      descripcion: t('HELIC3_INDICADORES.GARANTIAS.KPI_TOTAL_DESC'),
+      color: 'blue',
+    },
+    {
+      label: t('HELIC3_INDICADORES.GARANTIAS.KPI_SOLVED'),
+      valor: kpis && formato(kpis.solucionadas),
+      descripcion: t('HELIC3_INDICADORES.GARANTIAS.KPI_SOLVED_DESC'),
+      color: 'teal',
+    },
+    {
+      label: t('HELIC3_INDICADORES.GARANTIAS.KPI_IN_PROGRESS'),
+      valor: kpis && formato(kpis.en_proceso),
+      descripcion: t('HELIC3_INDICADORES.GARANTIAS.KPI_IN_PROGRESS_DESC'),
+      color: 'amber',
+    },
+    {
+      label: t('HELIC3_INDICADORES.GARANTIAS.KPI_INVOICES'),
+      valor: kpis && formato(kpis.facturas),
+      descripcion: t('HELIC3_INDICADORES.GARANTIAS.KPI_INVOICES_DESC'),
+      color: 'iris',
+    },
+    {
+      label: t('HELIC3_INDICADORES.GARANTIAS.KPI_RATIO'),
+      valor: kpis && formato(kpis.ratio, 'porcentaje'),
+      descripcion: t('HELIC3_INDICADORES.GARANTIAS.KPI_RATIO_DESC'),
+      color: 'blue',
+    },
+  ];
+});
 
 // IND-21: fila Total de cada tabla, sumada sobre las filas que se ven.
 const sumar = (filas, campo) =>
@@ -367,26 +385,57 @@ const filaTotal = (filas, campos, columnaEtiqueta) => ({
 const ratioDe = (garantias, facturas) =>
   facturas ? Math.round((garantias / facturas) * 10000) / 100 : 0;
 
-const CAMPOS_PERIODO = ['cantidad', 'solucionadas', 'en_proceso'];
+// IND-22: detalle mensual y trimestral con las columnas del Dash CX. El
+// Total suma las filas y recalcula el ratio del conjunto, así coincide con
+// las tarjetas.
+const CAMPOS_PERIODO = [
+  'cantidad',
+  'facturas',
+  'solucionadas',
+  'en_proceso',
+  'subtotal',
+];
 const columnasPeriodo = primera => [
   { clave: 'periodo', etiqueta: primera },
   {
     clave: 'cantidad',
     etiqueta: t('HELIC3_INDICADORES.GARANTIAS.COUNT'),
     numerica: true,
+    formato: 'numero',
+    clase: 'font-medium text-n-slate-12',
+  },
+  {
+    clave: 'facturas',
+    etiqueta: t('HELIC3_INDICADORES.GARANTIAS.KPI_INVOICES'),
+    numerica: true,
+    formato: 'numero',
+  },
+  {
+    clave: 'ratio',
+    etiqueta: t('HELIC3_INDICADORES.GARANTIAS.RATIO'),
+    numerica: true,
+    formato: 'porcentaje',
     clase: 'font-medium text-n-slate-12',
   },
   {
     clave: 'solucionadas',
     etiqueta: t('HELIC3_INDICADORES.GARANTIAS.KPI_SOLVED'),
     numerica: true,
+    formato: 'numero',
     clase: 'text-n-teal-11',
   },
   {
     clave: 'en_proceso',
-    etiqueta: t('HELIC3_INDICADORES.GARANTIAS.KPI_IN_PROGRESS'),
+    etiqueta: t('HELIC3_INDICADORES.GARANTIAS.IN_MANAGEMENT'),
     numerica: true,
+    formato: 'numero',
     clase: 'text-n-amber-11',
+  },
+  {
+    clave: 'subtotal',
+    etiqueta: t('HELIC3_INDICADORES.GARANTIAS.SUBTOTAL'),
+    numerica: true,
+    formato: 'moneda',
   },
 ];
 const columnasMensual = computed(() =>
@@ -395,26 +444,22 @@ const columnasMensual = computed(() =>
 const columnasTrimestral = computed(() =>
   columnasPeriodo(t('HELIC3_INDICADORES.GARANTIAS.QUARTER_COLUMN'))
 );
-const totalMensual = computed(() =>
-  filaTotal(datos.value?.mensual || [], CAMPOS_PERIODO, 'periodo')
-);
+const totalPeriodo = filas => {
+  const total = filaTotal(filas, CAMPOS_PERIODO, 'periodo');
+  return { ...total, ratio: ratioDe(total.cantidad, total.facturas) };
+};
+const totalMensual = computed(() => totalPeriodo(datos.value?.mensual || []));
 const totalTrimestral = computed(() =>
-  filaTotal(datos.value?.trimestral || [], CAMPOS_PERIODO, 'periodo')
+  totalPeriodo(datos.value?.trimestral || [])
 );
 
-// "Recuento vs. ratio" (mockup v12): el mockup traza una linea de
-// garantias/facturas; mientras IND-22 no la cambie al ratio, la linea muestra
-// % solucionadas -- un ratio real, calculable hoy, no un dato inventado.
-const porcentajeSolucionadas = fila =>
-  fila.cantidad > 0
-    ? Math.round((fila.solucionadas / fila.cantidad) * 1000) / 10
-    : 0;
-
+// "Recuento vs ratio" del Dash CX: barras de garantías (eje "Cant.") y línea
+// del ratio garantías ÷ facturas (eje derecho).
 const graficaDe = filas => ({
   categories: filas.map(fila => fila.periodo),
   categoryLabels: filas.map(fila => etiquetaDeMes(fila.periodo)),
   barData: filas.map(fila => fila.cantidad),
-  lineData: filas.map(porcentajeSolucionadas),
+  lineData: filas.map(fila => fila.ratio),
 });
 const graficaMensual = computed(() => graficaDe(datos.value?.mensual || []));
 
@@ -498,6 +543,7 @@ const columnasCiudad = computed(() => [
     clave: 'ratio',
     etiqueta: t('HELIC3_INDICADORES.GARANTIAS.KPI_RATIO'),
     numerica: true,
+    formato: 'porcentaje',
     clase: 'font-medium text-n-slate-12',
   },
 ]);
@@ -507,7 +553,7 @@ const totalCiudad = computed(() => {
     ['cantidad', 'facturas'],
     'etiqueta'
   );
-  return { ...total, ratio: `${ratioDe(total.cantidad, total.facturas)}%` };
+  return { ...total, ratio: ratioDe(total.cantidad, total.facturas) };
 });
 const barrasRatioCiudad = computed(() =>
   (datos.value?.por_ciudad || []).map(fila => ({
@@ -737,7 +783,7 @@ const conversacionUrlDe = fila =>
           />
         </div>
       </div>
-      <div class="grid gap-3 mt-3 md:grid-cols-[1fr_1fr_auto] md:items-end">
+      <div class="grid gap-3 mt-3 md:grid-cols-[1fr_1fr_1fr_auto] md:items-end">
         <div class="min-w-0 space-y-1.5">
           <label class="block text-xs font-medium text-n-slate-11">
             {{ t('HELIC3_INDICADORES.FILTERS.PRODUCT') }}
@@ -747,14 +793,18 @@ const conversacionUrlDe = fila =>
             :placeholder="t('HELIC3_INDICADORES.FILTERS.PRODUCT_PLACEHOLDER')"
           />
         </div>
-        <div class="min-w-0 space-y-1.5">
+        <div
+          v-for="filtro in selectFiltrosSecundarios"
+          :key="filtro.clave"
+          class="min-w-0 space-y-1.5"
+        >
           <label class="block text-xs font-medium text-n-slate-11">
-            {{ detalleFiltro.label }}
+            {{ filtro.label }}
           </label>
           <Select
-            v-model="filtros[detalleFiltro.clave]"
-            :options="detalleFiltro.opciones"
-            :aria-label="detalleFiltro.label"
+            v-model="filtros[filtro.clave]"
+            :options="filtro.opciones"
+            :aria-label="filtro.label"
           />
         </div>
         <Button
@@ -796,7 +846,7 @@ const conversacionUrlDe = fila =>
 
       <template v-else>
         <!-- Tarjetas KPI con borde de color, como el Dash CX -->
-        <div class="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+        <div class="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
           <KpiCard
             v-for="tarjeta in kpiCards"
             :key="tarjeta.label"
@@ -812,7 +862,7 @@ const conversacionUrlDe = fila =>
           >
             <template #acciones>
               <Button
-                v-if="filtros.anio || filtros.mes"
+                v-if="filtros.mes"
                 icon="i-lucide-arrow-left"
                 :label="t('HELIC3_INDICADORES.FILTERS.REMOVE')"
                 variant="ghost"
@@ -861,9 +911,8 @@ const conversacionUrlDe = fila =>
               v-bind="graficaMensual"
               :bar-label="t('HELIC3_INDICADORES.GARANTIAS.COUNT')"
               :bar-axis-title="t('HELIC3_INDICADORES.GARANTIAS.AXIS_COUNT')"
-              :line-label="t('HELIC3_INDICADORES.GARANTIAS.RESOLVED_RATE')"
-              :line-axis-title="t('HELIC3_INDICADORES.GARANTIAS.RESOLVED_RATE')"
-              :line-max="TOPE_PORCENTAJE"
+              :line-label="t('HELIC3_INDICADORES.GARANTIAS.RATIO')"
+              :line-axis-title="t('HELIC3_INDICADORES.GARANTIAS.AXIS_RATIO')"
               :selected-category="periodoFiltrado"
               :height="ALTURA_GRAFICA"
               :aria-label="t('HELIC3_INDICADORES.GARANTIAS.MONTHLY_CHART')"
@@ -955,9 +1004,8 @@ const conversacionUrlDe = fila =>
               v-bind="graficaTrimestre"
               :bar-label="t('HELIC3_INDICADORES.GARANTIAS.COUNT')"
               :bar-axis-title="t('HELIC3_INDICADORES.GARANTIAS.AXIS_COUNT')"
-              :line-label="t('HELIC3_INDICADORES.GARANTIAS.RESOLVED_RATE')"
-              :line-axis-title="t('HELIC3_INDICADORES.GARANTIAS.RESOLVED_RATE')"
-              :line-max="TOPE_PORCENTAJE"
+              :line-label="t('HELIC3_INDICADORES.GARANTIAS.RATIO')"
+              :line-axis-title="t('HELIC3_INDICADORES.GARANTIAS.AXIS_RATIO')"
               :selected-category="periodoFiltrado"
               :height="180"
               :aria-label="tituloTrimestreSeleccionado"
@@ -1012,7 +1060,6 @@ const conversacionUrlDe = fila =>
                   {{ etiquetaDe('BY_CITY', fila.etiqueta) }}
                 </button>
               </template>
-              <template #celda-ratio="{ valor }">{{ valor }}%</template>
             </TablaIndicador>
           </BloqueIndicador>
           <BloqueIndicador
@@ -1094,6 +1141,12 @@ const conversacionUrlDe = fila =>
             :titulo="t('HELIC3_INDICADORES.GARANTIAS.BY_PRODUCT')"
           >
             <template #acciones>
+              <span class="me-2 text-xs text-n-slate-11">
+                {{ t('HELIC3_INDICADORES.GARANTIAS.KPI_PRODUCTS') }}:
+                <strong class="tabular-nums text-n-slate-12">
+                  {{ formato(datos.kpis.productos) }}
+                </strong>
+              </span>
               <Button
                 v-if="filtros.producto"
                 icon="i-lucide-arrow-left"

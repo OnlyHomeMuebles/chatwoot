@@ -24,8 +24,16 @@ class Helic3::Indicadores::Garantias
   FECHA_LOCAL_ITEM = "(helic3_garantias.abierta_at AT TIME ZONE 'UTC') " \
                      "AT TIME ZONE '#{Helic3::CalendarioHabil::ZONA}'".freeze
 
+  # IND-22: Indicadores muestra un solo año a la vez; sin anio en la peticion
+  # se usa el año en curso en hora de Bogota (lo aplica el controlador).
+  ESTADOS = %w[solucionada en_gestion].freeze
+
   def self.call(account:, filtros: {})
     new(account: account, filtros: filtros).call
+  end
+
+  def self.anio_actual
+    Time.current.in_time_zone(Helic3::CalendarioHabil::ZONA).year
   end
 
   def initialize(account:, filtros: {})
@@ -36,8 +44,9 @@ class Helic3::Indicadores::Garantias
   def call
     {
       kpis: kpis,
-      mensual: mensual,
-      trimestral: trimestral,
+      anios_disponibles: Helic3::Indicadores::PeriodosGarantias.anios_disponibles(account, FECHA_LOCAL),
+      mensual: periodos.mensual,
+      trimestral: periodos.trimestral,
       por_ciudad: por_ciudad,
       por_motivo: por_motivo,
       por_detalle: por_detalle,
@@ -72,44 +81,17 @@ class Helic3::Indicadores::Garantias
       en_proceso: base.where(cerrada_at: nil).count,
       productos: items_filtrados.count,
       facturas: facturas,
-      ratio: ratio_de(garantias, facturas)
+      ratio: ratio_de(garantias, facturas),
+      subtotal: facturas_filtradas.sum(:valor_subtotal).to_f
     }
   end
 
-  # DATE_TRUNC agrupa por anio+mes a la vez (no solo "mes del calendario"), asi
-  # datos de anios distintos nunca se mezclan en la misma barra.
-  def mensual
-    agrupar_por_fecha("DATE_TRUNC('month', #{FECHA_LOCAL})") { |fecha| fecha.strftime('%Y-%m') }
-  end
-
-  def trimestral
-    agrupar_por_fecha("DATE_TRUNC('quarter', #{FECHA_LOCAL})") { |fecha| "#{fecha.year}-T#{((fecha.month - 1) / 3) + 1}" }
-  end
-
-  # CA: "no aparecen meses posteriores al actual" -- se descarta cualquier grupo
-  # cuya fecha truncada caiga despues de este mes, sin importar el anio filtrado.
-  # La fecha agrupada llega sin zona (DATE_TRUNC sobre FECHA_LOCAL ya la resto),
-  # asi que el limite tambien se calcula en hora de Bogota, no en UTC.
-  #
-  # Ajuste visual (mockup v12): ademas del total, cada periodo trae su propio
-  # desglose solucionadas/en_proceso -- la tabla de "detalle mensual" del
-  # Dash CX los muestra como columnas, no solo el total. Dos consultas
-  # agrupadas (total y solucionadas), no una por fila: el numero de consultas
-  # sigue sin crecer con el volumen.
-  def agrupar_por_fecha(expresion_sql, &)
-    limite = Time.current.in_time_zone(Helic3::CalendarioHabil::ZONA).to_date.end_of_month
-    totales = garantias_filtradas.group(Arel.sql(expresion_sql)).count
-    solucionadas = garantias_filtradas.where.not(cerrada_at: nil).group(Arel.sql(expresion_sql)).count
-    filas = totales.filter_map do |fecha, cantidad|
-      fila_de_periodo(fecha, cantidad, solucionadas[fecha] || 0, limite, &)
-    end
-    filas.sort_by { |fila| fila[:periodo] }
-  end
-
-  def fila_de_periodo(fecha, cantidad, resueltas, limite)
-    return nil if fecha.to_date > limite
-
-    { periodo: yield(fecha), cantidad: cantidad, solucionadas: resueltas, en_proceso: cantidad - resueltas }
+  # Detalle mensual y trimestral. IND-22: cada periodo trae ademas facturas,
+  # ratio y subtotal (ver PeriodosGarantias).
+  def periodos
+    @periodos ||= Helic3::Indicadores::PeriodosGarantias.new(
+      garantias: garantias_filtradas, facturas: facturas_filtradas, fecha_garantia_sql: FECHA_LOCAL
+    )
   end
 
   # valor (el id del catalogo) viaja ademas de la etiqueta: el mockup permite
@@ -151,9 +133,7 @@ class Helic3::Indicadores::Garantias
   end
 
   def ratio_de(garantias, facturas)
-    return 0.0 if facturas.zero?
-
-    (garantias.to_f / facturas * 100).round(2)
+    Helic3::Indicadores::PeriodosGarantias.ratio_de(garantias, facturas)
   end
 
   # Nombres de centro_operacion (tiendas de Siesa) cuyo nombre normalizado
@@ -242,7 +222,17 @@ class Helic3::Indicadores::Garantias
     scope = scope.where("EXTRACT(year FROM #{FECHA_LOCAL}) = ?", anio) if anio
     scope = scope.where("EXTRACT(month FROM #{FECHA_LOCAL}) = ?", mes) if mes
     scope = scope.where(cobertura_ciudad_id: filtros[:cobertura_ciudad_id]) if filtros[:cobertura_ciudad_id].present?
-    filtrar_por_item(scope)
+    filtrar_por_item(filtrar_por_estado(scope))
+  end
+
+  # IND-22: "Etapa" del Dash CX -- Solucionada / En gestion. El valor ya llega
+  # validado por el controlador (ESTADOS).
+  def filtrar_por_estado(scope)
+    case filtros[:estado]
+    when 'solucionada' then scope.where.not(cerrada_at: nil)
+    when 'en_gestion' then scope.where(cerrada_at: nil)
+    else scope
+    end
   end
 
   # N1 (revision de Jhan, PR #113): anio/mes no numericos (p. ej. un parametro

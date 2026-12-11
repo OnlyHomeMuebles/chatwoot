@@ -1,19 +1,27 @@
 <script setup>
 import { useI18n } from 'vue-i18n';
+import { formatearValor } from 'dashboard/helper/helic3/numero';
 
 // IND-21: tabla de indicador del Dash CX -- columnas numéricas a la derecha,
 // fila Total resaltada al final y "Sin datos" cuando el filtro no trae filas.
 // Una celda se personaliza con el slot `celda-<clave>` (p. ej. el mes que se
-// puede clickear para filtrar); la fila Total siempre se pinta tal cual.
+// puede clickear para filtrar); la fila Total no usa slots. IND-22: una
+// columna con `formato` ('numero' | 'porcentaje' | 'moneda') se pinta con ese
+// formato, también en la fila Total.
 const props = defineProps({
-  // [{ clave, etiqueta, numerica?, clase? }]
+  // [{ clave, etiqueta, numerica?, formato?, clase? }]
   columnas: { type: Array, required: true },
   filas: { type: Array, required: true },
   total: { type: Object, default: null },
   claveFila: { type: [String, Function], required: true },
 });
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
+
+const mostrar = (columna, valor) =>
+  columna.formato
+    ? formatearValor(valor, columna.formato, locale.value)
+    : valor;
 
 const claveDe = (fila, indice) =>
   typeof props.claveFila === 'function'
@@ -58,7 +66,7 @@ const claseCelda = columna => [
               :fila="fila"
               :valor="fila[columna.clave]"
             >
-              {{ fila[columna.clave] }}
+              {{ mostrar(columna, fila[columna.clave]) }}
             </slot>
           </td>
         </tr>
@@ -80,7 +88,7 @@ const claseCelda = columna => [
             class="px-3 py-2"
             :class="columna.numerica ? 'text-right tabular-nums' : 'text-left'"
           >
-            {{ total[columna.clave] }}
+            {{ mostrar(columna, total[columna.clave]) }}
           </td>
         </tr>
       </tbody>

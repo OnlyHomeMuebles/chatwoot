@@ -22,7 +22,9 @@
       "CLEAR": "Clear filters",
       "REMOVE": "Remove this filter",
       "ALL": "All",
-      "RESPONSE": "Response"
+      "RESPONSE": "Response",
+      "ESTADO": "Stage",
+      "PROCESS": "Process"
     },
     "EMPTY": "No data for this filter",
     "NO_DATA": "No data",
@@ -51,7 +53,7 @@
       "KPI_RATIO_DESC": "Warranties ÷ invoices",
       "MONTHLY": "Monthly detail",
       "MONTHLY_SUBTITLE": "Warranties opened by month",
-      "MONTHLY_CHART": "Monthly count",
+      "MONTHLY_CHART": "Count vs ratio",
       "QUARTERLY": "Quarterly detail",
       "QUARTERLY_SUBTITLE": "Warranties opened by quarter",
       "QUARTER_COLUMN": "Quarter",
@@ -76,7 +78,6 @@
       "TOTAL_COLUMN": "Total",
       "BACK_TO_QUARTERS": "Quarters",
       "COUNT": "Warranties",
-      "RESOLVED_RATE": "% solved",
       "NO_CITY": "No city",
       "NO_MOTIVE": "No motive",
       "NO_DETAIL": "No detail",
@@ -101,7 +102,11 @@
         "PREV": "Previous",
         "NEXT": "Next"
       },
-      "AXIS_COUNT": "Count"
+      "AXIS_COUNT": "Count",
+      "RATIO": "Ratio",
+      "IN_MANAGEMENT": "In progress",
+      "SUBTOTAL": "Subtotal",
+      "AXIS_RATIO": "Ratio %"
     },
     "PQR": {
       "KPI_FILED": "Filed",
