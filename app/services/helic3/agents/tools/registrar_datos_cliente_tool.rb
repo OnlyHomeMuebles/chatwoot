@@ -34,7 +34,10 @@ class Helic3::Agents::Tools::RegistrarDatosClienteTool < Helic3::Agents::Tools::
   param :direccion, type: 'string', required: false,
                     desc: 'Dirección del cliente, confirmada por él (útil para visita o recolección).'
   param :ciudad, type: 'string', required: false,
-                 desc: 'Ciudad del cliente, confirmada por él.'
+                 desc: 'Ciudad del cliente, confirmada por él. Se empareja contra el catálogo oficial.'
+  param :departamento, type: 'string', required: false,
+                       desc: 'Departamento de la ciudad, SOLO cuando la ciudad existe en varios y el ' \
+                             'cliente lo aclara (p. ej. "Valle del Cauca" para La Unión).'
   param :factura_numero, type: 'string', required: false,
                          desc: 'Número de la factura del caso, tal como lo muestra el ERP si lo consultaste.'
   param :factura_fecha, type: 'string', required: false,
@@ -47,10 +50,10 @@ class Helic3::Agents::Tools::RegistrarDatosClienteTool < Helic3::Agents::Tools::
                                 '(p. ej. "cama"), deducido de lo que el cliente describió.'
 
   # la firma la dicta el contrato de parametros de la tool (los que ve el modelo), no el estilo.
-  # rubocop:disable Metrics/ParameterLists, Metrics/MethodLength
+  # rubocop:disable Metrics/ParameterLists, Metrics/MethodLength, Metrics/CyclomaticComplexity
   def perform(tool_context, cedula: nil, cliente_nombre: nil, cliente_telefono: nil, cliente_email: nil,
-              direccion: nil, ciudad: nil, factura_numero: nil, factura_fecha: nil, productos: nil,
-              producto_nombre: nil)
+              direccion: nil, ciudad: nil, departamento: nil, factura_numero: nil, factura_fecha: nil,
+              productos: nil, producto_nombre: nil)
     account = resolve_account(tool_context)
     return 'No hay una cuenta configurada para guardar datos.' if account.blank?
 
@@ -69,15 +72,19 @@ class Helic3::Agents::Tools::RegistrarDatosClienteTool < Helic3::Agents::Tools::
              'radicar_pqr y luego guarda los datos del cliente.'
     end
 
+    campos, aviso_ciudad = resolver_ciudad(campos, departamento)
+    return aviso_ciudad if campos.empty? # la ciudad era el único dato y no se pudo emparejar
+
     guardar(ticket, campos)
     dejar_nota_privada(tool_context, ticket, campos)
-    "Datos guardados en el expediente #{ticket.numero_radicado || ticket.ticket_number}: " \
-      "#{lista(campos)}. No los vuelvas a pedir."
+    mensaje = "Datos guardados en el expediente #{ticket.numero_radicado || ticket.ticket_number}: " \
+              "#{lista(campos)}. No los vuelvas a pedir."
+    aviso_ciudad ? "#{mensaje} #{aviso_ciudad}" : mensaje
   rescue ActiveRecord::RecordInvalid => e
     "No se pudieron guardar los datos: #{e.record.errors.full_messages.to_sentence}. Revisa el dato con el " \
     'cliente y vuelve a intentar.'
   end
-  # rubocop:enable Metrics/ParameterLists, Metrics/MethodLength
+  # rubocop:enable Metrics/ParameterLists, Metrics/MethodLength, Metrics/CyclomaticComplexity
 
   private
 
@@ -94,6 +101,27 @@ class Helic3::Agents::Tools::RegistrarDatosClienteTool < Helic3::Agents::Tools::
 
     conversation_id = account.conversations.find_by(display_id: display_id)&.id
     Helic3::Casos::ExpedienteVigente.para(account: account, conversation_id: conversation_id)
+  end
+
+  # CIU-04 (CA#2): la ciudad que dice el cliente se empareja con el catálogo DANE. Si resuelve a
+  # un municipio, se guarda ese municipio y la ciudad oficial (no el texto crudo); si es ambigua,
+  # no se guarda y se pide el departamento; si no existe, no se guarda (queda para el operador).
+  # Devuelve [campos ajustados, aviso para el modelo o nil].
+  def resolver_ciudad(campos, departamento)
+    texto = campos[:ciudad]
+    return [campos, nil] if texto.blank?
+
+    resultado = Helic3::Municipios::Resolver.emparejar(texto, departamento: departamento)
+    case resultado.estado
+    when :automatico
+      [campos.merge(municipio_id: resultado.municipio.id, ciudad: resultado.municipio.nombre), nil]
+    when :ambiguo
+      [campos.except(:ciudad), "La ciudad \"#{texto}\" existe en varios departamentos. Pregúntale al " \
+                               'cliente de qué departamento es y vuelve a guardar indicando el departamento.']
+    else
+      [campos.except(:ciudad), "No encontré \"#{texto}\" en el catálogo de ciudades; no la guardé. " \
+                               'Confírmala con el cliente o déjala para que el operador la complete.']
+    end
   end
 
   # Con ERP y cedula (la de esta llamada o la que ya quedo en la ficha), por el camino del
@@ -130,7 +158,8 @@ class Helic3::Agents::Tools::RegistrarDatosClienteTool < Helic3::Agents::Tools::
     end
   end
 
+  # municipio_id es un detalle técnico: en el mensaje y la nota el operador ve la ciudad oficial.
   def lista(campos)
-    campos.map { |campo, valor| "#{ETIQUETAS.fetch(campo, campo)} #{valor}" }.join(', ')
+    campos.except(:municipio_id).map { |campo, valor| "#{ETIQUETAS.fetch(campo, campo)} #{valor}" }.join(', ')
   end
 end

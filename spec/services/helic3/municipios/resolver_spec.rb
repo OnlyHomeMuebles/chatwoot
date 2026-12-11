@@ -74,6 +74,24 @@ RSpec.describe Helic3::Municipios::Resolver do
 
       expect(described_class.emparejar('Bogotá, D.C.').estado).to eq(:sin_coincidencia)
     end
+
+    # CIU-04: cuando el agente pregunta el departamento, lo usa para desambiguar (CA#2).
+    context 'with departamento (desambiguación del agente)' do
+      it 'el departamento resuelve un nombre que estaba en varios (automatico)' do
+        resultado = described_class.emparejar('La Union', departamento: 'Valle del Cauca')
+
+        expect(resultado.estado).to eq(:automatico)
+        expect(resultado.municipio.codigo_dane).to eq('76400')
+      end
+
+      it 'ignora tildes y mayúsculas del departamento' do
+        expect(described_class.emparejar('La Union', departamento: 'NARIÑO').municipio.codigo_dane).to eq('52399')
+      end
+
+      it 'si el departamento no coincide con ningún candidato, queda sin coincidencia' do
+        expect(described_class.emparejar('La Union', departamento: 'Antioquia').estado).to eq(:sin_coincidencia)
+      end
+    end
   end
 
   # CIU-04: la ciudad oficial se deriva del municipio elegido en el catálogo (no se teclea).

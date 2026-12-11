@@ -30,8 +30,10 @@ module Helic3::Municipios::Resolver
     Helic3::Municipio.activos.find(municipio_id).nombre
   end
 
+  # CIU-04: un `departamento` (opcional) desambigua un nombre repetido cuando el agente lo
+  # pregunta al cliente (CA#2). No afecta a un alias, que ya resuelve a un municipio único.
   # @return [Resultado]
-  def emparejar(texto)
+  def emparejar(texto, departamento: nil)
     norm = normalizar(texto)
     return Resultado.new(nil, :sin_coincidencia) if norm.blank?
 
@@ -39,10 +41,18 @@ module Helic3::Municipios::Resolver
     return Resultado.new(alias_m.municipio, :automatico) if alias_m
 
     candidatos = Helic3::Municipio.activos.select { |m| normalizar(m.nombre) == norm }
+    candidatos = en_departamento(candidatos, departamento) if departamento.present?
     case candidatos.size
     when 1 then Resultado.new(candidatos.first, :automatico)
     when 0 then Resultado.new(nil, :sin_coincidencia)
     else Resultado.new(nil, :ambiguo)
     end
+  end
+
+  # De los candidatos del mismo nombre, los que están en ese departamento (comparado en forma
+  # canónica, como los municipios). Vacío si el departamento no coincide: no se adivina.
+  def en_departamento(candidatos, departamento)
+    norm = normalizar(departamento)
+    candidatos.select { |m| normalizar(m.departamento.nombre) == norm }
   end
 end
