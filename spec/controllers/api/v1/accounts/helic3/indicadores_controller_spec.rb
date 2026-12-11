@@ -7,6 +7,10 @@ RSpec.describe 'Helic3 Indicadores (IND-01)', type: :request do
   let(:ticket) { create(:ticket, account: account) }
   let(:agent) { create(:user, account: account, role: :agent) }
 
+  # IND-22: sin anio, Garantias muestra el año en curso; los datos de estos
+  # ejemplos son de 2026, asi que se fija la fecha para que no dependan del dia.
+  around { |ejemplo| travel_to(Time.zone.local(2026, 12, 10, 12, 0)) { ejemplo.run } }
+
   def get_garantias(query = {})
     get "/api/v1/accounts/#{account.id}/helic3/indicadores/garantias", params: query,
                                                                        headers: agent.create_new_auth_token, as: :json
@@ -19,24 +23,25 @@ RSpec.describe 'Helic3 Indicadores (IND-01)', type: :request do
   end
 
   it 'devuelve todas las secciones de la respuesta (incluidas las matrices por mes/trimestre)' do
-    Helic3::Garantia.create!(account: account, ticket: ticket, abierta_at: Time.zone.local(2026, 1, 1))
+    # mediodia: la medianoche UTC del 1 de enero en Bogota todavia es 2025
+    Helic3::Garantia.create!(account: account, ticket: ticket, abierta_at: Time.zone.local(2026, 1, 1, 12, 0))
 
     get_garantias
 
     expect(response).to have_http_status(:success)
     body = response.parsed_body
-    expect(body.keys).to match_array(%w[kpis mensual trimestral por_ciudad por_motivo por_detalle por_proceso
-                                        por_producto motivo_por_trimestre motivo_por_mes
+    expect(body.keys).to match_array(%w[kpis anios_disponibles mensual trimestral por_ciudad por_motivo por_detalle
+                                        por_proceso por_producto motivo_por_trimestre motivo_por_mes
                                         detalle_por_trimestre detalle_por_mes])
     expect(body['kpis']).to eq('garantias' => 1, 'solucionadas' => 0, 'en_proceso' => 1, 'productos' => 0,
-                               'facturas' => 0, 'ratio' => 0.0)
+                               'facturas' => 0, 'ratio' => 0.0, 'subtotal' => 0.0)
   end
 
   it 'pasa los filtros de la query al servicio' do
     ciudad = Helic3::Catalogo::CoberturaCiudad.create!(account: account, nombre: 'Manizales', codigo: 'manizales')
-    Helic3::Garantia.create!(account: account, ticket: ticket, abierta_at: Time.zone.local(2026, 1, 1),
+    Helic3::Garantia.create!(account: account, ticket: ticket, abierta_at: Time.zone.local(2026, 1, 1, 12, 0),
                              cobertura_ciudad: ciudad)
-    Helic3::Garantia.create!(account: account, ticket: ticket, abierta_at: Time.zone.local(2026, 1, 1))
+    Helic3::Garantia.create!(account: account, ticket: ticket, abierta_at: Time.zone.local(2026, 1, 1, 12, 0))
 
     get_garantias(cobertura_ciudad_id: ciudad.id)
 
@@ -81,7 +86,7 @@ RSpec.describe 'Helic3 Indicadores (IND-01)', type: :request do
     end
 
     it 'devuelve la pagina de casos con su paginacion' do
-      Helic3::Garantia.create!(account: account, ticket: ticket, abierta_at: Time.zone.local(2026, 1, 1))
+      Helic3::Garantia.create!(account: account, ticket: ticket, abierta_at: Time.zone.local(2026, 1, 1, 12, 0))
 
       get_garantias_casos
 
@@ -94,9 +99,9 @@ RSpec.describe 'Helic3 Indicadores (IND-01)', type: :request do
 
     it 'pasa los mismos filtros que #garantias' do
       ciudad = Helic3::Catalogo::CoberturaCiudad.create!(account: account, nombre: 'Manizales', codigo: 'manizales')
-      Helic3::Garantia.create!(account: account, ticket: ticket, abierta_at: Time.zone.local(2026, 1, 1),
+      Helic3::Garantia.create!(account: account, ticket: ticket, abierta_at: Time.zone.local(2026, 1, 1, 12, 0),
                                cobertura_ciudad: ciudad)
-      Helic3::Garantia.create!(account: account, ticket: ticket, abierta_at: Time.zone.local(2026, 1, 1))
+      Helic3::Garantia.create!(account: account, ticket: ticket, abierta_at: Time.zone.local(2026, 1, 1, 12, 0))
 
       get_garantias_casos(cobertura_ciudad_id: ciudad.id)
 
@@ -199,8 +204,9 @@ RSpec.describe 'Helic3 Indicadores (IND-01)', type: :request do
       expect(response.body.b).to start_with("\xEF\xBB\xBF".b)
       cuerpo = response.body.delete_prefix("\xEF\xBB\xBF")
       filas = CSV.parse(cuerpo, col_sep: ';')
-      expect(filas.first).to eq(['Mes', 'Garantías', 'Solucionadas', 'En proceso'])
-      expect(filas.second).to eq(%w[2026-01 1 1 0])
+      # IND-22: las 7 columnas de la tabla en pantalla
+      expect(filas.first).to eq(%w[Mes Garantías Facturas Ratio Solucionadas Gestión Subtotal])
+      expect(filas.second).to eq(%w[2026-01 1 0 0,0 1 0 0,0])
     end
 
     it 'pasa los filtros de la query al servicio' do

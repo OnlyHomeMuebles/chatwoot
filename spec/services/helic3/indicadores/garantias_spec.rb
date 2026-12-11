@@ -81,19 +81,23 @@ RSpec.describe Helic3::Indicadores::Garantias do
     it 'kpis: 3 garantias, 1 solucionada, 2 en proceso, 4 productos, 3 facturas, ratio 100%' do
       kpis = llamar[:kpis]
 
-      expect(kpis).to eq(garantias: 3, solucionadas: 1, en_proceso: 2, productos: 4, facturas: 3, ratio: 100.0)
+      expect(kpis).to eq(garantias: 3, solucionadas: 1, en_proceso: 2, productos: 4, facturas: 3, ratio: 100.0,
+                         subtotal: 300_000.0)
     end
 
     it 'mensual: enero con 2 radicados (1 solucionada, 1 en proceso), marzo con 1 en proceso' do
       mensual = llamar[:mensual].index_by { |fila| fila[:periodo] }
 
-      expect(mensual['2026-01']).to eq(periodo: '2026-01', cantidad: 2, solucionadas: 1, en_proceso: 1)
-      expect(mensual['2026-03']).to eq(periodo: '2026-03', cantidad: 1, solucionadas: 0, en_proceso: 1)
+      # IND-22: cada periodo trae ademas facturas, ratio y subtotal
+      expect(mensual['2026-01']).to eq(periodo: '2026-01', cantidad: 2, facturas: 3, ratio: 66.67, solucionadas: 1,
+                                       en_proceso: 1, subtotal: 300_000.0)
+      expect(mensual['2026-03']).to eq(periodo: '2026-03', cantidad: 1, facturas: 0, ratio: 0.0, solucionadas: 0,
+                                       en_proceso: 1, subtotal: 0.0)
     end
 
     it 'trimestral: las tres caen en T1-2026 (una sola fila, con su desglose solucionadas/en_proceso)' do
       expect(llamar[:trimestral]).to contain_exactly(
-        { periodo: '2026-T1', cantidad: 3, solucionadas: 1, en_proceso: 2 }
+        { periodo: '2026-T1', cantidad: 3, facturas: 3, ratio: 100.0, solucionadas: 1, en_proceso: 2, subtotal: 300_000.0 }
       )
     end
 
@@ -201,7 +205,8 @@ RSpec.describe Helic3::Indicadores::Garantias do
 
     resultado = llamar(filtros: { cobertura_ciudad_id: pereira.id })
 
-    expect(resultado[:kpis]).to eq(garantias: 0, solucionadas: 0, en_proceso: 0, productos: 0, facturas: 0, ratio: 0.0)
+    expect(resultado[:kpis]).to eq(garantias: 0, solucionadas: 0, en_proceso: 0, productos: 0, facturas: 0, ratio: 0.0,
+                                   subtotal: 0.0)
     expect(resultado[:mensual]).to eq([])
     expect(resultado[:por_ciudad]).to eq([])
   end

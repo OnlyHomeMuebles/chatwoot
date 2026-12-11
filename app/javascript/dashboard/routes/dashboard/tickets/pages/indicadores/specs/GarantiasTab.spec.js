@@ -69,6 +69,10 @@ const indicadoresVacios = () => ({
   detalle_por_mes: [],
 });
 
+// IND-22: Garantías muestra un solo año a la vez, por defecto el actual, y
+// siempre lo envía en la petición.
+const ANIO_ACTUAL = new Date().getFullYear();
+
 describe('GarantiasTab.vue (IND-01)', () => {
   beforeEach(() => {
     dispatch.mockClear();
@@ -81,7 +85,7 @@ describe('GarantiasTab.vue (IND-01)', () => {
     shallowMount(GarantiasTab);
 
     expect(dispatch).toHaveBeenCalledWith('tickets/getCatalogos');
-    expect(fetchGarantias).toHaveBeenCalledWith({});
+    expect(fetchGarantias).toHaveBeenCalledWith({ anio: ANIO_ACTUAL });
   });
 
   it('no muestra tarjetas ni el aviso de vacio mientras esta cargando', () => {
@@ -227,7 +231,10 @@ describe('GarantiasTab.vue (IND-01)', () => {
       vi.advanceTimersByTime(300);
       await flushPromises();
       expect(fetchGarantias).toHaveBeenCalledTimes(1);
-      expect(fetchGarantias).toHaveBeenCalledWith({ producto: 'Cama' });
+      expect(fetchGarantias).toHaveBeenCalledWith({
+        anio: ANIO_ACTUAL,
+        producto: 'Cama',
+      });
       vi.useRealTimers();
     });
 
@@ -253,6 +260,7 @@ describe('GarantiasTab.vue (IND-01)', () => {
       vi.advanceTimersByTime(300);
       await flushPromises();
       expect(fetchGarantias).toHaveBeenCalledWith({
+        anio: ANIO_ACTUAL,
         producto: 'Cama Barcelona',
       });
       vi.useRealTimers();
@@ -332,8 +340,8 @@ describe('GarantiasTab.vue (IND-01)', () => {
 
     // IND-21: los meses se ven por nombre, nunca "2026-04".
     const encabezados = wrapper.findAll('th').map(th => th.text());
-    expect(encabezados).toContain('Abril 2026');
-    expect(encabezados).not.toContain('Enero 2026');
+    expect(encabezados).toContain('Abril');
+    expect(encabezados).not.toContain('Enero');
     expect(wrapper.text()).not.toContain('2026-04');
     expect(wrapper.text()).toContain(
       'HELIC3_INDICADORES.GARANTIAS.BACK_TO_QUARTERS'
