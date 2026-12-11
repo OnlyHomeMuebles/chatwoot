@@ -75,4 +75,26 @@ RSpec.describe Helic3::Municipios::Resolver do
       expect(described_class.emparejar('Bogotá, D.C.').estado).to eq(:sin_coincidencia)
     end
   end
+
+  # CIU-04: la ciudad oficial se deriva del municipio elegido en el catálogo (no se teclea).
+  describe '.ciudad_de' do
+    it 'devuelve el nombre oficial del municipio activo dado su id' do
+      expect(described_class.ciudad_de(bogota.id)).to eq('Bogotá, D.C.')
+    end
+
+    it 'devuelve nil cuando no se dio municipio' do
+      expect(described_class.ciudad_de(nil)).to be_nil
+      expect(described_class.ciudad_de('')).to be_nil
+    end
+
+    it 'falla si el municipio no existe (no se inventa una ciudad)' do
+      expect { described_class.ciudad_de(0) }.to raise_error(ActiveRecord::RecordNotFound)
+    end
+
+    it 'falla si el municipio está desactivado (coherente con emparejar)' do
+      bogota.update!(activo: false)
+
+      expect { described_class.ciudad_de(bogota.id) }.to raise_error(ActiveRecord::RecordNotFound)
+    end
+  end
 end

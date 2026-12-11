@@ -150,9 +150,15 @@ RSpec.describe 'Tickets API', type: :request do
     before { Helic3::Catalogo::SeederService.new(account).sembrar! }
 
     let(:motivo) { Helic3::Catalogo::MotivoPqr.find_by!(account: account, codigo: 'garantia_producto') }
+    # CIU-04: la ciudad ya no se teclea; se elige el municipio del catálogo DANE y la ciudad
+    # oficial se deriva de él.
+    let(:armenia) do
+      quindio = Helic3::Departamento.create!(codigo_dane: '63', nombre: 'Quindío')
+      Helic3::Municipio.create!(codigo_dane: '63001', nombre: 'Armenia', departamento: quindio)
+    end
     let(:datos_cliente) do
       { cliente_nombre: 'Ana Perez', cliente_telefono: '3001234567', cliente_email: 'ana@x.com',
-        cedula: '12345', ciudad: 'Armenia', direccion: 'Calle 1 # 2-3',
+        cedula: '12345', municipio_id: armenia.id, direccion: 'Calle 1 # 2-3',
         producto_nombre: 'Sofa Santorini', producto_referencia: 'SOF-1', factura_fecha: '2026-01-15' }
     end
 
@@ -179,10 +185,21 @@ RSpec.describe 'Tickets API', type: :request do
       expect(ficha.factura_fecha).to eq(Date.new(2026, 1, 15))
       expect(ficha.factura_numero).to eq('OH-DEMO-1') # numero_orden -> factura_numero (Radicar)
 
-      %w[cliente_nombre cliente_telefono cliente_email cedula ciudad direccion
+      %w[cliente_nombre cliente_telefono cliente_email cedula municipio_id ciudad direccion
          producto_nombre producto_referencia factura_numero factura_fecha].each do |campo|
         expect(ficha.fuentes[campo]).to eq('humano')
       end
+    end
+
+    # CIU-04: la ciudad ya no se teclea; se elige el municipio del catálogo y la ciudad oficial
+    # se deriva de él (fuente humano, como el resto de la ficha manual).
+    it 'CIU-04: guarda el municipio del catálogo y deriva la ciudad oficial' do
+      radicar_manual
+
+      ficha = account.tickets.find(response.parsed_body['id']).datos
+      expect(ficha.municipio).to eq(armenia)
+      expect(ficha.ciudad).to eq('Armenia')
+      expect(ficha.fuentes.values_at('municipio_id', 'ciudad')).to all(eq('humano'))
     end
 
     it 'ERP-18a: guarda el centro de operacion escrito a mano (fuente humano) y lo expone en datos' do

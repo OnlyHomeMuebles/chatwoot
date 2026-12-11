@@ -20,6 +20,16 @@ module Helic3::Municipios::Resolver
     base.gsub(ADORNOS, ' ').squish                    # quita los adornos de capital
   end
 
+  # CIU-04: la ciudad oficial de un municipio del catálogo, para derivarla al capturar (el
+  # operador o el agente eligen municipio, no teclean la ciudad). nil si no se dio municipio;
+  # RecordNotFound si el id no existe o está inactivo: no se asigna un municipio fuera del
+  # catálogo vigente, igual que emparejar nunca empareja uno desactivado.
+  def ciudad_de(municipio_id)
+    return if municipio_id.blank?
+
+    Helic3::Municipio.activos.find(municipio_id).nombre
+  end
+
   # @return [Resultado]
   def emparejar(texto)
     norm = normalizar(texto)
