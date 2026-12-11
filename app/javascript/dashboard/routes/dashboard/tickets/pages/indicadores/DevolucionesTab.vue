@@ -10,6 +10,7 @@ import Button from 'dashboard/components-next/button/Button.vue';
 import Spinner from 'dashboard/components-next/spinner/Spinner.vue';
 import ComboBarLineChart from 'dashboard/components-next/helic3/ComboBarLineChart.vue';
 import MultiSeriesBarChart from 'dashboard/components-next/helic3/MultiSeriesBarChart.vue';
+import HorizontalBarChart from 'dashboard/components-next/helic3/HorizontalBarChart.vue';
 import { useIndicadoresStore } from 'dashboard/store/helic3/indicadores';
 import IndicadoresAPI from 'dashboard/api/helic3/indicadores';
 import { downloadBlobResponse } from 'dashboard/helper/helic3/downloadHelper';
@@ -464,10 +465,19 @@ const porCiudadConNombre = computed(() =>
     nombre: etiquetaDe('BY_CITY', fila.etiqueta),
   }))
 );
-const maxPorCiudad = computed(() =>
-  Math.max(1, ...porCiudadConNombre.value.map(fila => fila.cantidad))
+// IND-21: las barras son HorizontalBarChart (SVG), no div. Las filas sin
+// ciudad se ven pero no filtran.
+const SIN_CIUDAD = 'sin-ciudad';
+const barrasCiudad = computed(() =>
+  porCiudadConNombre.value.map(fila => ({
+    clave: fila.valor ?? SIN_CIUDAD,
+    etiqueta: fila.nombre,
+    valor: fila.cantidad,
+  }))
 );
-const anchoBarra = cantidad => `${(cantidad / maxPorCiudad.value) * 100}%`;
+const seleccionarBarraCiudad = clave => {
+  if (clave !== SIN_CIUDAD) seleccionarCiudad(clave);
+};
 
 // Pieza 5: desglose por tienda (centro de operación). Solo-lectura (no es
 // filtro, a diferencia de ciudad): la tabla arranca vacía y se va llenando a
@@ -478,17 +488,19 @@ const porTiendaConNombre = computed(() =>
     nombre: etiquetaDe('BY_STORE', fila.etiqueta),
   }))
 );
-const maxPorTienda = computed(() =>
-  Math.max(1, ...porTiendaConNombre.value.map(fila => fila.cantidad))
+const barrasTienda = computed(() =>
+  porTiendaConNombre.value.map(fila => ({
+    etiqueta: fila.nombre,
+    valor: fila.cantidad,
+  }))
 );
-const anchoBarraTienda = cantidad =>
-  `${(cantidad / maxPorTienda.value) * 100}%`;
 
-const maxPorProducto = computed(() =>
-  Math.max(1, ...(datos.value?.por_producto || []).map(fila => fila.cantidad))
+const barrasProducto = computed(() =>
+  (datos.value?.por_producto || []).map(fila => ({
+    etiqueta: fila.etiqueta,
+    valor: fila.cantidad,
+  }))
 );
-const anchoBarraProducto = cantidad =>
-  `${(cantidad / maxPorProducto.value) * 100}%`;
 
 // "Detalle de clientes y casos" (mismo patron de GarantiasTab.vue): el
 // semaforo ya viene calculado del backend (PLZ-01), aqui solo se traduce a
@@ -937,48 +949,13 @@ const conversacionUrlDe = fila =>
             <p class="mt-1 mb-3 text-xs text-n-slate-11">
               {{ t('HELIC3_INDICADORES.DEVOLUCIONES.BY_CITY_CHART_SUBTITLE') }}
             </p>
-            <ul class="space-y-2">
-              <li
-                v-for="fila in porCiudadConNombre"
-                :key="fila.nombre"
-                class="text-sm"
-              >
-                <button
-                  type="button"
-                  class="block w-full text-start"
-                  :disabled="!fila.valor"
-                  @click="seleccionarCiudad(fila.valor)"
-                >
-                  <div
-                    class="flex items-baseline justify-between mb-1"
-                    :class="
-                      filtros.cobertura_ciudad_id == fila.valor
-                        ? 'text-n-brand font-medium'
-                        : ''
-                    "
-                  >
-                    <span
-                      :class="
-                        filtros.cobertura_ciudad_id != fila.valor
-                          ? 'text-n-slate-11'
-                          : ''
-                      "
-                    >
-                      {{ fila.nombre }}
-                    </span>
-                    <span class="font-medium tabular-nums text-n-slate-12">
-                      {{ fila.cantidad }}
-                    </span>
-                  </div>
-                  <div class="h-4 rounded bg-n-slate-4 overflow-hidden">
-                    <div
-                      class="h-full rounded bg-n-blue-9"
-                      :style="{ width: anchoBarra(fila.cantidad) }"
-                    />
-                  </div>
-                </button>
-              </li>
-            </ul>
+            <HorizontalBarChart
+              :items="barrasCiudad"
+              :value-label="t('HELIC3_INDICADORES.DEVOLUCIONES.COUNT')"
+              :selected="filtros.cobertura_ciudad_id || null"
+              :aria-label="t('HELIC3_INDICADORES.DEVOLUCIONES.BY_CITY_CHART')"
+              @select="seleccionarBarraCiudad"
+            />
           </div>
         </div>
 
@@ -1032,32 +1009,11 @@ const conversacionUrlDe = fila =>
             <p class="mt-1 mb-3 text-xs text-n-slate-11">
               {{ t('HELIC3_INDICADORES.DEVOLUCIONES.BY_STORE_CHART_SUBTITLE') }}
             </p>
-            <ul class="space-y-2">
-              <li
-                v-for="fila in porTiendaConNombre"
-                :key="fila.nombre"
-                class="text-sm"
-              >
-                <div class="flex items-baseline justify-between mb-1">
-                  <span class="text-n-slate-11">{{ fila.nombre }}</span>
-                  <span class="font-medium tabular-nums text-n-slate-12">
-                    {{ fila.cantidad }}
-                  </span>
-                </div>
-                <div class="h-4 rounded bg-n-slate-4 overflow-hidden">
-                  <div
-                    class="h-full rounded bg-n-blue-9"
-                    :style="{ width: anchoBarraTienda(fila.cantidad) }"
-                  />
-                </div>
-              </li>
-              <li
-                v-if="!porTiendaConNombre.length"
-                class="text-sm text-n-slate-11"
-              >
-                {{ t('HELIC3_INDICADORES.EMPTY') }}
-              </li>
-            </ul>
+            <HorizontalBarChart
+              :items="barrasTienda"
+              :value-label="t('HELIC3_INDICADORES.DEVOLUCIONES.COUNT')"
+              :aria-label="t('HELIC3_INDICADORES.DEVOLUCIONES.BY_STORE_CHART')"
+            />
           </div>
         </div>
 
@@ -1132,48 +1088,15 @@ const conversacionUrlDe = fila =>
                 t('HELIC3_INDICADORES.DEVOLUCIONES.BY_PRODUCT_CHART_SUBTITLE')
               }}
             </p>
-            <ul class="space-y-2">
-              <li
-                v-for="fila in datos.por_producto"
-                :key="fila.etiqueta"
-                class="text-sm"
-              >
-                <button
-                  type="button"
-                  class="block w-full text-start"
-                  @click="seleccionarProducto(fila.etiqueta)"
-                >
-                  <div
-                    class="flex items-baseline justify-between mb-1 gap-2"
-                    :class="
-                      filtros.producto === fila.etiqueta
-                        ? 'text-n-brand font-medium'
-                        : ''
-                    "
-                  >
-                    <span
-                      class="truncate"
-                      :class="
-                        filtros.producto !== fila.etiqueta
-                          ? 'text-n-slate-11'
-                          : ''
-                      "
-                    >
-                      {{ fila.etiqueta }}
-                    </span>
-                    <span class="font-medium tabular-nums text-n-slate-12">
-                      {{ fila.cantidad }}
-                    </span>
-                  </div>
-                  <div class="h-4 rounded bg-n-slate-4 overflow-hidden">
-                    <div
-                      class="h-full rounded bg-n-blue-9"
-                      :style="{ width: anchoBarraProducto(fila.cantidad) }"
-                    />
-                  </div>
-                </button>
-              </li>
-            </ul>
+            <HorizontalBarChart
+              :items="barrasProducto"
+              :value-label="t('HELIC3_INDICADORES.DEVOLUCIONES.COUNT')"
+              :selected="filtros.producto || null"
+              :aria-label="
+                t('HELIC3_INDICADORES.DEVOLUCIONES.BY_PRODUCT_CHART')
+              "
+              @select="seleccionarProducto"
+            />
           </div>
         </div>
 

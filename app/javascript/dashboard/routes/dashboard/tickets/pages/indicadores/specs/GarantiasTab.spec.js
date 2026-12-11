@@ -106,7 +106,7 @@ describe('GarantiasTab.vue (IND-01)', () => {
       ...indicadoresVacios(),
       kpis: { garantias: 5, solucionadas: 2, en_proceso: 3, productos: 7 },
     };
-    const wrapper = shallowMount(GarantiasTab);
+    const wrapper = mount(GarantiasTab);
 
     expect(wrapper.text()).toContain('5');
     expect(wrapper.text()).toContain('2');
@@ -127,7 +127,7 @@ describe('GarantiasTab.vue (IND-01)', () => {
         ratio: 5.0,
       },
     };
-    const wrapper = shallowMount(GarantiasTab);
+    const wrapper = mount(GarantiasTab);
 
     expect(wrapper.text()).toContain('100');
     expect(wrapper.text()).toContain('5%');
@@ -160,7 +160,7 @@ describe('GarantiasTab.vue (IND-01)', () => {
       kpis: { garantias: 2, solucionadas: 0, en_proceso: 2, productos: 0 },
       por_ciudad: [{ etiqueta: null, cantidad: 2 }],
     };
-    const wrapper = shallowMount(GarantiasTab);
+    const wrapper = mount(GarantiasTab);
 
     expect(wrapper.text()).toContain('HELIC3_INDICADORES.GARANTIAS.NO_CITY');
   });
@@ -181,7 +181,7 @@ describe('GarantiasTab.vue (IND-01)', () => {
         },
       ],
     };
-    const wrapper = shallowMount(GarantiasTab);
+    const wrapper = mount(GarantiasTab);
 
     expect(wrapper.text()).toContain('10');
     expect(wrapper.text()).toContain('20%');
@@ -266,7 +266,7 @@ describe('GarantiasTab.vue (IND-01)', () => {
         kpis: { garantias: 4, solucionadas: 0, en_proceso: 4, productos: 4 },
         por_producto: [{ etiqueta: 'Cama Barcelona', cantidad: 4 }],
       };
-      const wrapper = shallowMount(GarantiasTab);
+      const wrapper = mount(GarantiasTab);
 
       expect(wrapper.text()).toContain(
         'HELIC3_INDICADORES.GARANTIAS.BY_PRODUCT_CHART'
@@ -330,8 +330,11 @@ describe('GarantiasTab.vue (IND-01)', () => {
     expect(grupoT2).toBeTruthy();
     await grupoT2.trigger('click');
 
-    expect(wrapper.text()).toContain('2026-04');
-    expect(wrapper.text()).not.toContain('2026-01');
+    // IND-21: los meses se ven por nombre, nunca "2026-04".
+    const encabezados = wrapper.findAll('th').map(th => th.text());
+    expect(encabezados).toContain('Abril 2026');
+    expect(encabezados).not.toContain('Enero 2026');
+    expect(wrapper.text()).not.toContain('2026-04');
     expect(wrapper.text()).toContain(
       'HELIC3_INDICADORES.GARANTIAS.BACK_TO_QUARTERS'
     );
