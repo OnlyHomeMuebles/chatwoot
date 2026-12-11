@@ -39,7 +39,8 @@ RSpec.describe 'Helic3 Indicadores (IND-01)', type: :request do
     body = response.parsed_body
     expect(body.keys).to match_array(%w[kpis anios_disponibles mensual trimestral por_centro centro_por_mes
                                         centros_disponibles por_motivo por_detalle por_proceso por_producto
-                                        motivo_por_trimestre motivo_por_mes detalle_por_trimestre detalle_por_mes])
+                                        sin_producto productos_disponibles motivo_por_trimestre motivo_por_mes
+                                        detalle_por_trimestre detalle_por_mes])
     expect(body['kpis']).to eq('garantias' => 1, 'solucionadas' => 0, 'en_proceso' => 1, 'productos' => 0,
                                'facturas' => 0, 'ratio' => 0.0, 'subtotal' => 0.0)
   end
