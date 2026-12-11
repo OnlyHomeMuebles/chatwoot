@@ -55,6 +55,23 @@ RSpec.describe Helic3::Casos::RegistrarClienteErp do
     expect(ticket.reload.datos.fuentes['cliente_nombre']).to eq('humano')
   end
 
+  # CIU-04: el ERP (vía CIU-02) ya resuelve el municipio del catálogo; aquí se persiste.
+  it 'guarda el municipio_id que trae el ERP, con fuente erp' do
+    departamento = Helic3::Departamento.create!(codigo_dane: '63', nombre: 'Quindío')
+    municipio = Helic3::Municipio.create!(codigo_dane: '63001', nombre: 'Armenia', departamento: departamento)
+    cliente = Helic3::Erp::Customer.new(cedula: '1032456789', nombre: 'Ana Ruiz', email: nil,
+                                        telefono: nil, ciudad: 'Armenia', direccion: nil,
+                                        municipio_id: municipio.id)
+    resultado = Helic3::Erp::Cache::Resultado.new(cliente: cliente, compras: [])
+    allow(Helic3::Erp::Cache).to receive(:consultar).and_return(resultado)
+
+    described_class.new(ticket: ticket, datos: { cedula: '1032456789' }).call
+
+    ficha = ticket.reload.datos
+    expect(ficha.municipio_id).to eq(municipio.id)
+    expect(ficha.fuentes['municipio_id']).to eq('erp')
+  end
+
   it 'guarda la cedula normalizada con fuente erp aunque el agente la escriba con puntos' do
     datos = { cedula: '1.032.456.789', cliente_nombre: 'Ana Ruiz', cliente_telefono: '3001112233' }
     described_class.new(ticket: ticket, datos: datos).call

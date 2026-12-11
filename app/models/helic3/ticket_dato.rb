@@ -52,8 +52,10 @@ class Helic3::TicketDato < ApplicationRecord
   # MAN-01 suma los datos del cliente y la compra (para la PQR manual sin chat).
   # ERP-18: centro_operacion_nombre es la tienda de la factura. En 18a se escribe a
   # mano; en 18b lo trae Siesa (con id y ciudad, que viven en sus propias columnas).
+  # CIU-04: municipio_id respalda a `ciudad` con el catálogo DANE. Entra al sistema de
+  # fuentes como los demás; `ciudad` se deriva de él en los puntos de entrada.
   CAMPOS = %i[
-    cedula direccion ciudad factura_numero producto_nombre detalle_tipificado_id
+    cedula direccion ciudad municipio_id factura_numero producto_nombre detalle_tipificado_id
     cliente_nombre cliente_telefono cliente_email producto_referencia factura_fecha
     centro_operacion_nombre
   ].freeze

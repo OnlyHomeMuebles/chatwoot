@@ -41,6 +41,16 @@ RSpec.describe Helic3::Casos::RegistrarDatos do
     expect(datos.fuentes['detalle_tipificado_id']).to eq('ia')
   end
 
+  # CIU-04: el municipio del catálogo DANE respalda la ciudad; se guarda por id, con fuente.
+  it 'guarda el municipio del catálogo DANE por id' do
+    departamento = Helic3::Departamento.create!(codigo_dane: '63', nombre: 'Quindío')
+    municipio = Helic3::Municipio.create!(codigo_dane: '63001', nombre: 'Armenia', departamento: departamento)
+    datos = registrar({ municipio_id: municipio.id }, :humano)
+
+    expect(datos.municipio).to eq(municipio)
+    expect(datos.fuentes['municipio_id']).to eq('humano')
+  end
+
   describe 'precedencia humano > confirmado > erp > ia' do
     {
       %w[ia erp] => true,
