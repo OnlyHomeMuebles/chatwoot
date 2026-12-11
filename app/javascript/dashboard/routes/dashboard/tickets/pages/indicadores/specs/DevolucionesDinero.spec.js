@@ -1,4 +1,5 @@
-import { mount, flushPromises } from '@vue/test-utils';
+import { shallowMount, mount, flushPromises } from '@vue/test-utils';
+import Button from 'dashboard/components-next/button/Button.vue';
 import KpiCard from 'dashboard/components-next/helic3/KpiCard.vue';
 import HorizontalBarChart from 'dashboard/components-next/helic3/HorizontalBarChart.vue';
 import MultiSeriesBarChart from 'dashboard/components-next/helic3/MultiSeriesBarChart.vue';
@@ -202,6 +203,25 @@ describe('DevolucionesTab.vue: devoluciones de dinero (IND-28)', () => {
 
     expect(ultimaConsulta()).toEqual({ anio: ANIO_ACTUAL });
     expect(wrapper.find('[data-testid="abrir-trimestre"]').exists()).toBe(true);
+  });
+
+  // Viene de DevolucionesTab.spec.js (IND-06): la pestaña nueva lo conserva.
+  it('muestra un aviso de error con boton de reintentar cuando el fetch falla, y reintentar vuelve a pedir', async () => {
+    fetchDevoluciones.mockRejectedValueOnce(new Error('500'));
+    const wrapper = shallowMount(DevolucionesTab);
+    await flushPromises();
+
+    expect(wrapper.text()).toContain('HELIC3_INDICADORES.ERROR');
+    const reintentar = wrapper
+      .findAllComponents(Button)
+      .find(boton => boton.props('label') === 'HELIC3_INDICADORES.RETRY');
+    expect(reintentar).toBeTruthy();
+
+    fetchDevoluciones.mockClear();
+    fetchDevoluciones.mockResolvedValueOnce();
+    await reintentar.vm.$emit('click');
+
+    expect(fetchDevoluciones).toHaveBeenCalledTimes(1);
   });
 
   it('sin devoluciones muestra el aviso que manda a Carga de datos', () => {

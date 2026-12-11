@@ -327,7 +327,15 @@ RSpec.describe 'Helic3 Indicadores (IND-01)', type: :request do
     end
   end
 
-  describe 'GET devoluciones (IND-06)' do
+  # IND-28: la pestaña Devoluciones lee el Excel de devoluciones de dinero
+  # (IND-27), ya no los expedientes de devolución (D5).
+  def crear_devolucion_dinero(cuenta, mes_devolucion:, valor:)
+    carga = Helic3::Carga.create!(account: cuenta, tipo: 'devoluciones', modo: 'anexar', usuario: agent, anio: 2026,
+                                  nombre_archivo: 'devoluciones.csv', estado: 'completado')
+    Helic3::DevolucionDinero.create!(account: cuenta, carga: carga, anio: 2026, mes_devolucion: mes_devolucion, valor: valor)
+  end
+
+  describe 'GET devoluciones (IND-06, IND-28)' do
     def get_devoluciones(query = {})
       get "/api/v1/accounts/#{account.id}/helic3/indicadores/devoluciones", params: query,
                                                                             headers: agent.create_new_auth_token,
@@ -340,24 +348,21 @@ RSpec.describe 'Helic3 Indicadores (IND-01)', type: :request do
       expect(response).to have_http_status(:unauthorized)
     end
 
-    it 'devuelve las doce secciones de la respuesta' do
-      Helic3::Devolucion.create!(account: account, ticket: ticket, abierta_at: Time.zone.local(2026, 1, 1))
+    it 'devuelve las secciones del tablero de devoluciones de dinero' do
+      crear_devolucion_dinero(account, mes_devolucion: 1, valor: 50_000)
 
       get_devoluciones
 
       expect(response).to have_http_status(:success)
       body = response.parsed_body
-      expect(body.keys).to match_array(%w[kpis mensual trimestral por_ciudad por_tienda por_motivo por_detalle
-                                          por_proceso por_producto motivo_por_trimestre motivo_por_mes
-                                          detalle_por_trimestre detalle_por_mes])
-      expect(body['kpis']).to eq('devoluciones' => 1, 'solucionadas' => 0, 'en_proceso' => 1, 'productos' => 0,
+      expect(body.keys).to match_array(%w[anios_disponibles opciones kpis mensual por_tienda por_motivo
+                                          motivo_por_trimestre motivo_por_mes])
+      expect(body['kpis']).to eq('devoluciones' => 1, 'valor_total' => 50_000.0, 'promedio' => 50_000.0,
                                  'tiendas_afectadas' => 0)
     end
 
     it 'no expone las devoluciones de otra cuenta' do
-      otra_cuenta = create(:account)
-      otro_ticket = create(:ticket, account: otra_cuenta)
-      Helic3::Devolucion.create!(account: otra_cuenta, ticket: otro_ticket, abierta_at: Time.zone.local(2026, 1, 1))
+      crear_devolucion_dinero(create(:account), mes_devolucion: 1, valor: 50_000)
 
       get_devoluciones
 
@@ -406,9 +411,8 @@ RSpec.describe 'Helic3 Indicadores (IND-01)', type: :request do
       expect(response).to have_http_status(:unprocessable_entity)
     end
 
-    it 'descarga el detalle mensual con BOM, separador ; y la columna "Devoluciones"' do
-      Helic3::Devolucion.create!(account: account, ticket: ticket, abierta_at: Time.zone.local(2026, 1, 10, 12, 0),
-                                 cerrada_at: Time.zone.local(2026, 1, 20, 12, 0))
+    it 'descarga el detalle mensual con BOM, separador ; y las columnas de la tabla' do
+      crear_devolucion_dinero(account, mes_devolucion: 1, valor: 50_000)
 
       get_devoluciones_csv('mensual')
 
@@ -416,8 +420,8 @@ RSpec.describe 'Helic3 Indicadores (IND-01)', type: :request do
       expect(response.headers['Content-Type']).to eq('text/csv')
       expect(response.body.b).to start_with("\xEF\xBB\xBF".b)
       filas = CSV.parse(response.body.delete_prefix("\xEF\xBB\xBF"), col_sep: ';')
-      expect(filas.first).to eq(['Mes', 'Devoluciones', 'Solucionadas', 'En proceso'])
-      expect(filas.second).to eq(%w[2026-01 1 1 0])
+      expect(filas.first).to eq(['Mes', 'Devoluciones', 'Valor facturación', 'Valor devuelto', 'Dev./Fact. %', 'Promedio'])
+      expect(filas.second).to eq(['2026-01', '1', '0,0', '50000,0', nil, '50000,0'])
     end
   end
 end
