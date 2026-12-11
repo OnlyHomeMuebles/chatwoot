@@ -6,6 +6,8 @@
 class Api::V1::Accounts::Helic3::IndicadoresController < Api::V1::Accounts::BaseController
   before_action :check_authorization
 
+  before_action :validar_estado, only: %i[garantias garantias_casos garantias_csv]
+
   def garantias
     @indicadores = Helic3::Indicadores::Garantias.call(account: Current.account, filtros: filtros_garantias)
   end
@@ -80,10 +82,19 @@ class Api::V1::Accounts::Helic3::IndicadoresController < Api::V1::Accounts::Base
   end
 
   FILTROS_GARANTIAS = %i[anio mes cobertura_ciudad_id motivo_garantia_id detalle_tipificado_id proceso_id
-                         producto].freeze
+                         producto estado].freeze
 
+  # IND-22: un solo año a la vez -- sin anio se ven los datos del año en curso.
   def filtros_garantias
-    params.permit(*FILTROS_GARANTIAS).to_h.symbolize_keys
+    filtros = params.permit(*FILTROS_GARANTIAS).to_h.symbolize_keys
+    filtros[:anio] = Helic3::Indicadores::Garantias.anio_actual if filtros[:anio].blank?
+    filtros
+  end
+
+  def validar_estado
+    return if params[:estado].blank? || Helic3::Indicadores::Garantias::ESTADOS.include?(params[:estado])
+
+    render json: { error: 'estado invalido' }, status: :unprocessable_entity
   end
 
   FILTROS_PQR = %i[anio mes tipo_id categoria_id motivo_pqr_id assignee_id resultado_id].freeze
@@ -125,8 +136,17 @@ class Api::V1::Accounts::Helic3::IndicadoresController < Api::V1::Accounts::Base
     'por_responsable' => 'Sin asignar'
   }.freeze
 
+  # IND-22: mensual y trimestral de Garantias traen las 7 columnas de la tabla
+  # en pantalla (como el Dash CX); el resto de secciones no cambia.
   def filas_garantias(datos, seccion)
-    filas_radicado_periodo(datos, seccion, 'Garantías')
+    return filas_radicado_periodo(datos, seccion, 'Garantías') unless %w[mensual trimestral].include?(seccion)
+
+    encabezados = [seccion == 'mensual' ? 'Mes' : 'Trimestre', 'Garantías', 'Facturas', 'Ratio', 'Solucionadas',
+                   'Gestión', 'Subtotal']
+    filas = datos[seccion.to_sym].map do |f|
+      [f[:periodo], f[:cantidad], f[:facturas], f[:ratio], f[:solucionadas], f[:en_proceso], f[:subtotal]]
+    end
+    [encabezados, filas]
   end
 
   def filas_devoluciones(datos, seccion)

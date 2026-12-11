@@ -1,4 +1,5 @@
 json.kpis @indicadores[:kpis]
+json.anios_disponibles @indicadores[:anios_disponibles]
 json.mensual @indicadores[:mensual]
 json.trimestral @indicadores[:trimestral]
 json.por_ciudad @indicadores[:por_ciudad]

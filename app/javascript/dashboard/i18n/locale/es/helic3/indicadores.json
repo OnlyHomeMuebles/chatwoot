@@ -22,7 +22,9 @@
       "CLEAR": "Limpiar filtros",
       "REMOVE": "Quitar este filtro",
       "ALL": "Todos",
-      "RESPONSE": "Respuesta"
+      "RESPONSE": "Respuesta",
+      "ESTADO": "Etapa",
+      "PROCESS": "Proceso"
     },
     "EMPTY": "Sin datos para este filtro",
     "NO_DATA": "Sin datos",
@@ -51,7 +53,7 @@
       "KPI_RATIO_DESC": "Garantías ÷ facturas",
       "MONTHLY": "Detalle mensual",
       "MONTHLY_SUBTITLE": "Garantías abiertas por mes",
-      "MONTHLY_CHART": "Recuento por mes",
+      "MONTHLY_CHART": "Recuento vs ratio",
       "QUARTERLY": "Detalle trimestral",
       "QUARTERLY_SUBTITLE": "Garantías abiertas por trimestre",
       "QUARTER_COLUMN": "Trimestre",
@@ -76,7 +78,6 @@
       "TOTAL_COLUMN": "Total",
       "BACK_TO_QUARTERS": "Trimestres",
       "COUNT": "Garantías",
-      "RESOLVED_RATE": "% solucionadas",
       "NO_CITY": "Sin ciudad",
       "NO_MOTIVE": "Sin motivo",
       "NO_DETAIL": "Sin detalle",
@@ -101,7 +102,11 @@
         "PREV": "Anterior",
         "NEXT": "Siguiente"
       },
-      "AXIS_COUNT": "Cant."
+      "AXIS_COUNT": "Cant.",
+      "RATIO": "Ratio",
+      "IN_MANAGEMENT": "Gestión",
+      "SUBTOTAL": "Subtotal",
+      "AXIS_RATIO": "Ratio %"
     },
     "PQR": {
       "KPI_FILED": "Radicadas",
