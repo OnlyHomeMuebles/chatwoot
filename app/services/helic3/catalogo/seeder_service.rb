@@ -319,6 +319,14 @@ class Helic3::Catalogo::SeederService
     'devolucion_dinero' => 'cumplimiento_cambio_devolucion'
   }.freeze
 
+  # IND-27: tiendas que el Excel de devoluciones escribe distinto a las facturas
+  # (nombre alterno => nombre en "Desc. C.O."). Las que trae el codigo del Dash CX.
+  ALIAS_CENTROS = {
+    'CALI SUR' => 'OM CALI SUR',
+    'AXM' => 'OM ARMENIA AXM',
+    'ECCOMERS' => 'OM ECOMMERCE ARMENIA'
+  }.freeze
+
   def initialize(account)
     @account = account
   end
@@ -337,6 +345,7 @@ class Helic3::Catalogo::SeederService
     sembrar_coberturas
     sembrar_parametros
     sembrar_plantillas_correo
+    sembrar_alias_centros
     resumen
   end
 
@@ -448,6 +457,16 @@ class Helic3::Catalogo::SeederService
   # esa tabla), se omite ese catalogo con una linea de log y se sigue con el
   # resto, en vez de reventar la migracion y tumbar el arranque (start.sh corre
   # con set -e). En operacion normal las tablas existen y esto es un no-op.
+  def sembrar_alias_centros
+    return unless tabla_lista?(Helic3::CentroOperacionAlias)
+
+    ALIAS_CENTROS.each do |nombre_alterno, nombre|
+      next if Helic3::CentroOperacionAlias.exists?(account: @account, nombre_alterno: nombre_alterno)
+
+      Helic3::CentroOperacionAlias.create!(account: @account, nombre_alterno: nombre_alterno, nombre: nombre)
+    end
+  end
+
   def tabla_lista?(modelo)
     return true if modelo.table_exists?
 

@@ -7,12 +7,12 @@ import Icon from 'dashboard/components-next/icon/Icon.vue';
 import ConfirmButton from 'dashboard/components-next/button/ConfirmButton.vue';
 import Spinner from 'dashboard/components-next/spinner/Spinner.vue';
 import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
+import Select from 'dashboard/components-next/select/Select.vue';
 import { useCargasStore } from 'dashboard/store/helic3/cargas';
 
-// IND-03 (parcial): "Carga de Datos". Hoy solo Facturas tiene parser real;
-// Garantías/Peticiones/Devoluciones (IND-04) esperan a que se definan sus
-// columnas con el Dash CX -- se muestran en el selector pero deshabilitadas,
-// en vez de simularlas con datos falsos.
+// IND-03 (parcial): "Carga de Datos". IND-27: Facturas y Devoluciones (el
+// Excel de devoluciones de dinero de Pedro) tienen parser; Garantías y
+// Peticiones se muestran deshabilitadas (decisión D4, IND-29).
 const { t } = useI18n();
 const cargasStore = useCargasStore();
 
@@ -24,7 +24,7 @@ const TIPOS = [
   { value: 'facturas', label: 'FACTURAS', disponible: true },
   { value: 'garantias', label: 'GARANTIAS', disponible: false },
   { value: 'peticiones', label: 'PETICIONES', disponible: false },
-  { value: 'devoluciones', label: 'DEVOLUCIONES', disponible: false },
+  { value: 'devoluciones', label: 'DEVOLUCIONES', disponible: true },
 ];
 // Tabs de tipo (estilo Dash CX): los que aún no tienen parser (IND-04) quedan
 // deshabilitados, con un title que explica por qué, en vez de desaparecer.
@@ -47,16 +47,36 @@ const MODOS = [
   { value: 'anexar', label: 'MODE_ANEXAR' },
 ];
 
+const ANIO_ACTUAL = new Date().getFullYear();
+// IND-27: el Excel de devoluciones no trae año; se elige aquí (el actual por
+// defecto) y "Sobrescribir" reemplaza los meses de ese año que trae el archivo.
+const anioOptions = Array.from({ length: 5 }, (_, i) => ({
+  value: ANIO_ACTUAL - i,
+  label: String(ANIO_ACTUAL - i),
+}));
+
 const tipo = ref('facturas');
 const modo = ref('sobrescribir');
+const anio = ref(ANIO_ACTUAL);
+const esDevoluciones = computed(() => tipo.value === 'devoluciones');
 const archivo = ref(null);
 const inputArchivo = ref(null);
 const dialogoConfirmar = ref(null);
 
-const columnasRequeridas = computed(() => {
-  if (tipo.value !== 'facturas') return [];
-  return ['Nro documento', 'Desc. C.O.', 'Fecha', 'Valor subtotal'];
-});
+const COLUMNAS_REQUERIDAS = {
+  facturas: ['Nro documento', 'Desc. C.O.', 'Fecha', 'Valor subtotal'],
+  devoluciones: [
+    'NOMBRE',
+    'VALOR DE DEVOLUCION',
+    'MES DE DEVOLUCION',
+    'MES DE FACTURACION',
+    'TIENDA',
+    'MOTIVO',
+  ],
+};
+const columnasRequeridas = computed(
+  () => COLUMNAS_REQUERIDAS[tipo.value] || []
+);
 
 const arrastrando = ref(false);
 
@@ -99,6 +119,9 @@ const elegirArchivo = async nuevo => {
   }
 };
 
+// La validación depende del tipo: otro tipo pide elegir el archivo de nuevo.
+watch(tipo, () => limpiarArchivo());
+
 const onArchivoSeleccionado = evento => {
   elegirArchivo(evento.target.files[0] || null);
 };
@@ -119,6 +142,17 @@ const puedeProcesar = computed(
     !subiendo.value
 );
 const listar = columnas => columnas.join(', ');
+const tituloConfirmar = computed(() => {
+  const cantidad = validacion.value?.registros ?? 0;
+  const params = { cantidad: cantidad.toLocaleString() };
+  return esDevoluciones.value
+    ? t(
+        'HELIC3_INDICADORES.CARGA.CONFIRMAR_TITULO_DEVOLUCIONES',
+        params,
+        cantidad
+      )
+    : t('HELIC3_INDICADORES.CARGA.CONFIRMAR_TITULO', params, cantidad);
+});
 const etiquetaModo = computed(() =>
   t(`HELIC3_INDICADORES.CARGA.${MODOS.find(m => m.value === modo.value).label}`)
 );
@@ -137,6 +171,7 @@ const procesar = async () => {
       tipo: tipo.value,
       modo: modo.value,
       archivo: archivo.value,
+      anio: esDevoluciones.value ? anio.value : null,
     });
     ultimaCargaId.value = carga.id;
     limpiarArchivo();
@@ -280,6 +315,23 @@ const borrarCarga = async carga => {
         </label>
       </div>
 
+      <!-- IND-27: año del Excel de devoluciones y la nota del Dash CX sobre el encabezado -->
+      <div v-if="esDevoluciones" class="mb-4 space-y-3">
+        <div class="max-w-[12rem] space-y-1.5">
+          <label class="block text-xs font-medium text-n-slate-11">
+            {{ t('HELIC3_INDICADORES.CARGA.YEAR_LABEL') }}
+          </label>
+          <Select
+            v-model="anio"
+            :options="anioOptions"
+            :aria-label="t('HELIC3_INDICADORES.CARGA.YEAR_LABEL')"
+          />
+        </div>
+        <p class="text-xs text-n-slate-11">
+          {{ t('HELIC3_INDICADORES.CARGA.DEVOLUCIONES_NOTA') }}
+        </p>
+      </div>
+
       <!-- Columnas requeridas: etiquetas -->
       <div v-if="columnasRequeridas.length" class="mb-4">
         <p class="mb-1.5 text-xs font-medium text-n-slate-11">
@@ -420,6 +472,30 @@ const borrarCarga = async carga => {
             })
           }}
         </template>
+        <template
+          v-else-if="
+            ultimaCarga.estado === 'completado' &&
+            ultimaCarga.tipo === 'devoluciones'
+          "
+        >
+          {{
+            t('HELIC3_INDICADORES.CARGA.RESULTADO_DEVOLUCIONES', {
+              nuevas: ultimaCarga.filas_insertadas.toLocaleString(),
+              omitidas: ultimaCarga.filas_omitidas.toLocaleString(),
+              anio: ultimaCarga.anio,
+            })
+          }}
+          <span
+            v-if="ultimaCarga.tiendas_sin_casar?.length"
+            class="block mt-1 text-n-amber-11"
+          >
+            {{
+              t('HELIC3_INDICADORES.CARGA.TIENDAS_SIN_CASAR', {
+                tiendas: listar(ultimaCarga.tiendas_sin_casar),
+              })
+            }}
+          </span>
+        </template>
         <template v-else-if="ultimaCarga.estado === 'completado'">
           {{
             t('HELIC3_INDICADORES.CARGA.RESULTADO', {
@@ -450,13 +526,7 @@ const borrarCarga = async carga => {
       <Dialog
         ref="dialogoConfirmar"
         type="edit"
-        :title="
-          t(
-            'HELIC3_INDICADORES.CARGA.CONFIRMAR_TITULO',
-            { cantidad: validacion?.registros?.toLocaleString() },
-            validacion?.registros ?? 0
-          )
-        "
+        :title="tituloConfirmar"
         :description="
           t('HELIC3_INDICADORES.CARGA.CONFIRMAR_DESCRIPCION', {
             archivo: archivo?.name,
@@ -524,6 +594,26 @@ const borrarCarga = async carga => {
             <tr class="border-t border-n-weak">
               <td class="px-4 py-2 text-n-slate-11">
                 {{ carga.nombre_archivo }}
+                <span class="block text-xs text-n-slate-10">
+                  {{
+                    t(
+                      `HELIC3_INDICADORES.CARGA.TIPO_${carga.tipo.toUpperCase()}`
+                    )
+                  }}{{ carga.anio ? ` · ${carga.anio}` : '' }}
+                </span>
+                <span
+                  v-if="carga.tiendas_sin_casar?.length"
+                  class="block text-xs text-n-amber-11"
+                  :title="listar(carga.tiendas_sin_casar)"
+                >
+                  {{
+                    t(
+                      'HELIC3_INDICADORES.CARGA.TIENDAS_SIN_CASAR_CONTEO',
+                      { cantidad: carga.tiendas_sin_casar.length },
+                      carga.tiendas_sin_casar.length
+                    )
+                  }}
+                </span>
               </td>
               <td class="px-4 py-2 text-n-slate-11">
                 {{
