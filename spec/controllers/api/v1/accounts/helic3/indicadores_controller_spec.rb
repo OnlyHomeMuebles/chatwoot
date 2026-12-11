@@ -11,6 +11,13 @@ RSpec.describe 'Helic3 Indicadores (IND-01)', type: :request do
   # ejemplos son de 2026, asi que se fija la fecha para que no dependan del dia.
   around { |ejemplo| travel_to(Time.zone.local(2026, 12, 10, 12, 0)) { ejemplo.run } }
 
+  # IND-23: la tienda vive en la ficha del ticket (una por ticket).
+  def crear_garantia_en_tienda(tienda)
+    ticket_tienda = create(:ticket, account: account)
+    Helic3::TicketDato.create!(account: account, ticket: ticket_tienda, centro_operacion_nombre: tienda)
+    Helic3::Garantia.create!(account: account, ticket: ticket_tienda, abierta_at: Time.zone.local(2026, 1, 1, 12, 0))
+  end
+
   def get_garantias(query = {})
     get "/api/v1/accounts/#{account.id}/helic3/indicadores/garantias", params: query,
                                                                        headers: agent.create_new_auth_token, as: :json
@@ -30,20 +37,18 @@ RSpec.describe 'Helic3 Indicadores (IND-01)', type: :request do
 
     expect(response).to have_http_status(:success)
     body = response.parsed_body
-    expect(body.keys).to match_array(%w[kpis anios_disponibles mensual trimestral por_ciudad por_motivo por_detalle
-                                        por_proceso por_producto motivo_por_trimestre motivo_por_mes
-                                        detalle_por_trimestre detalle_por_mes])
+    expect(body.keys).to match_array(%w[kpis anios_disponibles mensual trimestral por_centro centro_por_mes
+                                        centros_disponibles por_motivo por_detalle por_proceso por_producto
+                                        motivo_por_trimestre motivo_por_mes detalle_por_trimestre detalle_por_mes])
     expect(body['kpis']).to eq('garantias' => 1, 'solucionadas' => 0, 'en_proceso' => 1, 'productos' => 0,
                                'facturas' => 0, 'ratio' => 0.0, 'subtotal' => 0.0)
   end
 
   it 'pasa los filtros de la query al servicio' do
-    ciudad = Helic3::Catalogo::CoberturaCiudad.create!(account: account, nombre: 'Manizales', codigo: 'manizales')
-    Helic3::Garantia.create!(account: account, ticket: ticket, abierta_at: Time.zone.local(2026, 1, 1, 12, 0),
-                             cobertura_ciudad: ciudad)
+    crear_garantia_en_tienda('OM Manizales')
     Helic3::Garantia.create!(account: account, ticket: ticket, abierta_at: Time.zone.local(2026, 1, 1, 12, 0))
 
-    get_garantias(cobertura_ciudad_id: ciudad.id)
+    get_garantias(centro_operacion: 'OM Manizales')
 
     expect(response.parsed_body['kpis']['garantias']).to eq(1)
   end
@@ -98,12 +103,10 @@ RSpec.describe 'Helic3 Indicadores (IND-01)', type: :request do
     end
 
     it 'pasa los mismos filtros que #garantias' do
-      ciudad = Helic3::Catalogo::CoberturaCiudad.create!(account: account, nombre: 'Manizales', codigo: 'manizales')
-      Helic3::Garantia.create!(account: account, ticket: ticket, abierta_at: Time.zone.local(2026, 1, 1, 12, 0),
-                               cobertura_ciudad: ciudad)
+      crear_garantia_en_tienda('OM Manizales')
       Helic3::Garantia.create!(account: account, ticket: ticket, abierta_at: Time.zone.local(2026, 1, 1, 12, 0))
 
-      get_garantias_casos(cobertura_ciudad_id: ciudad.id)
+      get_garantias_casos(centro_operacion: 'OM Manizales')
 
       expect(response.parsed_body['total']).to eq(1)
     end
@@ -210,20 +213,16 @@ RSpec.describe 'Helic3 Indicadores (IND-01)', type: :request do
     end
 
     it 'pasa los filtros de la query al servicio' do
-      ciudad = Helic3::Catalogo::CoberturaCiudad.create!(account: account, nombre: 'Manizales', codigo: 'manizales')
-      otra_ciudad = Helic3::Catalogo::CoberturaCiudad.create!(account: account, nombre: 'Pereira', codigo: 'pereira')
-      Helic3::Garantia.create!(account: account, ticket: ticket, abierta_at: Time.zone.local(2026, 1, 1, 12, 0),
-                               cobertura_ciudad: ciudad)
-      Helic3::Garantia.create!(account: account, ticket: ticket, abierta_at: Time.zone.local(2026, 1, 1, 12, 0),
-                               cobertura_ciudad: otra_ciudad)
+      crear_garantia_en_tienda('OM Manizales')
+      crear_garantia_en_tienda('OM Pereira')
       carga = Helic3::Carga.create!(account: account, tipo: 'facturas', modo: 'anexar', nombre_archivo: 'facturas.csv')
       Helic3::FacturaVenta.create!(account: account, carga: carga, numero_documento: 'F-1',
-                                   centro_operacion: 'Manizales', fecha: Date.new(2026, 1, 1), valor_subtotal: 1)
+                                   centro_operacion: 'OM Manizales', fecha: Date.new(2026, 1, 1), valor_subtotal: 1)
 
-      get_garantias_csv('por_ciudad', cobertura_ciudad_id: ciudad.id)
+      get_garantias_csv('por_centro', centro_operacion: 'OM Manizales')
 
       filas = CSV.parse(response.body.delete_prefix("\xEF\xBB\xBF"), col_sep: ';')
-      expect(filas).to contain_exactly(%w[Etiqueta Cantidad], %w[Manizales 1])
+      expect(filas).to eq([%w[Tienda Garantías Facturas Ratio], ['OM Manizales', '1', '1', '100,0']])
     end
 
     # Las etiquetas nil del JSON (N3, PR #113) se traducen a texto fijo en el
@@ -238,16 +237,16 @@ RSpec.describe 'Helic3 Indicadores (IND-01)', type: :request do
       expect(filas).to include(['Sin motivo', '1'])
     end
 
-    # "quita ese sin ciudad": una tienda sin asignar no es comparable contra
-    # las demas, asi que se excluye del desglose (pantalla y CSV), a
-    # diferencia de motivo/detalle/proceso donde "sin dato" si es util.
-    it 'excluye del CSV las garantias sin ciudad asignada' do
+    # IND-23: como en el Dash CX, la tabla de tiendas suma lo mismo que la
+    # tarjeta Garantias, asi que las garantias sin tienda van en "Sin tienda"
+    # (pantalla y CSV) en vez de quedar por fuera.
+    it 'pone en "Sin tienda" las garantias sin tienda asignada' do
       Helic3::Garantia.create!(account: account, ticket: ticket, abierta_at: Time.zone.local(2026, 1, 1, 12, 0))
 
-      get_garantias_csv('por_ciudad')
+      get_garantias_csv('por_centro')
 
       filas = CSV.parse(response.body.delete_prefix("\xEF\xBB\xBF"), col_sep: ';')
-      expect(filas).to eq([%w[Etiqueta Cantidad]])
+      expect(filas).to eq([%w[Tienda Garantías Facturas Ratio], ['Sin tienda', '1', '0', '0,0']])
     end
   end
 
