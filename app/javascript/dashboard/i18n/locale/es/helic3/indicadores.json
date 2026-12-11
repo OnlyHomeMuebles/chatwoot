@@ -5,7 +5,6 @@
       "GARANTIAS": "Garantías",
       "PQR": "Derechos de Petición",
       "DEVOLUCIONES": "Devoluciones",
-      "TODAS": "Todas las PQR",
       "CARGA": "Carga de datos"
     },
     "FILTERS": {
@@ -224,10 +223,7 @@
       "SUBTITLE": "Carga facturas o devoluciones desde Excel (.xlsx), CSV o TXT, con el mismo modo de duplicados del Dash CX.",
       "TYPE_LABEL": "Tipo",
       "TIPO_FACTURAS": "Facturas",
-      "TIPO_GARANTIAS": "Garantías",
-      "TIPO_PETICIONES": "Peticiones",
       "TIPO_DEVOLUCIONES": "Devoluciones",
-      "TIPO_PENDIENTE": "{tipo} (pendiente definir columnas)",
       "MODE_LABEL": "Modo de duplicados",
       "MODE_ANEXAR": "Anexar (omitir existentes)",
       "MODE_SOBRESCRIBIR": "Sobrescribir / Actualizar",
