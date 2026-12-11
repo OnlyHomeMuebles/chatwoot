@@ -412,6 +412,7 @@ Rails.application.routes.draw do
             # Carga de Datos (IND-03, parcial): solo administradores.
             get    'cargas',     to: 'cargas#index'
             post   'cargas',     to: 'cargas#create'
+            post   'cargas/validar', to: 'cargas#validar'
             delete 'cargas/:id', to: 'cargas#destroy'
             # Administracion de catalogos y parametros (ADM-01): lectura para
             # agentes, escritura solo administradores. El :tipo elige el catalogo.

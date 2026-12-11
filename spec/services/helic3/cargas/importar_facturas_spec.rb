@@ -258,6 +258,42 @@ RSpec.describe Helic3::Cargas::ImportarFacturas do
     expect(Helic3::FacturaVenta.where(account: account).count).to eq(1)
   end
 
+  it 'acepta "Valor subtotal local" como "Valor subtotal" (IND-20, como el Dash CX)' do
+    carga = importar("Nro documento\tDesc. C.O.\tFecha\tValor subtotal local\nFV-001\tOM CALI SUR\t2026-12-10\t1234567,89\n")
+
+    expect(carga.filas_insertadas).to eq(1)
+    expect(Helic3::FacturaVenta.sole.valor_subtotal).to eq(BigDecimal('1234567.89'))
+  end
+
+  describe '.validar (IND-20)' do
+    def subido(contenido, nombre)
+      Rack::Test::UploadedFile.new(StringIO.new(contenido), 'application/octet-stream', original_filename: nombre)
+    end
+
+    it 'cuenta los registros y no guarda nada' do
+      archivo = subido("Nro documento;Desc. C.O.;Fecha;Valor subtotal\nFV-1;A;2026-01-01;1\nFV-2;A;2026-01-02;2\n", 'f.txt')
+
+      expect(described_class.validar(archivo)).to include(registros: 2, faltantes: [])
+      expect(Helic3::Carga.count).to eq(0)
+    end
+
+    it 'nombra las columnas faltantes, las encontradas y la cabecera detectada' do
+      archivo = subido("NRO DOCUMENTO,Desc. C.O.,Valor,Otra\nFV-1,A,1,x\n", 'f.csv')
+
+      expect(described_class.validar(archivo)).to eq(
+        registros: 1, faltantes: ['Fecha', 'Valor subtotal'], encontradas: ['Nro documento', 'Desc. C.O.'],
+        cabecera: ['NRO DOCUMENTO', 'Desc. C.O.', 'Valor', 'Otra']
+      )
+    end
+
+    it 'un .xlsx se lee con el conversor de LibreOffice' do
+      allow(Helic3::Formatos::Conversor).to receive(:a_csv).with('xlsx-bytes')
+                                                           .and_return("Nro documento\tDesc. C.O.\tFecha\tValor subtotal\nFV-1\tA\t2026-01-01\t1\n")
+
+      expect(described_class.validar(subido('xlsx-bytes', 'Facturas.XLSX'))).to include(registros: 1, faltantes: [])
+    end
+  end
+
   describe '.verificar_columnas!' do
     def archivo_de(contenido)
       StringIO.new(contenido)

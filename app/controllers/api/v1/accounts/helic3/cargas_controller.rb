@@ -9,16 +9,31 @@ class Api::V1::Accounts::Helic3::CargasController < Api::V1::Accounts::BaseContr
     @cargas = Helic3::Carga.where(account: Current.account).includes(:usuario).order(created_at: :desc)
   end
 
+  # IND-20: el .xlsx se pasa a CSV aqui (una sola vez) y ese CSV queda como
+  # archivo de la carga; el job no vuelve a llamar a LibreOffice.
   def create
-    return render_tipo_no_soportado unless params[:tipo] == 'facturas'
-    return render_archivo_faltante if params[:archivo].blank?
+    error = error_de_archivo
+    return render_error(error) if error
     return render_modo_invalido unless Helic3::Carga::MODOS.include?(params[:modo])
 
-    Helic3::Cargas::ImportarFacturas.verificar_columnas!(params[:archivo])
-    @carga = crear_carga_y_encolar
+    contenido = Helic3::Cargas::ImportarFacturas.verificar_columnas!(params[:archivo])
+    @carga = crear_carga_y_encolar(contenido)
     render :show
   rescue Helic3::Cargas::ImportarFacturas::ColumnasFaltantes => e
-    render json: { error: e.message }, status: :unprocessable_entity
+    render_error(e.message)
+  rescue Helic3::Formatos::Conversor::Error, CSV::MalformedCSVError
+    render_archivo_ilegible
+  end
+
+  # IND-20: antes de procesar, la pantalla muestra cuantos registros trae el
+  # archivo y que columnas faltan (como el Dash CX). No guarda nada.
+  def validar
+    error = error_de_archivo
+    return render_error(error) if error
+
+    render json: Helic3::Cargas::ImportarFacturas.validar(params[:archivo])
+  rescue Helic3::Formatos::Conversor::Error, CSV::MalformedCSVError
+    render_archivo_ilegible
   end
 
   # Borra el registro del historial de la carga. Las facturas que ya haya
@@ -37,22 +52,32 @@ class Api::V1::Accounts::Helic3::CargasController < Api::V1::Accounts::BaseContr
 
   private
 
-  def crear_carga_y_encolar
+  def error_de_archivo
+    return 'tipo de carga no soportado todavia' unless params[:tipo] == 'facturas'
+    return 'falta el archivo' if params[:archivo].blank?
+
+    'formato no soportado: sube un archivo .xlsx, .csv o .txt' unless
+      Helic3::Cargas::ImportarFacturas.extension_permitida?(params[:archivo].original_filename)
+  end
+
+  def crear_carga_y_encolar(contenido)
+    nombre_archivo = params[:archivo].original_filename
     carga = Helic3::Carga.create!(
       account: Current.account, tipo: 'facturas', modo: params[:modo], usuario: Current.user,
-      nombre_archivo: params[:archivo].original_filename, estado: 'procesando'
+      nombre_archivo: nombre_archivo, estado: 'procesando'
     )
-    carga.archivo.attach(params[:archivo])
+    carga.archivo.attach(io: StringIO.new(contenido), filename: "#{File.basename(nombre_archivo, '.*')}.csv",
+                         content_type: 'text/csv')
     Helic3::ImportarFacturasJob.perform_later(carga_id: carga.id)
     carga
   end
 
-  def render_tipo_no_soportado
-    render json: { error: 'tipo de carga no soportado todavia' }, status: :unprocessable_entity
+  def render_error(mensaje)
+    render json: { error: mensaje }, status: :unprocessable_entity
   end
 
-  def render_archivo_faltante
-    render json: { error: 'falta el archivo' }, status: :unprocessable_entity
+  def render_archivo_ilegible
+    render_error('no se pudo leer el archivo; revisa que no este danado')
   end
 
   def render_modo_invalido
