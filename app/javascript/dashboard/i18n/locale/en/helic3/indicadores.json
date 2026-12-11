@@ -25,10 +25,17 @@
       "RESPONSE": "Response"
     },
     "EMPTY": "No data for this filter",
+    "NO_DATA": "No data",
     "ERROR": "Could not load the indicators",
     "RETRY": "Retry",
     "DOWNLOAD": "Download CSV",
     "DOWNLOAD_ERROR": "Could not download the file",
+    "SYNC": {
+      "OK": "Synced",
+      "LOADING": "Loading…",
+      "ERROR": "Connection error",
+      "UPDATED": "Last updated: {fecha}"
+    },
     "GARANTIAS": {
       "KPI_TOTAL": "Warranties",
       "KPI_TOTAL_DESC": "Filed in the period",
@@ -93,7 +100,8 @@
         "TOTAL": "{total} cases",
         "PREV": "Previous",
         "NEXT": "Next"
-      }
+      },
+      "AXIS_COUNT": "Count"
     },
     "PQR": {
       "KPI_FILED": "Filed",

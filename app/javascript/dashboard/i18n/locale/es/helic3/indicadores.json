@@ -25,10 +25,17 @@
       "RESPONSE": "Respuesta"
     },
     "EMPTY": "Sin datos para este filtro",
+    "NO_DATA": "Sin datos",
     "ERROR": "No se pudieron cargar los indicadores",
     "RETRY": "Reintentar",
     "DOWNLOAD": "Descargar CSV",
     "DOWNLOAD_ERROR": "No se pudo descargar el archivo",
+    "SYNC": {
+      "OK": "Sincronizado",
+      "LOADING": "Cargando…",
+      "ERROR": "Error de conexión",
+      "UPDATED": "Última actualización: {fecha}"
+    },
     "GARANTIAS": {
       "KPI_TOTAL": "Garantías",
       "KPI_TOTAL_DESC": "Radicadas en el período",
@@ -93,7 +100,8 @@
         "TOTAL": "{total} casos",
         "PREV": "Anterior",
         "NEXT": "Siguiente"
-      }
+      },
+      "AXIS_COUNT": "Cant."
     },
     "PQR": {
       "KPI_FILED": "Radicadas",
