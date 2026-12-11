@@ -439,8 +439,9 @@
       "INACTIVE": "Inactiva",
       "GROUPS": {
         "PQR": "PQR",
-        "GARANTIA": "Garantía",
-        "DEVOLUCION": "Devolución"
+        "GARANTIA": "Garantías",
+        "DEVOLUCION": "Devoluciones",
+        "CONFIGURACION": "Configuración general"
       },
       "DESC": {
         "CATEGORIAS": "Clasificación de primer nivel; decide si el caso es una PQR real frente a la SIC.",

@@ -439,8 +439,9 @@
       "INACTIVE": "Inactive",
       "GROUPS": {
         "PQR": "PQR",
-        "GARANTIA": "Warranty",
-        "DEVOLUCION": "Return"
+        "GARANTIA": "Warranties",
+        "DEVOLUCION": "Returns",
+        "CONFIGURACION": "General settings"
       },
       "DESC": {
         "CATEGORIAS": "First-level classification; decides whether the case is a real PQR before the SIC.",
