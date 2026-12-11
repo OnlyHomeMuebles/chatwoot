@@ -363,6 +363,9 @@ Rails.application.routes.draw do
               member { patch :observacion }
             end
             resource :catalogos, only: [:show]
+            # CIU-04: catálogo DANE (departamentos + municipios activos) para poblar el
+            # selector dependiente de ciudad del formulario de PQR.
+            resources :municipios, only: [:index]
             # ERP-08/15: en una sola consulta, el cliente y sus facturas+productos para el
             # wizard de PQR manual. El constraint deja pasar cedulas con puntos/guiones.
             get 'erp/clientes/:cedula', to: 'erp_clientes#show', constraints: { cedula: %r{[^/]+} }
