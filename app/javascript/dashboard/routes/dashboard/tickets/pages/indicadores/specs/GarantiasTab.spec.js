@@ -1,5 +1,6 @@
 import { shallowMount, mount, flushPromises } from '@vue/test-utils';
 import Button from 'dashboard/components-next/button/Button.vue';
+import ComboBox from 'dashboard/components-next/combobox/ComboBox.vue';
 import GarantiasTab from '../GarantiasTab.vue';
 
 // vi.mock(...) se iza (hoisted) al tope del archivo; vi.hoisted() es la forma
@@ -64,6 +65,8 @@ const indicadoresVacios = () => ({
   por_detalle: [],
   por_proceso: [],
   por_producto: [],
+  sin_producto: 0,
+  productos_disponibles: [],
   motivo_por_trimestre: [],
   motivo_por_mes: [],
   detalle_por_trimestre: [],
@@ -210,43 +213,31 @@ describe('GarantiasTab.vue (IND-01)', () => {
     expect(opcionesDeMes).not.toContain('1');
   });
 
-  describe('filtro de producto (texto libre)', () => {
+  describe('filtro de producto', () => {
     beforeEach(() => {
       garantiasRef = indicadoresVacios();
     });
 
-    // a diferencia de los selectores (aplican de inmediato), el texto libre se
-    // debounca: sin esto, cada tecla dispara una consulta y una respuesta
-    // tardia de un termino viejo podria pisar una mas nueva en pantalla. Mount
-    // completo (no shallow) para que el Input real dispare el v-model.
-    it('no pide los indicadores de inmediato al escribir; espera el debounce', async () => {
-      vi.useFakeTimers({ shouldAdvanceTime: true });
+    // IND-24: el producto se elige en un selector con búsqueda (ya no es texto
+    // libre), así que aplica de inmediato, como los demás selectores.
+    it('elegir un producto en el selector pide los indicadores de inmediato', async () => {
       const wrapper = mount(GarantiasTab);
       await flushPromises();
       fetchGarantias.mockClear();
 
-      await wrapper
-        .find(
-          'input[placeholder="HELIC3_INDICADORES.FILTERS.PRODUCT_PLACEHOLDER"]'
-        )
-        .setValue('Cama');
-      expect(fetchGarantias).not.toHaveBeenCalled();
-
-      vi.advanceTimersByTime(300);
+      wrapper.findComponent(ComboBox).vm.$emit('update:modelValue', 'Cama');
       await flushPromises();
+
       expect(fetchGarantias).toHaveBeenCalledTimes(1);
       expect(fetchGarantias).toHaveBeenCalledWith({
         anio: ANIO_ACTUAL,
         producto: 'Cama',
       });
-      vi.useRealTimers();
     });
 
-    // Paridad con Devoluciones y con el Dash CX: clickear un producto de la
-    // tabla "Por producto" filtra todo el tablero por el (mismo filtro que el
-    // campo de texto, con el mismo debounce).
-    it('al hacer click en un producto, lo deja como filtro y vuelve a pedir', async () => {
-      vi.useFakeTimers({ shouldAdvanceTime: true });
+    // Paridad con el Dash CX: clic en la barra de un producto de "Recuento por
+    // producto" filtra todo el tablero por él (IND-24: la fila abre el detalle).
+    it('al hacer click en la barra de un producto, lo deja como filtro y vuelve a pedir', async () => {
       garantiasRef = {
         ...indicadoresVacios(),
         kpis: { garantias: 4, solucionadas: 0, en_proceso: 4, productos: 4 },
@@ -256,18 +247,13 @@ describe('GarantiasTab.vue (IND-01)', () => {
       await flushPromises();
       fetchGarantias.mockClear();
 
-      const boton = wrapper
-        .findAll('button')
-        .find(btn => btn.text() === 'Cama Barcelona');
-      await boton.trigger('click');
-
-      vi.advanceTimersByTime(300);
+      await wrapper.find('[data-testid="barra-horizontal"]').trigger('click');
       await flushPromises();
+
       expect(fetchGarantias).toHaveBeenCalledWith({
         anio: ANIO_ACTUAL,
         producto: 'Cama Barcelona',
       });
-      vi.useRealTimers();
     });
 
     // El rediseño sustituye las tablas planas motivo/detalle/etapa por la
@@ -288,7 +274,6 @@ describe('GarantiasTab.vue (IND-01)', () => {
     // Al hundir un producto aparece una "x" para quitar ESE filtro sin tocar
     // los demás (misma idea que la "x" de las matrices por trimestre).
     it('al hundir un producto aparece la "x" para quitar ese filtro', async () => {
-      vi.useFakeTimers({ shouldAdvanceTime: true });
       garantiasRef = {
         ...indicadoresVacios(),
         kpis: { garantias: 4, solucionadas: 0, en_proceso: 4, productos: 4 },
@@ -297,17 +282,13 @@ describe('GarantiasTab.vue (IND-01)', () => {
       const wrapper = mount(GarantiasTab);
       await flushPromises();
 
-      const boton = wrapper
-        .findAll('button')
-        .find(btn => btn.text() === 'Cama Barcelona');
-      await boton.trigger('click');
+      await wrapper.find('[data-testid="barra-horizontal"]').trigger('click');
       await flushPromises();
 
       const hayX = wrapper
         .findAllComponents(Button)
         .some(b => b.props('label') === 'HELIC3_INDICADORES.FILTERS.REMOVE');
       expect(hayX).toBe(true);
-      vi.useRealTimers();
     });
   });
 
