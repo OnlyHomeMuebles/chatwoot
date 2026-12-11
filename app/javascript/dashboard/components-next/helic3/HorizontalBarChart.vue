@@ -3,7 +3,11 @@ import { computed, ref, useTemplateRef } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useElementSize } from '@vueuse/core';
 import ChartTooltip from './ChartTooltip.vue';
-import { formatearValor, topeDeEje } from 'dashboard/helper/helic3/numero';
+import {
+  formatearEje,
+  formatearValor,
+  topeDeEje,
+} from 'dashboard/helper/helic3/numero';
 
 // IND-21: barras horizontales del Dash CX ("Ratio por tienda", "Detalle
 // tipificado", "Peticiones por motivo"), en SVG propio como las demás
@@ -99,7 +103,7 @@ const lineasGuia = computed(() =>
     const fraccion = indice / GRID_STEPS;
     return {
       x: inicioBarras.value + fraccion * anchoBarras.value,
-      valor: formato(fraccion * maximo.value),
+      valor: formatearEje(fraccion * maximo.value, props.format, locale.value),
     };
   })
 );

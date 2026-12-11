@@ -11,7 +11,7 @@ import { formatearValor } from 'dashboard/helper/helic3/numero';
 // el slot `encabezado-<clave>` (el trimestre que se despliega) y una columna
 // con `vacioSiCero` deja en blanco las celdas en 0, como las matrices del Dash CX.
 const props = defineProps({
-  // [{ clave, etiqueta, numerica?, formato?, clase?, vacioSiCero? }]
+  // [{ clave, etiqueta, numerica?, formato?, clase?, vacioSiCero?, guionSiNulo? }]
   columnas: { type: Array, required: true },
   filas: { type: Array, required: true },
   total: { type: Object, default: null },
@@ -20,8 +20,14 @@ const props = defineProps({
 
 const { t, locale } = useI18n();
 
+// IND-28: `guionSiNulo` pinta "—" cuando no hay valor (p. ej. % Dev./Fact.
+// de una tienda sin facturas), en vez de un 0 que no es cierto.
+const GUION = '—';
 const mostrar = (columna, valor) => {
   if (columna.vacioSiCero && !valor) return '';
+  if (columna.guionSiNulo && (valor === null || valor === undefined)) {
+    return GUION;
+  }
   return columna.formato
     ? formatearValor(valor, columna.formato, locale.value)
     : valor;
