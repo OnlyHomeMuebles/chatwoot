@@ -108,8 +108,11 @@ class Api::V1::Accounts::Helic3::IndicadoresController < Api::V1::Accounts::Base
 
   FILTROS_PQR = %i[anio mes tipo_id categoria_id motivo_pqr_id assignee_id resultado_id].freeze
 
+  # IND-26: un solo año a la vez, como Garantías.
   def filtros_pqr
-    params.permit(*FILTROS_PQR).to_h.symbolize_keys
+    filtros = params.permit(*FILTROS_PQR).to_h.symbolize_keys
+    filtros[:anio] = Helic3::Indicadores::Garantias.anio_actual if filtros[:anio].blank?
+    filtros
   end
 
   FILTROS_TODAS = %i[anio mes].freeze
@@ -150,7 +153,7 @@ class Api::V1::Accounts::Helic3::IndicadoresController < Api::V1::Accounts::Base
   # tabla de tiendas.
   def filas_garantias(datos, seccion)
     return filas_centro(datos[:por_centro]) if seccion == 'por_centro'
-    return filas_matriz_garantias(datos, seccion) if MATRICES_GARANTIAS.key?(seccion)
+    return filas_matriz(datos, MATRICES_GARANTIAS[seccion], seccion) if MATRICES_GARANTIAS.key?(seccion)
     return filas_radicado_periodo(datos, seccion, 'Garantías') unless %w[mensual trimestral].include?(seccion)
 
     encabezados = [seccion == 'mensual' ? 'Mes' : 'Trimestre', 'Garantías', 'Facturas', 'Ratio', 'Solucionadas',
@@ -161,17 +164,15 @@ class Api::V1::Accounts::Helic3::IndicadoresController < Api::V1::Accounts::Base
     [encabezados, filas]
   end
 
-  # IND-25: las matrices de Garantias como en pantalla -- solo los trimestres
-  # con datos y la fila Total.
-  MATRICES_GARANTIAS = { 'motivo_por_trimestre' => [:motivo, 'por_motivo'],
-                         'detalle_por_trimestre' => [:detalle, 'por_detalle'] }.freeze
+  # IND-25: las matrices de Garantias (e IND-26, la de PQR) como en pantalla --
+  # solo los trimestres con datos y la fila Total.
+  MATRICES_GARANTIAS = { 'motivo_por_trimestre' => :motivo, 'detalle_por_trimestre' => :detalle }.freeze
 
-  def filas_matriz_garantias(datos, seccion)
-    campo, fallback = MATRICES_GARANTIAS[seccion]
+  def filas_matriz(datos, campo, seccion)
     registros = datos[seccion.to_sym]
     sumas = %i[t1 t2 t3 t4 total].index_with { |clave| registros.sum { |f| f[clave] } }
     columnas = sumas.select { |_clave, suma| suma.positive? }.keys | [:total]
-    filas = registros.map { |f| [f[campo] || FALLBACK_ETIQUETA[fallback], *f.values_at(*columnas)] }
+    filas = registros.map { |f| [f[campo] || FALLBACK_ETIQUETA["por_#{campo}"], *f.values_at(*columnas)] }
     encabezados = [campo.to_s.capitalize, *columnas.map { |clave| clave == :total ? 'Total' : clave.to_s.upcase }]
     [encabezados, filas + [['Total', *sumas.values_at(*columnas)]]]
   end
@@ -203,14 +204,17 @@ class Api::V1::Accounts::Helic3::IndicadoresController < Api::V1::Accounts::Base
     end
   end
 
+  # IND-26: las columnas de la tabla en pantalla (Mes, Total, Respondidas,
+  # Pendientes, % Resp.) y la matriz de motivos como la de Garantias. "Resp. %"
+  # porque CSVSafe neutraliza las celdas que empiezan con %.
   def filas_pqr(datos, seccion)
     case seccion
     when 'mensual', 'trimestral'
       periodo_encabezado = seccion == 'mensual' ? 'Mes' : 'Trimestre'
-      filas = datos[seccion.to_sym].map { |f| [f[:periodo], f[:cantidad], f[:respondidas], f[:pendientes]] }
-      [[periodo_encabezado, 'PQR', 'Respondidas', 'Pendientes'], filas]
+      filas = datos[seccion.to_sym].map { |f| f.values_at(:periodo, :cantidad, :respondidas, :pendientes, :pct_respondidas) }
+      [[periodo_encabezado, 'Total', 'Respondidas', 'Pendientes', 'Resp. %'], filas]
     when 'motivo_por_trimestre'
-      filas_catalogo_trimestre(datos, :motivo, 'por_motivo')
+      filas_matriz(datos, :motivo, seccion)
     else
       filas_etiqueta_cantidad(datos[seccion.to_sym], seccion)
     end

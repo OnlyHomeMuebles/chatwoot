@@ -8,6 +8,7 @@
 #  id                 :bigint           not null, primary key
 #  activo             :boolean          default(TRUE), not null
 #  codigo             :string           not null
+#  derecho_peticion   :boolean          default(FALSE), not null
 #  nombre             :string           not null
 #  plazo_dias_habiles :integer
 #  posicion           :integer          default(0), not null
