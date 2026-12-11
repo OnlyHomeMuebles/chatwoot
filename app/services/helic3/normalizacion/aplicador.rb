@@ -47,7 +47,9 @@ module Helic3::Normalizacion::Aplicador
     Helic3::TicketDato.where(account: account, ciudad: valor).find_each do |ficha|
       next if ficha.municipio_id == municipio.id && ficha.ciudad == municipio.nombre
 
-      corrida.cambios.create!(ticket_dato: ficha, ciudad_anterior: ficha.ciudad, municipio: municipio)
+      # Guardamos el estado ANTERIOR (ciudad y municipio) para poder revertir exacto (CA#5).
+      corrida.cambios.create!(ticket_dato: ficha, ciudad_anterior: ficha.ciudad,
+                              municipio_id: ficha.municipio_id)
       ficha.update!(ciudad: municipio.nombre, municipio: municipio)
       tocadas += 1
     end

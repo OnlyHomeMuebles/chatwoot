@@ -12,7 +12,7 @@ module Helic3::Normalizacion::Reversor
 
     ActiveRecord::Base.transaction do
       corrida.cambios.includes(:ticket_dato).find_each do |cambio|
-        cambio.ticket_dato.update!(ciudad: cambio.ciudad_anterior, municipio_id: nil)
+        cambio.ticket_dato.update!(ciudad: cambio.ciudad_anterior, municipio_id: cambio.municipio_id)
       end
       corrida.update!(estado: 'revertida')
     end

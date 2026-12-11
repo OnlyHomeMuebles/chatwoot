@@ -33,6 +33,20 @@ RSpec.describe Helic3::Normalizacion::Reversor do
     expect(corrida.reload.estado).to eq('revertida')
   end
 
+  it 'restaura el municipio anterior si la ficha ya tenía uno (CA#5)' do
+    antioquia = Helic3::Departamento.create!(codigo_dane: '05', nombre: 'Antioquia')
+    medellin = Helic3::Municipio.create!(codigo_dane: '05001', nombre: 'Medellín', departamento: antioquia)
+    f = ficha('Bogotá, D.C.')
+    f.update!(municipio: bogota)
+
+    corrida = aplicar({ 'Bogotá, D.C.' => medellin.id })
+    expect(f.reload).to have_attributes(ciudad: 'Medellín', municipio_id: medellin.id)
+
+    described_class.revertir(corrida)
+
+    expect(f.reload).to have_attributes(ciudad: 'Bogotá, D.C.', municipio_id: bogota.id)
+  end
+
   it 'no borra los alias aprendidos' do
     ficha('BOGOTA')
     corrida = aplicar({ 'BOGOTA' => bogota.id })
