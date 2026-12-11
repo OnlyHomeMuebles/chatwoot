@@ -11,8 +11,6 @@
 # un mismo radicado puede tener un producto resuelto y otro en curso bajo
 # motivos distintos.
 class Helic3::Indicadores::Garantias
-  TOP_PRODUCTOS = 20
-
   # abierta_at es un timestamp sin zona en UTC. Agrupar/filtrar directo sobre esa
   # columna corre el riesgo de que una garantia abierta el 31 a las 9pm en Bogota
   # (2am UTC del dia siguiente) caiga en el mes/trimestre equivocado, lo cual
@@ -47,13 +45,11 @@ class Helic3::Indicadores::Garantias
       anios_disponibles: Helic3::Indicadores::PeriodosGarantias.anios_disponibles(account, FECHA_LOCAL),
       mensual: periodos.mensual,
       trimestral: periodos.trimestral,
-      por_centro: centros.por_centro,
-      centro_por_mes: centros.por_mes,
-      centros_disponibles: centros_disponibles,
+      **centros_resumen,
       por_motivo: por_motivo,
       por_detalle: por_detalle,
       por_proceso: por_proceso,
-      por_producto: por_producto,
+      **productos_resumen,
       motivo_por_trimestre: motivo_desglose.por_trimestre,
       motivo_por_mes: motivo_desglose.por_mes,
       detalle_por_trimestre: detalle_desglose.por_trimestre,
@@ -67,6 +63,11 @@ class Helic3::Indicadores::Garantias
     Helic3::Indicadores::GarantiasCasos
       .new(account: account, garantias_filtradas: garantias_filtradas)
       .listar(pagina: pagina)
+  end
+
+  # IND-24: las garantias de un producto, una por una, con los filtros de la pestaña.
+  def detalle_producto(nombre)
+    productos.detalle(nombre)
   end
 
   private
@@ -98,6 +99,10 @@ class Helic3::Indicadores::Garantias
 
   # IND-23: centro de operacion por TIENDA, cruzando la ficha de la garantia
   # con el "Desc. C.O." de las facturas (ver CentrosGarantias).
+  def centros_resumen
+    { por_centro: centros.por_centro, centro_por_mes: centros.por_mes, centros_disponibles: centros_disponibles }
+  end
+
   def centros
     @centros ||= Helic3::Indicadores::CentrosGarantias.new(
       garantias: garantias_filtradas, facturas: facturas_filtradas, fecha_garantia_sql: FECHA_LOCAL_ITEM
@@ -107,15 +112,34 @@ class Helic3::Indicadores::Garantias
   # El filtro ofrece las tiendas con datos en el año elegido, sin importar los
   # demas filtros (si no, al elegir una tienda desaparecerian las otras).
   def centros_disponibles
-    garantias = Helic3::Garantia.where(account: account)
     facturas = Helic3::FacturaVenta.where(account: account)
-    anio = filtro_entero(:anio)
-    if anio
-      garantias = garantias.where("EXTRACT(year FROM #{FECHA_LOCAL_ITEM}) = ?", anio)
-      facturas = facturas.where('EXTRACT(year FROM fecha) = ?', anio)
-    end
-    Helic3::Indicadores::CentrosGarantias.new(garantias: garantias, facturas: facturas, fecha_garantia_sql: FECHA_LOCAL_ITEM)
-                                         .opciones
+    facturas = facturas.where('EXTRACT(year FROM fecha) = ?', filtro_entero(:anio)) if filtro_entero(:anio)
+    Helic3::Indicadores::CentrosGarantias.new(garantias: garantias_del_anio, facturas: facturas,
+                                              fecha_garantia_sql: FECHA_LOCAL_ITEM).opciones
+  end
+
+  def garantias_del_anio
+    scope = Helic3::Garantia.where(account: account)
+    filtro_entero(:anio) ? scope.where("EXTRACT(year FROM #{FECHA_LOCAL_ITEM}) = ?", filtro_entero(:anio)) : scope
+  end
+
+  # IND-24: ranking, "sin producto" y detalle sobre los productos ya filtrados; el
+  # selector ofrece los productos del año, sin importar los demas filtros.
+  def productos_resumen
+    { por_producto: productos.ranking, sin_producto: productos.sin_producto,
+      productos_disponibles: productos_del_anio.disponibles }
+  end
+
+  def productos
+    @productos ||= productos_de(items_filtrados)
+  end
+
+  def productos_del_anio
+    productos_de(Helic3::GarantiaItem.where(garantia_id: garantias_del_anio.select(:id)))
+  end
+
+  def productos_de(items)
+    Helic3::Indicadores::ProductosGarantias.new(account: account, items: items, fecha_local_sql: FECHA_LOCAL_ITEM)
   end
 
   def ratio_de(garantias, facturas)
@@ -128,23 +152,7 @@ class Helic3::Indicadores::Garantias
     mes = filtro_entero(:mes)
     scope = scope.where('EXTRACT(year FROM fecha) = ?', anio) if anio
     scope = scope.where('EXTRACT(month FROM fecha) = ?', mes) if mes
-    scope = scope.where("#{Helic3::Indicadores::CentrosGarantias::CENTRO_FACTURA} = ?", centro_filtrado) if centro_filtrado
-    scope
-  end
-
-  # IND-23: filtro por tienda (texto normalizado), sobre garantias y facturas.
-  def centro_filtrado
-    return nil if filtros[:centro_operacion].blank?
-
-    Helic3::Indicadores::CentrosGarantias.clave_de(filtros[:centro_operacion])
-  end
-
-  def filtrar_por_centro(scope)
-    return scope unless centro_filtrado
-
-    fichas = Helic3::TicketDato.where(account_id: account.id)
-                               .where("#{Helic3::Bandeja::Texto.ficha_normalizada('centro_operacion_nombre')} = ?", centro_filtrado)
-    scope.where(ticket_id: fichas.select(:ticket_id))
+    Helic3::Indicadores::CentrosGarantias.filtrar_facturas(scope, filtros[:centro_operacion])
   end
 
   def por_motivo
@@ -163,13 +171,6 @@ class Helic3::Indicadores::Garantias
     conteos = items_filtrados.group(:proceso_id).count
     nombres = Helic3::Catalogo::ProcesoGarantia.where(id: conteos.keys.compact).pluck(:id, :nombre).to_h
     ordenar_por_cantidad(conteos) { |id| nombres[id] }
-  end
-
-  def por_producto
-    items_filtrados.group(:producto_nombre).count
-                   .map { |nombre, cantidad| { etiqueta: nombre, cantidad: cantidad } }
-                   .sort_by { |fila| -fila[:cantidad] }
-                   .first(TOP_PRODUCTOS)
   end
 
   # Paridad con el Dash CX ("Garantías por motivo"/"Detalle tipificado"): la matriz
@@ -201,7 +202,8 @@ class Helic3::Indicadores::Garantias
     mes = filtro_entero(:mes)
     scope = scope.where("EXTRACT(year FROM #{FECHA_LOCAL}) = ?", anio) if anio
     scope = scope.where("EXTRACT(month FROM #{FECHA_LOCAL}) = ?", mes) if mes
-    filtrar_por_item(filtrar_por_estado(filtrar_por_centro(scope)))
+    scope = Helic3::Indicadores::CentrosGarantias.filtrar_garantias(scope, account, filtros[:centro_operacion])
+    filtrar_por_item(filtrar_por_estado(scope))
   end
 
   # IND-22: "Etapa" del Dash CX -- Solucionada / En gestion. El valor ya llega
@@ -237,7 +239,8 @@ class Helic3::Indicadores::Garantias
     items = FILTROS_ITEM_DIRECTOS.reduce(Helic3::GarantiaItem.where(account: account)) do |acc, columna|
       filtros[columna].present? ? acc.where(columna => filtros[columna]) : acc
     end
-    items = items.where('producto_nombre ILIKE ?', "%#{filtros[:producto]}%") if filtros[:producto].present?
+    # IND-24: el producto se elige de un selector, asi que se compara exacto.
+    items = items.where(producto_nombre: filtros[:producto]) if filtros[:producto].present?
 
     scope.where(id: items.select(:garantia_id))
   end

@@ -233,7 +233,11 @@ class Helic3::Catalogo::SeederService
     { clave: 'correos_cliente_activos', valor: 'false', unidad: 'booleano' },
     { clave: 'correo_firma', valor: "Atentamente,\nDepartamento de Experiencia al Cliente - Only Home",
       unidad: 'texto' },
-    { clave: 'correo_sitio_web', valor: 'https://www.onlymuebles.com', unidad: 'texto' }
+    { clave: 'correo_sitio_web', valor: 'https://www.onlymuebles.com', unidad: 'texto' },
+    # IND-24: texto con que la migracion marca los productos sin nombre real. Indicadores
+    # los deja fuera del ranking de productos (como el Dash CX con los vacios) y los
+    # cuenta aparte; se identifican por este parametro, no por un texto en el codigo.
+    { clave: 'producto_sin_registro', valor: 'Producto no registrado en la migración', unidad: 'texto' }
   ].freeze
 
   # COR-01: una plantilla de correo por proceso de garantia (el texto es

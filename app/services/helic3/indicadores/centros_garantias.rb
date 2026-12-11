@@ -22,6 +22,19 @@ class Helic3::Indicadores::CentrosGarantias
     Helic3::Bandeja::Texto.sin_tildes(texto.to_s.squish)
   end
 
+  # Filtro centro_operacion de la pestaña, sobre garantias (por su ficha) y facturas.
+  def self.filtrar_garantias(scope, account, centro)
+    return scope if centro.blank?
+
+    fichas = Helic3::TicketDato.where(account_id: account.id)
+                               .where("#{Helic3::Bandeja::Texto.ficha_normalizada('centro_operacion_nombre')} = ?", clave_de(centro))
+    scope.where(ticket_id: fichas.select(:ticket_id))
+  end
+
+  def self.filtrar_facturas(scope, centro)
+    centro.blank? ? scope : scope.where("#{CENTRO_FACTURA} = ?", clave_de(centro))
+  end
+
   def initialize(garantias:, facturas:, fecha_garantia_sql:)
     @garantias = garantias.joins(JOIN_FICHA)
     @facturas = facturas

@@ -397,6 +397,8 @@ Rails.application.routes.draw do
             # Detalle de clientes y casos (mockup v12): paginado, se pide aparte
             # de la ruta de arriba para no recalcular los agregados en cada pagina.
             get 'indicadores/garantias/casos', to: 'indicadores#garantias_casos'
+            # IND-24: las garantias de un producto, una por una (modal "Detalle: {producto}").
+            get 'indicadores/garantias/producto', to: 'indicadores#garantias_producto'
             get 'indicadores/pqr', to: 'indicadores#pqr'
             get 'indicadores/todas', to: 'indicadores#todas'
             get 'indicadores/devoluciones', to: 'indicadores#devoluciones'

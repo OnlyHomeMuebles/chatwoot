@@ -6,7 +6,7 @@
 class Api::V1::Accounts::Helic3::IndicadoresController < Api::V1::Accounts::BaseController
   before_action :check_authorization
 
-  before_action :validar_estado, only: %i[garantias garantias_casos garantias_csv]
+  before_action :validar_estado, only: %i[garantias garantias_casos garantias_csv garantias_producto]
 
   def garantias
     @indicadores = Helic3::Indicadores::Garantias.call(account: Current.account, filtros: filtros_garantias)
@@ -35,6 +35,15 @@ class Api::V1::Accounts::Helic3::IndicadoresController < Api::V1::Accounts::Base
   def garantias_casos
     servicio = Helic3::Indicadores::Garantias.new(account: Current.account, filtros: filtros_garantias)
     @casos = servicio.casos(pagina: params[:pagina])
+  end
+
+  # IND-24: modal "Detalle: {producto}" -- cada garantia del producto, con los
+  # mismos filtros de la pestaña (el producto es a la vez el filtro y el nombre).
+  def garantias_producto
+    return render json: { error: 'producto requerido' }, status: :unprocessable_entity if params[:producto].blank?
+
+    servicio = Helic3::Indicadores::Garantias.new(account: Current.account, filtros: filtros_garantias)
+    @detalle = servicio.detalle_producto(params[:producto])
   end
 
   def devoluciones_casos

@@ -5,7 +5,7 @@ import { useRoute } from 'vue-router';
 import { useStore, useMapGetter } from 'dashboard/composables/store';
 import { useAlert } from 'dashboard/composables';
 import Select from 'dashboard/components-next/select/Select.vue';
-import Input from 'dashboard/components-next/input/Input.vue';
+import ComboBox from 'dashboard/components-next/combobox/ComboBox.vue';
 import Button from 'dashboard/components-next/button/Button.vue';
 import Spinner from 'dashboard/components-next/spinner/Spinner.vue';
 import ComboBarLineChart from 'dashboard/components-next/helic3/ComboBarLineChart.vue';
@@ -15,6 +15,7 @@ import KpiCard from 'dashboard/components-next/helic3/KpiCard.vue';
 import BloqueIndicador from 'dashboard/components-next/helic3/BloqueIndicador.vue';
 import TablaIndicador from 'dashboard/components-next/helic3/TablaIndicador.vue';
 import EstadoSincronizacion from 'dashboard/components-next/helic3/EstadoSincronizacion.vue';
+import DetalleProductoModal from './DetalleProductoModal.vue';
 import { useIndicadoresStore } from 'dashboard/store/helic3/indicadores';
 import IndicadoresAPI from 'dashboard/api/helic3/indicadores';
 import { downloadBlobResponse } from 'dashboard/helper/helic3/downloadHelper';
@@ -51,7 +52,6 @@ const ANIO_ACTUAL = new Date().getFullYear();
 const MESES = Array.from({ length: 12 }, (_, i) => i + 1);
 const TRIMESTRES = ['T1', 'T2', 'T3', 'T4'];
 const ALTURA_GRAFICA = 240;
-const DEBOUNCE_BUSQUEDA_MS = 300;
 // clave de la fila sin tienda: se ve y se despliega, pero no filtra
 const SIN_TIENDA = 'sin-tienda';
 
@@ -116,6 +116,14 @@ const centroOptions = computed(() => [
   ...(datos.value?.centros_disponibles || []).map(centro => ({
     value: centro.valor,
     label: centro.etiqueta,
+  })),
+]);
+// IND-24: "Producto" es un selector con búsqueda con los productos del año.
+const productoOptions = computed(() => [
+  todos(),
+  ...(datos.value?.productos_disponibles || []).map(nombre => ({
+    value: nombre,
+    label: nombre,
   })),
 ]);
 const motivoOptions = opcionesDe('motivos_garantia');
@@ -286,9 +294,8 @@ const seleccionarCentro = centro => {
   filtros.centro_operacion = filtros.centro_operacion === centro ? '' : centro;
 };
 
-// Paridad con Devoluciones y con el modelo mental del Dash CX: clickear un
-// producto de "Por producto" filtra todo el tablero por él (mismo filtro que
-// el campo de arriba; el watch de filtros.producto recarga con debounce).
+// Paridad con el Dash CX: clic en una barra de "Recuento por producto" filtra
+// todo el tablero por ese producto (mismo filtro que el selector de arriba).
 const seleccionarProducto = nombre => {
   if (!nombre) return;
   filtros.producto = filtros.producto === nombre ? '' : nombre;
@@ -324,24 +331,13 @@ watch(
     filtros.estado,
     filtros.detalle_tipificado_id,
     filtros.proceso_id,
+    filtros.producto,
   ],
   cargarTodo
 );
 
 // Otro año u otra tienda cambian las filas del despliegue: vuelve a tiendas.
 watch(() => [filtros.anio, filtros.centro_operacion], volverATiendas);
-
-// producto es texto libre: sin debounce, cada tecla dispararia una consulta y
-// una respuesta tardia de un termino viejo podria pisar una mas nueva (mismo
-// patron que TicketsPage.vue con su filtro de busqueda).
-let debounceBusqueda = null;
-watch(
-  () => filtros.producto,
-  () => {
-    clearTimeout(debounceBusqueda);
-    debounceBusqueda = setTimeout(cargarTodo, DEBOUNCE_BUSQUEDA_MS);
-  }
-);
 
 // IND-22: un año (o mes) con facturas y sin garantías sí tiene datos: se ve
 // con 0 garantías y ratio 0%.
@@ -677,6 +673,15 @@ const columnasProducto = computed(() => [
 const totalProducto = computed(() =>
   filaTotal(datos.value?.por_producto || [], ['cantidad'], 'etiqueta')
 );
+// IND-24: clic en una fila de "Por producto" abre "Detalle: {producto}" con
+// sus garantías una por una, con los filtros de la pestaña.
+const detalleProductoRef = ref(null);
+const filtrosSinProducto = computed(() => {
+  const { producto, ...resto } = parametrosActuales();
+  return resto;
+});
+const abrirDetalleProducto = nombre => detalleProductoRef.value.abrir(nombre);
+
 const barrasProducto = computed(() =>
   (datos.value?.por_producto || []).map(fila => ({
     etiqueta: fila.etiqueta,
@@ -882,9 +887,12 @@ const conversacionUrlDe = fila =>
           <label class="block text-xs font-medium text-n-slate-11">
             {{ t('HELIC3_INDICADORES.FILTERS.PRODUCT') }}
           </label>
-          <Input
+          <ComboBox
             v-model="filtros.producto"
-            :placeholder="t('HELIC3_INDICADORES.FILTERS.PRODUCT_PLACEHOLDER')"
+            :options="productoOptions"
+            :search-placeholder="
+              t('HELIC3_INDICADORES.GARANTIAS.PRODUCT_SEARCH')
+            "
           />
         </div>
         <div
@@ -1296,12 +1304,23 @@ const conversacionUrlDe = fila =>
                       ? 'text-n-blue-11 font-medium'
                       : ''
                   "
-                  @click="seleccionarProducto(fila.etiqueta)"
+                  @click="abrirDetalleProducto(fila.etiqueta)"
                 >
                   {{ fila.etiqueta }}
                 </button>
               </template>
             </TablaIndicador>
+            <p
+              v-if="datos.sin_producto"
+              class="mt-3 text-xs text-n-slate-11"
+              data-testid="sin-producto"
+            >
+              {{
+                t('HELIC3_INDICADORES.GARANTIAS.NO_PRODUCT_COUNT', {
+                  cantidad: formato(datos.sin_producto),
+                })
+              }}
+            </p>
           </BloqueIndicador>
           <BloqueIndicador
             :titulo="t('HELIC3_INDICADORES.GARANTIAS.BY_PRODUCT_CHART')"
@@ -1453,6 +1472,11 @@ const conversacionUrlDe = fila =>
         </div>
       </template>
     </template>
+
+    <DetalleProductoModal
+      ref="detalleProductoRef"
+      :filtros="filtrosSinProducto"
+    />
   </div>
 </template>
 
