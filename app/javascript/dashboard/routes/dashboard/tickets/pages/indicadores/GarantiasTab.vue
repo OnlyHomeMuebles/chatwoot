@@ -52,13 +52,13 @@ const MESES = Array.from({ length: 12 }, (_, i) => i + 1);
 const TRIMESTRES = ['T1', 'T2', 'T3', 'T4'];
 const ALTURA_GRAFICA = 240;
 const DEBOUNCE_BUSQUEDA_MS = 300;
-// clave de las barras sin ciudad: se ven, pero no filtran
-const SIN_CIUDAD = 'sin-ciudad';
+// clave de la fila sin tienda: se ve y se despliega, pero no filtra
+const SIN_TIENDA = 'sin-tienda';
 
 const FILTROS_INICIALES = {
   anio: ANIO_ACTUAL,
   mes: '',
-  cobertura_ciudad_id: '',
+  centro_operacion: '',
   motivo_garantia_id: '',
   estado: '',
   detalle_tipificado_id: '',
@@ -109,7 +109,15 @@ const opcionesDe = tipo =>
       label: fila.nombre,
     })),
   ]);
-const ciudadOptions = opcionesDe('coberturas_ciudad');
+// IND-23: las tiendas con datos en el año (las trae el servidor); el valor
+// es el nombre normalizado con que el servidor cruza garantías y facturas.
+const centroOptions = computed(() => [
+  todos(),
+  ...(datos.value?.centros_disponibles || []).map(centro => ({
+    value: centro.valor,
+    label: centro.etiqueta,
+  })),
+]);
 const motivoOptions = opcionesDe('motivos_garantia');
 const detalleOptions = opcionesDe('detalles_tipificados');
 const procesoOptions = opcionesDe('procesos_garantia');
@@ -131,9 +139,9 @@ const selectFiltrosPrincipales = computed(() => [
     opciones: mesOptions.value,
   },
   {
-    clave: 'cobertura_ciudad_id',
+    clave: 'centro_operacion',
     label: t('HELIC3_INDICADORES.FILTERS.OPERATION_CENTER'),
-    opciones: ciudadOptions.value,
+    opciones: centroOptions.value,
   },
   {
     clave: 'motivo_garantia_id',
@@ -238,9 +246,17 @@ const descargarCsv = async seccion => {
 const trimestreSeleccionado = ref(null);
 const trimestreMotivoSeleccionado = ref(null);
 const trimestreDetalleSeleccionado = ref(null);
+// IND-23: despliegue tienda -> trimestre -> mes de "Centro de operación".
+const tiendaAbierta = ref(null);
+const trimestreTienda = ref(null);
+const volverATiendas = () => {
+  tiendaAbierta.value = null;
+  trimestreTienda.value = null;
+};
 
 const limpiarFiltros = () => {
   Object.assign(filtros, FILTROS_INICIALES);
+  volverATiendas();
   trimestreSeleccionado.value = null;
   trimestreMotivoSeleccionado.value = null;
   trimestreDetalleSeleccionado.value = null;
@@ -265,12 +281,9 @@ const seleccionarPeriodo = periodo => {
   filtros.mes = Number(mes);
 };
 
-const seleccionarCiudad = cobertura_ciudad_id => {
-  if (!cobertura_ciudad_id) return;
-  filtros.cobertura_ciudad_id =
-    filtros.cobertura_ciudad_id === cobertura_ciudad_id
-      ? ''
-      : cobertura_ciudad_id;
+const seleccionarCentro = centro => {
+  if (!centro || centro === SIN_TIENDA) return;
+  filtros.centro_operacion = filtros.centro_operacion === centro ? '' : centro;
 };
 
 // Paridad con Devoluciones y con el modelo mental del Dash CX: clickear un
@@ -306,7 +319,7 @@ watch(
   () => [
     filtros.anio,
     filtros.mes,
-    filtros.cobertura_ciudad_id,
+    filtros.centro_operacion,
     filtros.motivo_garantia_id,
     filtros.estado,
     filtros.detalle_tipificado_id,
@@ -314,6 +327,9 @@ watch(
   ],
   cargarTodo
 );
+
+// Otro año u otra tienda cambian las filas del despliegue: vuelve a tiendas.
+watch(() => [filtros.anio, filtros.centro_operacion], volverATiendas);
 
 // producto es texto libre: sin debounce, cada tecla dispararia una consulta y
 // una respuesta tardia de un termino viejo podria pisar una mas nueva (mismo
@@ -381,6 +397,9 @@ const filaTotal = (filas, campos, columnaEtiqueta) => ({
   [columnaEtiqueta]: t('HELIC3_INDICADORES.GARANTIAS.TOTAL_COLUMN'),
   ...Object.fromEntries(campos.map(campo => [campo, sumar(filas, campo)])),
 });
+const trimestreDeMes = periodo =>
+  Math.floor((Number(periodo.split('-')[1]) - 1) / 3) + 1;
+
 // mismo redondeo que Helic3::Indicadores::Garantias#ratio_de
 const ratioDe = (garantias, facturas) =>
   facturas ? Math.round((garantias / facturas) * 10000) / 100 : 0;
@@ -510,7 +529,7 @@ const tituloTrimestreSeleccionado = computed(() =>
 // traduzca. por_producto no entra aqui: Jhan solo senalo ciudad/motivo/
 // detalle/proceso.
 const ETIQUETA_SIN_DATO = {
-  BY_CITY: 'NO_CITY',
+  BY_CENTER: 'NO_STORE',
   BY_MOTIVE: 'NO_MOTIVE',
   BY_DETAIL: 'NO_DETAIL',
   BY_STAGE: 'NO_STAGE',
@@ -521,23 +540,88 @@ const etiquetaDe = (seccionTitulo, etiqueta) => {
   return clave ? t(`HELIC3_INDICADORES.GARANTIAS.${clave}`) : etiqueta;
 };
 
-// "Centro de operacion" (mockup v12) + "Ratio por tienda" del Dash CX: la
-// grafica compara RATIO (garantias/facturas). IND-21: barras horizontales en
-// SVG (antes eran div) y fila Total con el ratio del conjunto.
-const columnasCiudad = computed(() => [
+// IND-23: "Centro de operación" y "Ratio por tienda" del Dash CX, por TIENDA,
+// en tres niveles: tiendas -> trimestres de una tienda -> meses de un
+// trimestre. Los niveles 2 y 3 salen de centro_por_mes, sin otra consulta.
+// Cada nivel tiene su fila Total con el ratio del conjunto.
+const filaDeRatio = (clave, etiqueta, filas) => {
+  const cantidad = sumar(filas, 'cantidad');
+  const facturas = sumar(filas, 'facturas');
+  return {
+    clave,
+    etiqueta,
+    cantidad,
+    facturas,
+    ratio: ratioDe(cantidad, facturas),
+  };
+};
+const trimestreDePeriodo = periodo =>
+  `${periodo.split('-')[0]}-T${trimestreDeMes(periodo)}`;
+const mesesDeTienda = computed(() => {
+  if (!tiendaAbierta.value) return [];
+  const centro =
+    tiendaAbierta.value.clave === SIN_TIENDA ? null : tiendaAbierta.value.clave;
+  return (datos.value?.centro_por_mes || []).filter(
+    fila => fila.centro === centro
+  );
+});
+const agruparPor = (filas, claveDe, etiquetar) => {
+  const claves = [...new Set(filas.map(claveDe))].sort();
+  return claves.map(clave =>
+    filaDeRatio(
+      clave,
+      etiquetar(clave),
+      filas.filter(fila => claveDe(fila) === clave)
+    )
+  );
+};
+const nivelCentro = computed(() => {
+  if (trimestreTienda.value) return 'mes';
+  return tiendaAbierta.value ? 'trimestre' : 'tienda';
+});
+const filasCentro = computed(() => {
+  if (nivelCentro.value === 'tienda') {
+    return (datos.value?.por_centro || []).map(fila => ({
+      ...fila,
+      clave: fila.valor ?? SIN_TIENDA,
+      etiqueta: etiquetaDe('BY_CENTER', fila.etiqueta),
+    }));
+  }
+  if (nivelCentro.value === 'trimestre') {
+    return agruparPor(
+      mesesDeTienda.value,
+      fila => trimestreDePeriodo(fila.periodo),
+      etiquetaDeTrimestre
+    );
+  }
+  return agruparPor(
+    mesesDeTienda.value.filter(
+      fila => trimestreDePeriodo(fila.periodo) === trimestreTienda.value
+    ),
+    fila => fila.periodo,
+    etiquetaDeMes
+  );
+});
+const columnasCentro = computed(() => [
   {
     clave: 'etiqueta',
-    etiqueta: t('HELIC3_INDICADORES.GARANTIAS.BY_CITY_COLUMN'),
+    etiqueta: {
+      tienda: t('HELIC3_INDICADORES.GARANTIAS.STORE_COLUMN'),
+      trimestre: t('HELIC3_INDICADORES.GARANTIAS.QUARTER_COLUMN'),
+      mes: t('HELIC3_INDICADORES.FILTERS.MONTH'),
+    }[nivelCentro.value],
   },
   {
     clave: 'cantidad',
     etiqueta: t('HELIC3_INDICADORES.GARANTIAS.KPI_TOTAL'),
     numerica: true,
+    formato: 'numero',
   },
   {
     clave: 'facturas',
     etiqueta: t('HELIC3_INDICADORES.GARANTIAS.KPI_INVOICES'),
     numerica: true,
+    formato: 'numero',
   },
   {
     clave: 'ratio',
@@ -547,23 +631,36 @@ const columnasCiudad = computed(() => [
     clase: 'font-medium text-n-slate-12',
   },
 ]);
-const totalCiudad = computed(() => {
-  const total = filaTotal(
-    datos.value?.por_ciudad || [],
-    ['cantidad', 'facturas'],
-    'etiqueta'
-  );
-  return { ...total, ratio: ratioDe(total.cantidad, total.facturas) };
-});
-const barrasRatioCiudad = computed(() =>
-  (datos.value?.por_ciudad || []).map(fila => ({
-    clave: fila.valor ?? SIN_CIUDAD,
-    etiqueta: etiquetaDe('BY_CITY', fila.etiqueta),
+const totalCentro = computed(() => ({
+  ...filaDeRatio(null, null, filasCentro.value),
+  etiqueta: t('HELIC3_INDICADORES.GARANTIAS.TOTAL_COLUMN'),
+}));
+const tituloCentro = computed(() =>
+  [
+    t('HELIC3_INDICADORES.GARANTIAS.BY_CENTER'),
+    tiendaAbierta.value?.etiqueta,
+    trimestreTienda.value && etiquetaDeTrimestre(trimestreTienda.value),
+  ]
+    .filter(Boolean)
+    .join(' · ')
+);
+const abrirFilaCentro = fila => {
+  if (nivelCentro.value === 'tienda') {
+    tiendaAbierta.value = { clave: fila.clave, etiqueta: fila.etiqueta };
+  } else if (nivelCentro.value === 'trimestre') {
+    trimestreTienda.value = fila.clave;
+  }
+};
+const barrasRatioCentro = computed(() =>
+  filasCentro.value.map(fila => ({
+    clave: fila.clave,
+    etiqueta: fila.etiqueta,
     valor: fila.ratio,
   }))
 );
-const seleccionarBarraCiudad = clave => {
-  if (clave !== SIN_CIUDAD) seleccionarCiudad(clave);
+// En el nivel de tiendas, clic en una barra filtra toda la pestaña.
+const seleccionarBarraCentro = clave => {
+  if (nivelCentro.value === 'tienda') seleccionarCentro(clave);
 };
 
 // "Por producto" (top 20) + "Recuento por producto" (paridad con Devoluciones
@@ -597,9 +694,6 @@ const alternarTrimestre = (seleccionadoRef, trimestre) => {
   seleccionadoRef.value =
     seleccionadoRef.value === trimestre ? null : trimestre;
 };
-
-const trimestreDeMes = periodo =>
-  Math.floor((Number(periodo.split('-')[1]) - 1) / 3) + 1;
 
 // Pivotea {motivo/detalle, periodo, cantidad} (lo que trae *_por_mes) a series
 // por nombre, recortadas al trimestre clickeado -- el periodo trae el año, así
@@ -1014,67 +1108,88 @@ const conversacionUrlDe = fila =>
           </div>
         </BloqueIndicador>
 
-        <!-- Por ciudad: tabla + "Ratio por tienda" (mockup v12, "Centro de operacion") -->
+        <!-- IND-23: "Centro de operación" por tienda, desplegable tienda ->
+        trimestre -> mes, + "Ratio por tienda" con las filas del nivel actual -->
         <div class="grid grid-cols-1 gap-3 lg:grid-cols-[1.4fr_1fr]">
-          <BloqueIndicador :titulo="t('HELIC3_INDICADORES.GARANTIAS.BY_CITY')">
+          <BloqueIndicador
+            :titulo="tituloCentro"
+            :subtitulo="t('HELIC3_INDICADORES.GARANTIAS.CENTER_SUBTITLE')"
+          >
             <template #acciones>
               <Button
-                v-if="filtros.cobertura_ciudad_id"
+                v-if="nivelCentro !== 'tienda'"
                 icon="i-lucide-arrow-left"
+                :label="t('HELIC3_INDICADORES.GARANTIAS.BACK_TO_STORES')"
+                variant="ghost"
+                color="slate"
+                size="xs"
+                @click="volverATiendas"
+              />
+              <Button
+                v-if="nivelCentro === 'mes'"
+                icon="i-lucide-arrow-left"
+                :label="tiendaAbierta.etiqueta"
+                variant="ghost"
+                color="slate"
+                size="xs"
+                @click="trimestreTienda = null"
+              />
+              <Button
+                v-if="filtros.centro_operacion"
+                icon="i-lucide-x"
                 :label="t('HELIC3_INDICADORES.FILTERS.REMOVE')"
                 variant="ghost"
                 color="slate"
                 size="xs"
-                @click="filtros.cobertura_ciudad_id = ''"
+                @click="filtros.centro_operacion = ''"
               />
               <Button
                 icon="i-lucide-download"
                 variant="ghost"
                 color="slate"
                 size="xs"
-                :is-loading="descargando.por_ciudad"
+                :is-loading="descargando.por_centro"
                 :title="t('HELIC3_INDICADORES.DOWNLOAD')"
-                @click="descargarCsv('por_ciudad')"
+                @click="descargarCsv('por_centro')"
               />
             </template>
             <TablaIndicador
-              :columnas="columnasCiudad"
-              :filas="datos.por_ciudad"
-              :total="totalCiudad"
-              :clave-fila="
-                (fila, indice) => fila.valor ?? `sin-ciudad-${indice}`
-              "
+              :columnas="columnasCentro"
+              :filas="filasCentro"
+              :total="totalCentro"
+              clave-fila="clave"
             >
               <template #celda-etiqueta="{ fila }">
+                <span v-if="nivelCentro === 'mes'" class="text-n-slate-11">
+                  {{ fila.etiqueta }}
+                </span>
                 <button
+                  v-else
                   type="button"
-                  class="hover:text-n-brand"
+                  class="text-start hover:text-n-brand"
                   :class="
-                    filtros.cobertura_ciudad_id == fila.valor
+                    filtros.centro_operacion === fila.clave
                       ? 'text-n-brand font-medium'
                       : 'text-n-slate-11'
                   "
-                  :disabled="!fila.valor"
-                  @click="seleccionarCiudad(fila.valor)"
+                  @click="abrirFilaCentro(fila)"
                 >
-                  {{ etiquetaDe('BY_CITY', fila.etiqueta) }}
+                  {{ fila.etiqueta }}
                 </button>
               </template>
             </TablaIndicador>
           </BloqueIndicador>
           <BloqueIndicador
             :titulo="t('HELIC3_INDICADORES.GARANTIAS.RATIO_CHART')"
-            :subtitulo="
-              t('HELIC3_INDICADORES.GARANTIAS.BY_CITY_CHART_SUBTITLE')
-            "
+            :subtitulo="t('HELIC3_INDICADORES.GARANTIAS.RATIO_CHART_SUBTITLE')"
           >
             <HorizontalBarChart
-              :items="barrasRatioCiudad"
+              :items="barrasRatioCentro"
               format="porcentaje"
               :value-label="t('HELIC3_INDICADORES.GARANTIAS.KPI_RATIO')"
-              :selected="filtros.cobertura_ciudad_id || null"
+              :selected="filtros.centro_operacion || null"
               :aria-label="t('HELIC3_INDICADORES.GARANTIAS.RATIO_CHART')"
-              @select="seleccionarBarraCiudad"
+              @select="seleccionarBarraCentro"
             />
           </BloqueIndicador>
         </div>

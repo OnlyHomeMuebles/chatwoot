@@ -37,8 +37,12 @@ RSpec.describe Helic3::Indicadores::Garantias do
                                               codigo: 'entrega_producto', posicion: 5, es_terminal: true)
   end
 
-  def crear_garantia(abierta_at:, cerrada_at: nil, ciudad: nil, productos: [])
-    garantia = Helic3::Garantia.create!(account: account, ticket: ticket, abierta_at: abierta_at,
+  # IND-23: la tienda vive en la ficha del ticket (una por ticket), asi que una
+  # garantia con tienda lleva su propio ticket.
+  def crear_garantia(abierta_at:, cerrada_at: nil, ciudad: nil, tienda: nil, productos: [])
+    ticket_garantia = tienda ? create(:ticket, account: account) : ticket
+    Helic3::TicketDato.create!(account: account, ticket: ticket_garantia, centro_operacion_nombre: tienda) if tienda
+    garantia = Helic3::Garantia.create!(account: account, ticket: ticket_garantia, abierta_at: abierta_at,
                                         cerrada_at: cerrada_at, cobertura_ciudad: ciudad)
     productos.each do |atributos|
       Helic3::GarantiaItem.create!(account: account, garantia: garantia, **atributos)
@@ -59,11 +63,11 @@ RSpec.describe Helic3::Indicadores::Garantias do
     before do
       # Enero 2026, Manizales, resuelta: un producto con motivo calidad + detalle tela motosa
       crear_garantia(abierta_at: Time.zone.local(2026, 1, 10), cerrada_at: Time.zone.local(2026, 1, 20),
-                     ciudad: manizales,
+                     ciudad: manizales, tienda: 'Manizales',
                      productos: [{ producto_nombre: 'Cama King Sion', motivo_garantia: calidad,
                                    detalle_tipificado: tela_motosa, proceso: entrega }])
       # Enero 2026, Pereira, en proceso: dos productos (misma garantia) con motivos distintos
-      crear_garantia(abierta_at: Time.zone.local(2026, 1, 15), ciudad: pereira,
+      crear_garantia(abierta_at: Time.zone.local(2026, 1, 15), ciudad: pereira, tienda: 'Pereira',
                      productos: [
                        { producto_nombre: 'Nochero Sion', motivo_garantia: fabricacion, proceso: visita },
                        { producto_nombre: 'Cómoda Sion', motivo_garantia: calidad, proceso: visita }
@@ -101,38 +105,38 @@ RSpec.describe Helic3::Indicadores::Garantias do
       )
     end
 
-    it 'por_ciudad: Manizales y Pereira con facturas y ratio, la garantia sin ciudad queda excluida' do
-      por_ciudad = llamar[:por_ciudad].index_by { |fila| fila[:etiqueta] }
+    # IND-23: el centro de operacion es por TIENDA (la de la ficha), no por ciudad.
+    it 'por_centro: Manizales y Pereira con facturas y ratio, la garantia sin tienda va en "Sin tienda" al final' do
+      por_centro = llamar[:por_centro]
 
-      expect(por_ciudad['Manizales']).to include(cantidad: 1, facturas: 2, ratio: 50.0)
-      expect(por_ciudad['Pereira']).to include(cantidad: 1, facturas: 1, ratio: 100.0)
-      expect(por_ciudad).not_to have_key(nil)
+      expect(por_centro.index_by { |fila| fila[:etiqueta] }['Manizales']).to include(cantidad: 1, facturas: 2, ratio: 50.0)
+      expect(por_centro.index_by { |fila| fila[:etiqueta] }['Pereira']).to include(cantidad: 1, facturas: 1, ratio: 100.0)
+      expect(por_centro.last).to eq(etiqueta: nil, valor: nil, cantidad: 1, facturas: 0, ratio: 0.0)
     end
 
-    it 'por_ciudad excluye una ciudad del catalogo sin ninguna factura' do
-      Helic3::Catalogo::CoberturaCiudad.create!(account: account, nombre: 'Bogotá', codigo: 'bogota')
+    it 'por_centro incluye una tienda con garantias y sin facturas, con ratio 0%' do
+      crear_garantia(abierta_at: Time.zone.local(2026, 1, 3), tienda: 'Bogotá')
 
-      por_ciudad = llamar[:por_ciudad].index_by { |fila| fila[:etiqueta] }
+      por_centro = llamar[:por_centro].index_by { |fila| fila[:etiqueta] }
 
-      expect(por_ciudad).not_to have_key('Bogotá')
+      expect(por_centro['Bogotá']).to include(cantidad: 1, facturas: 0, ratio: 0.0)
     end
 
-    # Revision de Jhan (PR #150): "Desc. C.O." es por tienda, no por ciudad
-    # ("OM Bogota Villa del Rio", no "Bogotá") -- el cruce normaliza tildes y
-    # suma varias tiendas bajo la misma ciudad, no compara por igualdad exacta.
-    it 'por_ciudad suma varias tiendas (con nombres reales de Siesa) bajo la misma ciudad, con tilde incluida' do
-      bogota = Helic3::Catalogo::CoberturaCiudad.create!(account: account, nombre: 'Bogotá', codigo: 'bogota')
-      crear_garantia(abierta_at: Time.zone.local(2026, 1, 1), ciudad: bogota)
+    # Revision de Jhan (PR #150): "Desc. C.O." es por tienda ("OM Bogota Villa del Rio").
+    # IND-23: el cruce es tienda con tienda, sin tildes ni mayusculas; ya no se suman
+    # varias tiendas bajo una ciudad.
+    it 'por_centro cruza la tienda de la ficha con el Desc. C.O. de Siesa, con tilde incluida' do
+      crear_garantia(abierta_at: Time.zone.local(2026, 1, 1), tienda: 'OM Bogotá Villa del Río')
       crear_factura(centro_operacion: 'OM BOGOTA VILLA DEL RIO', fecha: Date.new(2026, 1, 5))
       crear_factura(centro_operacion: 'OH BOGOTA DIVERPLAZA', fecha: Date.new(2026, 1, 6))
-      crear_factura(centro_operacion: 'OM CANDELARIA JUANCHITO', fecha: Date.new(2026, 1, 7))
 
-      por_ciudad = llamar[:por_ciudad].index_by { |fila| fila[:etiqueta] }
+      por_centro = llamar[:por_centro].index_by { |fila| fila[:valor] }
 
-      expect(por_ciudad['Bogotá']).to include(cantidad: 1, facturas: 2, ratio: 50.0)
+      expect(por_centro['om bogota villa del rio']).to include(cantidad: 1, facturas: 1, ratio: 100.0)
+      expect(por_centro['oh bogota diverplaza']).to include(cantidad: 0, facturas: 1, ratio: 0.0)
 
-      resultado_filtrado = llamar(filtros: { cobertura_ciudad_id: bogota.id })
-      expect(resultado_filtrado[:kpis][:facturas]).to eq(2)
+      resultado_filtrado = llamar(filtros: { centro_operacion: 'OM BOGOTA VILLA DEL RIO' })
+      expect(resultado_filtrado[:kpis]).to include(garantias: 1, facturas: 1)
     end
 
     it 'por_motivo cuenta PRODUCTOS, no radicados: calidad aparece 2 veces (en dos garantias distintas)' do
@@ -201,22 +205,22 @@ RSpec.describe Helic3::Indicadores::Garantias do
   end
 
   it 'CA: con un filtro sin resultados, todos los desgloses quedan vacios (el "sin datos" lo pinta el frontend)' do
-    crear_garantia(abierta_at: Time.zone.local(2026, 1, 1), ciudad: manizales)
+    crear_garantia(abierta_at: Time.zone.local(2026, 1, 1), tienda: 'Manizales')
 
-    resultado = llamar(filtros: { cobertura_ciudad_id: pereira.id })
+    resultado = llamar(filtros: { centro_operacion: 'Pereira' })
 
     expect(resultado[:kpis]).to eq(garantias: 0, solucionadas: 0, en_proceso: 0, productos: 0, facturas: 0, ratio: 0.0,
                                    subtotal: 0.0)
     expect(resultado[:mensual]).to eq([])
-    expect(resultado[:por_ciudad]).to eq([])
+    expect(resultado[:por_centro]).to eq([])
   end
 
   describe 'filtros directos sobre la garantia' do
     before do
       # mediodia UTC para no cruzar el borde del mes/anio al convertir a Bogota (UTC-5)
-      crear_garantia(abierta_at: Time.zone.local(2025, 1, 1, 12, 0), ciudad: manizales)
-      crear_garantia(abierta_at: Time.zone.local(2026, 1, 1, 12, 0), ciudad: pereira)
-      crear_garantia(abierta_at: Time.zone.local(2026, 5, 1, 12, 0), ciudad: manizales)
+      crear_garantia(abierta_at: Time.zone.local(2025, 1, 1, 12, 0), tienda: 'Manizales')
+      crear_garantia(abierta_at: Time.zone.local(2026, 1, 1, 12, 0), tienda: 'Pereira')
+      crear_garantia(abierta_at: Time.zone.local(2026, 5, 1, 12, 0), tienda: 'Manizales')
     end
 
     it 'filtra por anio' do
@@ -227,8 +231,8 @@ RSpec.describe Helic3::Indicadores::Garantias do
       expect(llamar(filtros: { anio: 2026, mes: 5 })[:kpis][:garantias]).to eq(1)
     end
 
-    it 'filtra por ciudad' do
-      expect(llamar(filtros: { cobertura_ciudad_id: manizales.id })[:kpis][:garantias]).to eq(2)
+    it 'filtra por tienda (centro de operacion)' do
+      expect(llamar(filtros: { centro_operacion: 'Manizales' })[:kpis][:garantias]).to eq(2)
     end
 
     # N1 (revision de Jhan, PR #113): un anio/mes no numerico tumbaba la consulta con un 500
@@ -276,12 +280,12 @@ RSpec.describe Helic3::Indicadores::Garantias do
     end
 
     it 'respeta los mismos filtros que los agregados' do
-      crear_garantia(abierta_at: Time.zone.local(2026, 1, 1), ciudad: manizales,
+      crear_garantia(abierta_at: Time.zone.local(2026, 1, 1), ciudad: manizales, tienda: 'Manizales',
                      productos: [{ producto_nombre: 'Cama', proceso: visita }])
-      crear_garantia(abierta_at: Time.zone.local(2026, 1, 1), ciudad: pereira,
+      crear_garantia(abierta_at: Time.zone.local(2026, 1, 1), ciudad: pereira, tienda: 'Pereira',
                      productos: [{ producto_nombre: 'Silla', proceso: visita }])
 
-      resultado = described_class.new(account: account, filtros: { cobertura_ciudad_id: manizales.id })
+      resultado = described_class.new(account: account, filtros: { centro_operacion: 'Manizales' })
                                  .casos(pagina: 1)
 
       expect(resultado[:total]).to eq(1)

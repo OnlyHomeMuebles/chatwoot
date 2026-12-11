@@ -58,7 +58,8 @@ const indicadoresVacios = () => ({
   },
   mensual: [],
   trimestral: [],
-  por_ciudad: [],
+  por_centro: [],
+  centro_por_mes: [],
   por_motivo: [],
   por_detalle: [],
   por_proceso: [],
@@ -158,27 +159,30 @@ describe('GarantiasTab.vue (IND-01)', () => {
 
   // N3 (revision de Jhan, PR #113): el backend devuelve etiqueta: null en vez de
   // "Sin ciudad" quemado en español; el frontend traduce con la clave del i18n.
-  it('N3: traduce una etiqueta nula con la clave NO_CITY de la seccion', () => {
+  // IND-23: el centro de operación es por tienda, así que la clave es NO_STORE.
+  it('N3: traduce una etiqueta nula con la clave NO_STORE de la seccion', () => {
     garantiasRef = {
       ...indicadoresVacios(),
       kpis: { garantias: 2, solucionadas: 0, en_proceso: 2, productos: 0 },
-      por_ciudad: [{ etiqueta: null, cantidad: 2 }],
+      por_centro: [
+        { etiqueta: null, valor: null, cantidad: 2, facturas: 0, ratio: 0 },
+      ],
     };
     const wrapper = mount(GarantiasTab);
 
-    expect(wrapper.text()).toContain('HELIC3_INDICADORES.GARANTIAS.NO_CITY');
+    expect(wrapper.text()).toContain('HELIC3_INDICADORES.GARANTIAS.NO_STORE');
   });
 
-  // IND-03: "Centro de operacion" trae facturas y ratio por ciudad, no solo
-  // la cantidad de garantias.
-  it('muestra facturas y ratio por ciudad en "Centro de operacion"', () => {
+  // IND-03: "Centro de operacion" trae facturas y ratio, no solo la cantidad
+  // de garantias. IND-23: por tienda.
+  it('muestra facturas y ratio por tienda en "Centro de operacion"', () => {
     garantiasRef = {
       ...indicadoresVacios(),
       kpis: { garantias: 2, solucionadas: 0, en_proceso: 2, productos: 0 },
-      por_ciudad: [
+      por_centro: [
         {
-          etiqueta: 'Manizales',
-          valor: 1,
+          etiqueta: 'OM Manizales',
+          valor: 'om manizales',
           cantidad: 2,
           facturas: 10,
           ratio: 20.0,
