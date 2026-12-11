@@ -6,6 +6,7 @@ import Button from 'dashboard/components-next/button/Button.vue';
 import Icon from 'dashboard/components-next/icon/Icon.vue';
 import ConfirmButton from 'dashboard/components-next/button/ConfirmButton.vue';
 import Spinner from 'dashboard/components-next/spinner/Spinner.vue';
+import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
 import { useCargasStore } from 'dashboard/store/helic3/cargas';
 
 // IND-03 (parcial): "Carga de Datos". Hoy solo Facturas tiene parser real;
@@ -40,17 +41,17 @@ const tiposTab = computed(() =>
   }))
 );
 
-// Orden visual como el Dash CX (sobrescribir primero); el valor por defecto
-// sigue siendo 'anexar' (no se cambia el comportamiento, solo la presentación).
+// Orden y valor por defecto como el Dash CX (IND-20): Sobrescribir / Actualizar.
 const MODOS = [
   { value: 'sobrescribir', label: 'MODE_SOBRESCRIBIR' },
   { value: 'anexar', label: 'MODE_ANEXAR' },
 ];
 
 const tipo = ref('facturas');
-const modo = ref('anexar');
+const modo = ref('sobrescribir');
 const archivo = ref(null);
 const inputArchivo = ref(null);
+const dialogoConfirmar = ref(null);
 
 const columnasRequeridas = computed(() => {
   if (tipo.value !== 'facturas') return [];
@@ -59,31 +60,86 @@ const columnasRequeridas = computed(() => {
 
 const arrastrando = ref(false);
 
+// IND-20: al elegir el archivo se valida en el servidor (registros y columnas)
+// antes de dejar procesarlo, como el Dash CX. `intentoValidacion` descarta la
+// respuesta de un archivo que ya se cambió por otro.
+const validacion = ref(null);
+const validando = ref(false);
+const errorValidacion = ref('');
+let intentoValidacion = 0;
+
+const limpiarArchivo = () => {
+  intentoValidacion += 1;
+  archivo.value = null;
+  validacion.value = null;
+  validando.value = false;
+  errorValidacion.value = '';
+  if (inputArchivo.value) inputArchivo.value.value = '';
+};
+
+const elegirArchivo = async nuevo => {
+  limpiarArchivo();
+  if (!nuevo) return;
+  archivo.value = nuevo;
+  validando.value = true;
+  const intento = intentoValidacion;
+  try {
+    const resultado = await cargasStore.validarArchivo({
+      tipo: tipo.value,
+      archivo: nuevo,
+    });
+    if (intento === intentoValidacion) validacion.value = resultado;
+  } catch (error) {
+    if (intento === intentoValidacion) {
+      errorValidacion.value =
+        error.response?.data?.error || t('HELIC3_INDICADORES.CARGA.ERROR');
+    }
+  } finally {
+    if (intento === intentoValidacion) validando.value = false;
+  }
+};
+
 const onArchivoSeleccionado = evento => {
-  archivo.value = evento.target.files[0] || null;
+  elegirArchivo(evento.target.files[0] || null);
 };
 
 // Arrastrar y soltar (estilo Dash CX). Solo se queda con el primer archivo; el
-// backend valida el contenido, así que aquí no se filtra por extensión.
+// backend valida extensión y contenido.
 const onDrop = evento => {
   arrastrando.value = false;
-  archivo.value = evento.dataTransfer?.files?.[0] || null;
+  elegirArchivo(evento.dataTransfer?.files?.[0] || null);
 };
 
-const subir = async () => {
-  if (!archivo.value) {
-    useAlert(t('HELIC3_INDICADORES.CARGA.ARCHIVO_REQUERIDO'));
-    return;
-  }
+const faltanColumnas = computed(() => validacion.value?.faltantes?.length > 0);
+const puedeProcesar = computed(
+  () =>
+    !!validacion.value &&
+    !faltanColumnas.value &&
+    !validando.value &&
+    !subiendo.value
+);
+const listar = columnas => columnas.join(', ');
+const etiquetaModo = computed(() =>
+  t(`HELIC3_INDICADORES.CARGA.${MODOS.find(m => m.value === modo.value).label}`)
+);
+
+// Resultado de la última carga de esta sesión, leído del historial (que se
+// refresca solo mientras esté "procesando").
+const ultimaCargaId = ref(null);
+const ultimaCarga = computed(() =>
+  cargas.value.find(carga => carga.id === ultimaCargaId.value)
+);
+
+const procesar = async () => {
+  dialogoConfirmar.value?.close();
   try {
-    await cargasStore.subirArchivo({
+    const carga = await cargasStore.subirArchivo({
       tipo: tipo.value,
       modo: modo.value,
       archivo: archivo.value,
     });
-    useAlert(t('HELIC3_INDICADORES.CARGA.EXITO'));
-    archivo.value = null;
-    if (inputArchivo.value) inputArchivo.value.value = '';
+    ultimaCargaId.value = carga.id;
+    limpiarArchivo();
   } catch (error) {
     const mensaje =
       error.response?.data?.error || t('HELIC3_INDICADORES.CARGA.ERROR');
@@ -240,8 +296,44 @@ const borrarCarga = async carga => {
         </div>
       </div>
 
-      <!-- Archivo: zona de arrastrar y soltar -->
+      <!-- Archivo: ficha del archivo elegido, o zona de arrastrar y soltar -->
+      <div
+        v-if="archivo"
+        class="flex items-center gap-3 px-4 py-3 rounded-xl outline outline-1 outline-n-weak bg-n-alpha-1"
+      >
+        <Icon icon="i-lucide-file-spreadsheet" class="size-6 text-n-slate-10" />
+        <div class="flex flex-col min-w-0 grow">
+          <span class="text-sm truncate text-n-slate-12">
+            {{ archivo.name }}
+          </span>
+          <span class="text-xs text-n-slate-11">
+            <template v-if="validando">
+              {{ t('HELIC3_INDICADORES.CARGA.VALIDANDO') }}
+            </template>
+            <template v-else-if="validacion">
+              {{
+                t(
+                  'HELIC3_INDICADORES.CARGA.REGISTROS',
+                  { cantidad: validacion.registros.toLocaleString() },
+                  validacion.registros
+                )
+              }}
+            </template>
+          </span>
+        </div>
+        <Spinner v-if="validando" :size="16" />
+        <Button
+          icon="i-lucide-x"
+          variant="ghost"
+          color="slate"
+          size="xs"
+          :aria-label="t('HELIC3_INDICADORES.CARGA.QUITAR_ARCHIVO')"
+          :title="t('HELIC3_INDICADORES.CARGA.QUITAR_ARCHIVO')"
+          @click="limpiarArchivo"
+        />
+      </div>
       <label
+        v-else
         class="flex flex-col items-center justify-center gap-2 px-4 py-8 text-center border border-dashed cursor-pointer rounded-xl transition-colors"
         :class="
           arrastrando
@@ -254,7 +346,7 @@ const borrarCarga = async carga => {
       >
         <Icon icon="i-lucide-folder-up" class="size-8 text-n-slate-10" />
         <span class="text-sm text-n-slate-12">
-          {{ archivo ? archivo.name : t('HELIC3_INDICADORES.CARGA.DROPZONE') }}
+          {{ t('HELIC3_INDICADORES.CARGA.DROPZONE') }}
         </span>
         <span class="text-xs text-n-slate-10">
           {{ t('HELIC3_INDICADORES.CARGA.DROPZONE_HINT') }}
@@ -262,18 +354,117 @@ const borrarCarga = async carga => {
         <input
           ref="inputArchivo"
           type="file"
-          accept=".csv,text/csv"
+          accept=".xlsx,.csv,.txt"
           class="hidden"
           @change="onArchivoSeleccionado"
         />
       </label>
 
+      <!-- Validación: columnas faltantes (no deja procesar) o error al leer -->
+      <div
+        v-if="faltanColumnas"
+        class="flex flex-col gap-1 p-3 mt-3 text-xs rounded-lg bg-n-ruby-2 text-n-ruby-11"
+      >
+        <p class="font-medium">
+          {{
+            t('HELIC3_INDICADORES.CARGA.FALTANTES', {
+              columnas: listar(validacion.faltantes),
+            })
+          }}
+        </p>
+        <p v-if="validacion.encontradas.length">
+          {{
+            t('HELIC3_INDICADORES.CARGA.ENCONTRADAS', {
+              columnas: listar(validacion.encontradas),
+            })
+          }}
+        </p>
+        <p>
+          {{
+            t('HELIC3_INDICADORES.CARGA.CABECERA', {
+              columnas: listar(validacion.cabecera),
+            })
+          }}
+        </p>
+      </div>
+      <p
+        v-else-if="errorValidacion"
+        class="p-3 mt-3 text-xs rounded-lg bg-n-ruby-2 text-n-ruby-11"
+      >
+        {{ errorValidacion }}
+      </p>
+
       <Button
         class="w-full mt-4"
-        :label="t('HELIC3_INDICADORES.CARGA.UPLOAD_BUTTON')"
+        :label="t('HELIC3_INDICADORES.CARGA.PROCESAR')"
         icon="i-lucide-upload"
         :is-loading="subiendo"
-        @click="subir"
+        :disabled="!puedeProcesar"
+        @click="dialogoConfirmar.open()"
+      />
+
+      <!-- Resultado de la última carga, con el texto del Dash CX -->
+      <p
+        v-if="ultimaCarga"
+        class="mt-3 text-sm"
+        :class="{
+          'text-n-slate-11': ultimaCarga.estado === 'procesando',
+          'text-n-teal-11': ultimaCarga.estado === 'completado',
+          'text-n-ruby-11': ultimaCarga.estado === 'fallido',
+        }"
+      >
+        <template v-if="ultimaCarga.estado === 'procesando'">
+          {{
+            t('HELIC3_INDICADORES.CARGA.PROCESANDO', {
+              archivo: ultimaCarga.nombre_archivo,
+            })
+          }}
+        </template>
+        <template v-else-if="ultimaCarga.estado === 'completado'">
+          {{
+            t('HELIC3_INDICADORES.CARGA.RESULTADO', {
+              nuevas: ultimaCarga.filas_insertadas.toLocaleString(),
+              actualizadas: ultimaCarga.filas_actualizadas.toLocaleString(),
+              duplicadas: ultimaCarga.filas_duplicadas.toLocaleString(),
+            })
+          }}
+          <template v-if="ultimaCarga.errores?.length">
+            {{
+              t(
+                'HELIC3_INDICADORES.CARGA.RESULTADO_ERRORES',
+                { cantidad: ultimaCarga.errores.length.toLocaleString() },
+                ultimaCarga.errores.length
+              )
+            }}
+          </template>
+        </template>
+        <template v-else>
+          {{
+            t('HELIC3_INDICADORES.CARGA.RESULTADO_FALLIDO', {
+              archivo: ultimaCarga.nombre_archivo,
+            })
+          }}
+        </template>
+      </p>
+
+      <Dialog
+        ref="dialogoConfirmar"
+        type="edit"
+        :title="
+          t(
+            'HELIC3_INDICADORES.CARGA.CONFIRMAR_TITULO',
+            { cantidad: validacion?.registros?.toLocaleString() },
+            validacion?.registros ?? 0
+          )
+        "
+        :description="
+          t('HELIC3_INDICADORES.CARGA.CONFIRMAR_DESCRIPCION', {
+            archivo: archivo?.name,
+            modo: etiquetaModo,
+          })
+        "
+        :confirm-button-label="t('HELIC3_INDICADORES.CARGA.PROCESAR')"
+        @confirm="procesar"
       />
     </div>
 
