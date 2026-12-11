@@ -2,7 +2,11 @@
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import ChartTooltip from './ChartTooltip.vue';
-import { formatearValor, topeDeEje } from 'dashboard/helper/helic3/numero';
+import {
+  formatearEje,
+  formatearValor,
+  topeDeEje,
+} from 'dashboard/helper/helic3/numero';
 
 // Paridad con el Dash CX ("Garantias/Devoluciones por motivo", "Detalle
 // tipificado"): grafico de barras agrupadas, una serie coloreada por motivo/
@@ -47,13 +51,14 @@ const PALETA_LEYENDA = [
 ];
 
 const WIDTH = 600;
-const PAD_LEFT = 34;
 const PAD_RIGHT = 12;
 const PAD_TOP = 16;
 const PAD_BOTTOM = 28;
 const GRID_STEPS = 4;
 
-const plotWidth = WIDTH - PAD_LEFT - PAD_RIGHT;
+// IND-28: en pesos el eje necesita más espacio que en conteos.
+const PAD_LEFT = computed(() => (props.format === 'moneda' ? 56 : 34));
+const plotWidth = computed(() => WIDTH - PAD_LEFT.value - PAD_RIGHT);
 const plotHeight = computed(() => props.height - PAD_TOP - PAD_BOTTOM);
 const cantidadCategorias = computed(() => props.categories.length || 1);
 
@@ -68,7 +73,7 @@ const maxValor = computed(() =>
   )
 );
 
-const anchoGrupo = computed(() => plotWidth / cantidadCategorias.value);
+const anchoGrupo = computed(() => plotWidth.value / cantidadCategorias.value);
 const anchoBarra = computed(() =>
   Math.min(16, (anchoGrupo.value * 0.7) / (props.series.length || 1))
 );
@@ -79,7 +84,7 @@ const coordenadaY = valor =>
 const gruposDeBarras = computed(() =>
   props.categories.map((categoria, indiceCategoria) => {
     const inicioGrupo =
-      PAD_LEFT +
+      PAD_LEFT.value +
       indiceCategoria * anchoGrupo.value +
       (anchoGrupo.value - anchoBarra.value * props.series.length) / 2;
     const barras = props.series.map((serie, indiceSerie) => {
@@ -99,8 +104,8 @@ const gruposDeBarras = computed(() =>
       categoria,
       etiqueta: props.categoryLabels?.[indiceCategoria] ?? categoria,
       barras,
-      xCentro: PAD_LEFT + (indiceCategoria + 0.5) * anchoGrupo.value,
-      xInicio: PAD_LEFT + indiceCategoria * anchoGrupo.value,
+      xCentro: PAD_LEFT.value + (indiceCategoria + 0.5) * anchoGrupo.value,
+      xInicio: PAD_LEFT.value + indiceCategoria * anchoGrupo.value,
     };
   })
 );
@@ -110,7 +115,7 @@ const lineasGuia = computed(() =>
     const fraccion = indice / GRID_STEPS;
     return {
       y: PAD_TOP + plotHeight.value - fraccion * plotHeight.value,
-      valor: formatearValor(
+      valor: formatearEje(
         fraccion * maxValor.value,
         props.format,
         locale.value

@@ -22,10 +22,11 @@ class Api::V1::Accounts::Helic3::IndicadoresController < Api::V1::Accounts::Base
     @indicadores = Helic3::Indicadores::Todas.call(account: Current.account, filtros: filtros_todas)
   end
 
-  # IND-06: Devolucion, expediente hermano de Garantia (ver
-  # Helic3::Indicadores::Devoluciones).
+  # IND-28: la pestaña Devoluciones del Dash CX, sobre el Excel de devoluciones
+  # de dinero (IND-27). Los expedientes de devolución ya no la alimentan (D5);
+  # su listado de casos sigue en #devoluciones_casos.
   def devoluciones
-    @indicadores = Helic3::Indicadores::Devoluciones.call(account: Current.account, filtros: filtros_devoluciones)
+    @indicadores = Helic3::Indicadores::DevolucionesDinero.call(account: Current.account, filtros: filtros_devoluciones_dinero)
   end
 
   # Detalle de clientes y casos (mockup v12): paginado y ordenado por urgencia,
@@ -74,13 +75,12 @@ class Api::V1::Accounts::Helic3::IndicadoresController < Api::V1::Accounts::Base
     enviar_csv("indicadores-pqr-#{params[:seccion]}", *filas_pqr(datos, params[:seccion]))
   end
 
-  SECCIONES_DEVOLUCIONES = %w[mensual trimestral por_ciudad por_tienda por_motivo por_detalle por_proceso por_producto
-                              motivo_por_trimestre detalle_por_trimestre].freeze
+  SECCIONES_DEVOLUCIONES = %w[mensual por_tienda por_motivo motivo_por_trimestre].freeze
 
   def devoluciones_csv
     return render_seccion_invalida unless SECCIONES_DEVOLUCIONES.include?(params[:seccion])
 
-    datos = Helic3::Indicadores::Devoluciones.call(account: Current.account, filtros: filtros_devoluciones)
+    datos = Helic3::Indicadores::DevolucionesDinero.call(account: Current.account, filtros: filtros_devoluciones_dinero)
     enviar_csv("indicadores-devoluciones-#{params[:seccion]}", *filas_devoluciones(datos, params[:seccion]))
   end
 
@@ -128,6 +128,15 @@ class Api::V1::Accounts::Helic3::IndicadoresController < Api::V1::Accounts::Base
     params.permit(*FILTROS_DEVOLUCIONES).to_h.symbolize_keys
   end
 
+  FILTROS_DEVOLUCIONES_DINERO = %i[anio mes_devolucion mes_facturacion tienda motivo].freeze
+
+  # IND-28: un solo año a la vez, como Garantías.
+  def filtros_devoluciones_dinero
+    filtros = params.permit(*FILTROS_DEVOLUCIONES_DINERO).to_h.symbolize_keys
+    filtros[:anio] = Helic3::Indicadores::Garantias.anio_actual if filtros[:anio].blank?
+    filtros
+  end
+
   def render_seccion_invalida
     render json: { error: 'seccion invalida o faltante' }, status: :unprocessable_entity
   end
@@ -137,7 +146,6 @@ class Api::V1::Accounts::Helic3::IndicadoresController < Api::V1::Accounts::Base
   # frontend traduzca): un CSV no tiene capa de i18n, y el texto debe ser
   # identico al que ya ve Karen en la tabla en pantalla.
   FALLBACK_ETIQUETA = {
-    'por_ciudad' => 'Sin ciudad',
     'por_tienda' => 'Sin tienda',
     'por_motivo' => 'Sin motivo',
     'por_detalle' => 'Sin detalle',
@@ -154,7 +162,7 @@ class Api::V1::Accounts::Helic3::IndicadoresController < Api::V1::Accounts::Base
   def filas_garantias(datos, seccion)
     return filas_centro(datos[:por_centro]) if seccion == 'por_centro'
     return filas_matriz(datos, MATRICES_GARANTIAS[seccion], seccion) if MATRICES_GARANTIAS.key?(seccion)
-    return filas_radicado_periodo(datos, seccion, 'Garantías') unless %w[mensual trimestral].include?(seccion)
+    return filas_etiqueta_cantidad(datos[seccion.to_sym], seccion) unless %w[mensual trimestral].include?(seccion)
 
     encabezados = [seccion == 'mensual' ? 'Mes' : 'Trimestre', 'Garantías', 'Facturas', 'Ratio', 'Solucionadas',
                    'Gestión', 'Subtotal']
@@ -182,26 +190,25 @@ class Api::V1::Accounts::Helic3::IndicadoresController < Api::V1::Accounts::Base
     [%w[Tienda Garantías Facturas Ratio], filas]
   end
 
-  def filas_devoluciones(datos, seccion)
-    filas_radicado_periodo(datos, seccion, 'Devoluciones')
-  end
+  # IND-28: las columnas de cada tabla de la pestaña Devoluciones. "Dev./Fact. %"
+  # y "Part. Dev. %" por la misma razon que "Resp. %" (CSVSafe).
+  COLUMNAS_DEVOLUCIONES = {
+    'mensual' => { 'Mes' => :periodo, 'Devoluciones' => :cantidad, 'Valor facturación' => :valor_facturacion,
+                   'Valor devuelto' => :valor_devuelto, 'Dev./Fact. %' => :pct_dev_fact, 'Promedio' => :promedio },
+    'por_tienda' => { 'Tienda' => :etiqueta, 'Devoluciones' => :cantidad, 'Valor facturación' => :valor_facturacion,
+                      'Valor devuelto' => :valor_devuelto, 'Dev./Fact. %' => :pct_dev_fact, 'Part. Dev. %' => :pct_participacion },
+    'por_motivo' => { 'Motivo' => :etiqueta, 'Cantidad' => :cantidad, 'Valor total' => :valor_total, 'Total %' => :pct_total }
+  }.freeze
 
-  # mensual/trimestral de Garantias y Devoluciones tienen la misma forma
-  # (periodo, cantidad, solucionadas, en_proceso) -- solo cambia el nombre de
-  # la columna de cantidad.
-  def filas_radicado_periodo(datos, seccion, etiqueta_cantidad)
-    case seccion
-    when 'mensual', 'trimestral'
-      periodo_encabezado = seccion == 'mensual' ? 'Mes' : 'Trimestre'
-      filas = datos[seccion.to_sym].map { |f| [f[:periodo], f[:cantidad], f[:solucionadas], f[:en_proceso]] }
-      [[periodo_encabezado, etiqueta_cantidad, 'Solucionadas', 'En proceso'], filas]
-    when 'motivo_por_trimestre'
-      filas_catalogo_trimestre(datos, :motivo, 'por_motivo')
-    when 'detalle_por_trimestre'
-      filas_catalogo_trimestre(datos, :detalle, 'por_detalle')
-    else
-      filas_etiqueta_cantidad(datos[seccion.to_sym], seccion)
+  def filas_devoluciones(datos, seccion)
+    return filas_matriz(datos, :motivo, seccion) if seccion == 'motivo_por_trimestre'
+
+    columnas = COLUMNAS_DEVOLUCIONES.fetch(seccion)
+    filas = datos[seccion.to_sym].map do |f|
+      fila = f.values_at(*columnas.values)
+      seccion == 'mensual' ? fila : [f[:etiqueta] || FALLBACK_ETIQUETA[seccion], *fila.drop(1)]
     end
+    [columnas.keys, filas]
   end
 
   # IND-26: las columnas de la tabla en pantalla (Mes, Total, Respondidas,
@@ -218,17 +225,6 @@ class Api::V1::Accounts::Helic3::IndicadoresController < Api::V1::Accounts::Base
     else
       filas_etiqueta_cantidad(datos[seccion.to_sym], seccion)
     end
-  end
-
-  # "Garantias/Devoluciones por motivo"+"Detalle tipificado" (paridad con el
-  # Dash CX): misma forma matriz {campo, t1..t4, total} para motivo y detalle,
-  # tanto en PQR como en Garantias/Devoluciones -- solo cambia el campo y el
-  # fallback de "sin dato".
-  def filas_catalogo_trimestre(datos, campo, fallback_seccion)
-    filas = datos[:"#{campo}_por_trimestre"].map do |f|
-      [f[campo] || FALLBACK_ETIQUETA[fallback_seccion], f[:t1], f[:t2], f[:t3], f[:t4], f[:total]]
-    end
-    [[campo.to_s.capitalize, 'T1', 'T2', 'T3', 'T4', 'Total'], filas]
   end
 
   def filas_etiqueta_cantidad(registros, seccion)

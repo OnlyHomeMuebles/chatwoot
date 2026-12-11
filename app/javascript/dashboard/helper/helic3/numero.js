@@ -11,6 +11,17 @@ export const formatearValor = (valor, formato = 'numero', locale = 'es') => {
   return numero;
 };
 
+// IND-28: en el eje de una gráfica en pesos la cifra completa no cabe; va
+// corta ("$20 mil", "$1,5 M"). El tooltip sigue con formatearValor.
+export const formatearEje = (valor, formato = 'numero', locale = 'es') => {
+  if (formato !== 'moneda') return formatearValor(valor, formato, locale);
+  const corto = new Intl.NumberFormat((locale || 'es').replace('_', '-'), {
+    notation: 'compact',
+    maximumFractionDigits: 1,
+  }).format(valor || 0);
+  return `$${corto}`;
+};
+
 // IND-21: tope "redondo" del eje para que las marcas no se repitan (con un
 // máximo de 2 y 4 pasos, Math.round daba 0, 1, 1, 2, 2). El paso sale de la
 // serie 1-1,5-2-2,5-3-4-5-6-8-10 por potencia de 10; en conteos (entero) el
