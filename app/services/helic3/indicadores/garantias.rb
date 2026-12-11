@@ -47,7 +47,9 @@ class Helic3::Indicadores::Garantias
       anios_disponibles: Helic3::Indicadores::PeriodosGarantias.anios_disponibles(account, FECHA_LOCAL),
       mensual: periodos.mensual,
       trimestral: periodos.trimestral,
-      por_ciudad: por_ciudad,
+      por_centro: centros.por_centro,
+      centro_por_mes: centros.por_mes,
+      centros_disponibles: centros_disponibles,
       por_motivo: por_motivo,
       por_detalle: por_detalle,
       por_proceso: por_proceso,
@@ -94,61 +96,30 @@ class Helic3::Indicadores::Garantias
     )
   end
 
-  # valor (el id del catalogo) viaja ademas de la etiqueta: el mockup permite
-  # hacer click en una tienda para filtrar el resto del tablero por ella, y
-  # el frontend necesita el id (no el nombre) para setear ese filtro.
-  # El comparativo por tienda no tiene sentido con un bulto "sin ciudad": no
-  # es una tienda que se pueda comparar contra las demas, asi que se excluye
-  # en vez de traducirla (a diferencia de por_motivo/por_detalle/por_proceso,
-  # donde "sin dato" si es informacion util).
-  #
-  # IND-03: trae ademas facturas y ratio por ciudad, y recorre TODO el
-  # catalogo (no solo las ciudades con garantias) para que una ciudad sin
-  # garantias pero con facturas tambien aparezca con 0% -- igual que el
-  # Dash CX. cobertura_ciudad (Garantias) es por CIUDAD; el "Desc. C.O." de
-  # las facturas de Siesa es por TIENDA individual (varias por ciudad, p. ej.
-  # "OM Armenia AXM"/"OM Armenia Sala"), sin un catalogo de tiendas propio
-  # hoy. Revision de Jhan (PR #150): comparar por igualdad exacta no sirve
-  # (una tienda nunca se llama igual a su ciudad); se confirmo contra el
-  # nombre real de ~25 tiendas del Dash CX que el nombre de la ciudad
-  # SIEMPRE aparece como substring del nombre de la tienda, sin ambiguedad
-  # entre las ciudades del catalogo -- el cruce normaliza tildes/mayusculas
-  # (ActiveSupport::Inflector.transliterate, sin agregar una gema nueva) y
-  # busca ese substring. Se excluyen las ciudades sin ninguna factura: no hay
-  # con que comparar su ratio.
-  def por_ciudad
-    conteos = garantias_filtradas.where.not(cobertura_ciudad_id: nil).group(:cobertura_ciudad_id).count
-    conteos_por_tienda = facturas_filtradas.group(:centro_operacion).count
-    Helic3::Catalogo::CoberturaCiudad.where(account: account).activos
-                                     .filter_map { |ciudad| fila_de_ciudad(ciudad, conteos, conteos_por_tienda) }
-                                     .sort_by { |fila| -fila[:ratio] }
+  # IND-23: centro de operacion por TIENDA, cruzando la ficha de la garantia
+  # con el "Desc. C.O." de las facturas (ver CentrosGarantias).
+  def centros
+    @centros ||= Helic3::Indicadores::CentrosGarantias.new(
+      garantias: garantias_filtradas, facturas: facturas_filtradas, fecha_garantia_sql: FECHA_LOCAL_ITEM
+    )
   end
 
-  def fila_de_ciudad(ciudad, conteos, conteos_por_tienda)
-    facturas = conteos_por_tienda.values_at(*tiendas_de(ciudad)).compact.sum
-    return nil unless facturas.positive?
-
-    cantidad = conteos[ciudad.id] || 0
-    { etiqueta: ciudad.nombre, valor: ciudad.id, cantidad: cantidad, facturas: facturas, ratio: ratio_de(cantidad, facturas) }
+  # El filtro ofrece las tiendas con datos en el año elegido, sin importar los
+  # demas filtros (si no, al elegir una tienda desaparecerian las otras).
+  def centros_disponibles
+    garantias = Helic3::Garantia.where(account: account)
+    facturas = Helic3::FacturaVenta.where(account: account)
+    anio = filtro_entero(:anio)
+    if anio
+      garantias = garantias.where("EXTRACT(year FROM #{FECHA_LOCAL_ITEM}) = ?", anio)
+      facturas = facturas.where('EXTRACT(year FROM fecha) = ?', anio)
+    end
+    Helic3::Indicadores::CentrosGarantias.new(garantias: garantias, facturas: facturas, fecha_garantia_sql: FECHA_LOCAL_ITEM)
+                                         .opciones
   end
 
   def ratio_de(garantias, facturas)
     Helic3::Indicadores::PeriodosGarantias.ratio_de(garantias, facturas)
-  end
-
-  # Nombres de centro_operacion (tiendas de Siesa) cuyo nombre normalizado
-  # contiene el de esta ciudad -- ver comentario de #por_ciudad.
-  def tiendas_de(ciudad)
-    nombre = normalizar(ciudad.nombre)
-    nombres_de_tienda.select { |tienda| normalizar(tienda).include?(nombre) }
-  end
-
-  def nombres_de_tienda
-    @nombres_de_tienda ||= Helic3::FacturaVenta.where(account: account).distinct.pluck(:centro_operacion).compact
-  end
-
-  def normalizar(texto)
-    ActiveSupport::Inflector.transliterate(texto.to_s).upcase
   end
 
   def facturas_filtradas
@@ -157,14 +128,23 @@ class Helic3::Indicadores::Garantias
     mes = filtro_entero(:mes)
     scope = scope.where('EXTRACT(year FROM fecha) = ?', anio) if anio
     scope = scope.where('EXTRACT(month FROM fecha) = ?', mes) if mes
-    scope = scope.where(centro_operacion: tiendas_de(ciudad_filtrada)) if ciudad_filtrada
+    scope = scope.where("#{Helic3::Indicadores::CentrosGarantias::CENTRO_FACTURA} = ?", centro_filtrado) if centro_filtrado
     scope
   end
 
-  def ciudad_filtrada
-    return nil if filtros[:cobertura_ciudad_id].blank?
+  # IND-23: filtro por tienda (texto normalizado), sobre garantias y facturas.
+  def centro_filtrado
+    return nil if filtros[:centro_operacion].blank?
 
-    @ciudad_filtrada ||= Helic3::Catalogo::CoberturaCiudad.find_by(id: filtros[:cobertura_ciudad_id])
+    Helic3::Indicadores::CentrosGarantias.clave_de(filtros[:centro_operacion])
+  end
+
+  def filtrar_por_centro(scope)
+    return scope unless centro_filtrado
+
+    fichas = Helic3::TicketDato.where(account_id: account.id)
+                               .where("#{Helic3::Bandeja::Texto.ficha_normalizada('centro_operacion_nombre')} = ?", centro_filtrado)
+    scope.where(ticket_id: fichas.select(:ticket_id))
   end
 
   def por_motivo
@@ -221,8 +201,7 @@ class Helic3::Indicadores::Garantias
     mes = filtro_entero(:mes)
     scope = scope.where("EXTRACT(year FROM #{FECHA_LOCAL}) = ?", anio) if anio
     scope = scope.where("EXTRACT(month FROM #{FECHA_LOCAL}) = ?", mes) if mes
-    scope = scope.where(cobertura_ciudad_id: filtros[:cobertura_ciudad_id]) if filtros[:cobertura_ciudad_id].present?
-    filtrar_por_item(filtrar_por_estado(scope))
+    filtrar_por_item(filtrar_por_estado(filtrar_por_centro(scope)))
   end
 
   # IND-22: "Etapa" del Dash CX -- Solucionada / En gestion. El valor ya llega

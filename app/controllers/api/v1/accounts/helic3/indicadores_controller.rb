@@ -45,7 +45,7 @@ class Api::V1::Accounts::Helic3::IndicadoresController < Api::V1::Accounts::Base
   # IND-05: la misma tabla que se esta viendo en pantalla, con los mismos
   # filtros, descargada en CSV. Nunca se calcula nada que la tabla no muestre
   # ya -- esto solo reempaqueta la respuesta de los servicios existentes.
-  SECCIONES_GARANTIAS = %w[mensual trimestral por_ciudad por_motivo por_detalle por_proceso por_producto
+  SECCIONES_GARANTIAS = %w[mensual trimestral por_centro por_motivo por_detalle por_proceso por_producto
                            motivo_por_trimestre detalle_por_trimestre].freeze
 
   def garantias_csv
@@ -81,7 +81,7 @@ class Api::V1::Accounts::Helic3::IndicadoresController < Api::V1::Accounts::Base
     authorize(Helic3::Ticket, :index?)
   end
 
-  FILTROS_GARANTIAS = %i[anio mes cobertura_ciudad_id motivo_garantia_id detalle_tipificado_id proceso_id
+  FILTROS_GARANTIAS = %i[anio mes centro_operacion motivo_garantia_id detalle_tipificado_id proceso_id
                          producto estado].freeze
 
   # IND-22: un solo año a la vez -- sin anio se ven los datos del año en curso.
@@ -137,8 +137,10 @@ class Api::V1::Accounts::Helic3::IndicadoresController < Api::V1::Accounts::Base
   }.freeze
 
   # IND-22: mensual y trimestral de Garantias traen las 7 columnas de la tabla
-  # en pantalla (como el Dash CX); el resto de secciones no cambia.
+  # en pantalla (como el Dash CX). IND-23: el centro de operacion, las 4 de la
+  # tabla de tiendas.
   def filas_garantias(datos, seccion)
+    return filas_centro(datos[:por_centro]) if seccion == 'por_centro'
     return filas_radicado_periodo(datos, seccion, 'Garantías') unless %w[mensual trimestral].include?(seccion)
 
     encabezados = [seccion == 'mensual' ? 'Mes' : 'Trimestre', 'Garantías', 'Facturas', 'Ratio', 'Solucionadas',
@@ -147,6 +149,11 @@ class Api::V1::Accounts::Helic3::IndicadoresController < Api::V1::Accounts::Base
       [f[:periodo], f[:cantidad], f[:facturas], f[:ratio], f[:solucionadas], f[:en_proceso], f[:subtotal]]
     end
     [encabezados, filas]
+  end
+
+  def filas_centro(registros)
+    filas = registros.map { |f| [f[:etiqueta] || FALLBACK_ETIQUETA['por_tienda'], f[:cantidad], f[:facturas], f[:ratio]] }
+    [%w[Tienda Garantías Facturas Ratio], filas]
   end
 
   def filas_devoluciones(datos, seccion)
