@@ -17,9 +17,14 @@ RSpec.describe Helic3::Normalizacion::Reversor do
     Helic3::TicketDato.create!(account: account, ticket: ticket, ciudad: ciudad, fuentes: {}, productos: [])
   end
 
+  def aplicar(decisiones)
+    corrida = Helic3::Normalizacion::Corrida.create!(account: account, estado: 'aplicando')
+    Helic3::Normalizacion::Aplicador.aplicar(corrida, decisiones)
+  end
+
   it 'devuelve ciudad a su valor anterior y deja municipio_id en null (CA#5)' do
     f = ficha('BOGOTA')
-    corrida = Helic3::Normalizacion::Aplicador.aplicar(account, { 'BOGOTA' => bogota.id })
+    corrida = aplicar({ 'BOGOTA' => bogota.id })
     expect(f.reload).to have_attributes(ciudad: 'Bogotá, D.C.', municipio_id: bogota.id)
 
     described_class.revertir(corrida)
@@ -30,7 +35,7 @@ RSpec.describe Helic3::Normalizacion::Reversor do
 
   it 'no borra los alias aprendidos' do
     ficha('BOGOTA')
-    corrida = Helic3::Normalizacion::Aplicador.aplicar(account, { 'BOGOTA' => bogota.id })
+    corrida = aplicar({ 'BOGOTA' => bogota.id })
 
     described_class.revertir(corrida)
 

@@ -1,18 +1,19 @@
 # frozen_string_literal: true
 
-# CIU-03: aplica las decisiones de la pantalla (valor de ciudad -> municipio_id). Por cada valor
-# con municipio asignado: guarda el alias (para que la proxima sea automatico) y reescribe las
-# fichas con ese valor (ciudad = nombre oficial, municipio_id), registrando cada una para revertir.
-# Idempotente: una ficha que ya quedo con ese municipio y ese nombre no se vuelve a tocar (CA#6).
-# Un valor sin municipio (nil) se deja como esta. Todo en una transaccion: si algo falla, la
-# corrida queda 'fallida' y nada se modifica.
+# CIU-03: aplica las decisiones de la pantalla (valor de ciudad -> municipio_id) sobre una corrida
+# que el controller ya creo. Por cada valor con municipio asignado: guarda el alias (para que la
+# proxima sea automatico) y reescribe las fichas con ese valor (ciudad = nombre oficial,
+# municipio_id), registrando cada una para revertir. Idempotente: una ficha que ya quedo con ese
+# municipio y ese nombre no se vuelve a tocar (CA#6). Un valor sin municipio (nil) se deja como
+# esta. Todo en una transaccion: si algo falla, la corrida queda 'fallida' y nada se modifica.
 module Helic3::Normalizacion::Aplicador
   module_function
 
+  # @param corrida [Helic3::Normalizacion::Corrida] ya creada, con su account
   # @param decisiones [Hash] valor_de_ciudad => municipio_id (nil/"" lo deja sin asignar)
   # @return [Helic3::Normalizacion::Corrida]
-  def aplicar(account, decisiones, creada_por: nil)
-    corrida = Helic3::Normalizacion::Corrida.create!(account: account, estado: 'aplicando', creada_por: creada_por)
+  def aplicar(corrida, decisiones)
+    account = corrida.account
     tocadas = 0
 
     ActiveRecord::Base.transaction do

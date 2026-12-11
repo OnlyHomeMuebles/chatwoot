@@ -17,11 +17,15 @@ RSpec.describe Helic3::Normalizacion::Aplicador do
     Helic3::TicketDato.create!(account: account, ticket: ticket, ciudad: ciudad, fuentes: {}, productos: [])
   end
 
+  def nueva_corrida
+    Helic3::Normalizacion::Corrida.create!(account: account, estado: 'aplicando')
+  end
+
   it 'reescribe ciudad con el nombre oficial, llena municipio_id y registra el cambio' do
     f1 = ficha('BOGOTA')
     f2 = ficha('bogota dc')
 
-    corrida = described_class.aplicar(account, { 'BOGOTA' => bogota.id, 'bogota dc' => bogota.id })
+    corrida = described_class.aplicar(nueva_corrida, { 'BOGOTA' => bogota.id, 'bogota dc' => bogota.id })
 
     expect(f1.reload).to have_attributes(ciudad: 'Bogotá, D.C.', municipio_id: bogota.id)
     expect(f2.reload).to have_attributes(ciudad: 'Bogotá, D.C.', municipio_id: bogota.id)
@@ -33,7 +37,7 @@ RSpec.describe Helic3::Normalizacion::Aplicador do
   it 'guarda el alias para que la proxima vez el valor sea automatico' do
     ficha('BOGOTA')
 
-    described_class.aplicar(account, { 'BOGOTA' => bogota.id })
+    described_class.aplicar(nueva_corrida, { 'BOGOTA' => bogota.id })
 
     expect(Helic3::Municipios::Resolver.emparejar('BOGOTA').estado).to eq(:automatico)
     expect(Helic3::MunicipioAlias.find_by(alias_normalizado: 'bogota')&.municipio).to eq(bogota)
@@ -42,7 +46,7 @@ RSpec.describe Helic3::Normalizacion::Aplicador do
   it 'no toca las fichas de un valor sin asignar (municipio_id en blanco)' do
     f = ficha('Barrio xyz 123')
 
-    corrida = described_class.aplicar(account, { 'Barrio xyz 123' => nil })
+    corrida = described_class.aplicar(nueva_corrida, { 'Barrio xyz 123' => nil })
 
     expect(f.reload).to have_attributes(ciudad: 'Barrio xyz 123', municipio_id: nil)
     expect(corrida.cambios.count).to eq(0)
@@ -51,9 +55,9 @@ RSpec.describe Helic3::Normalizacion::Aplicador do
   # CA#6: correr la normalizacion dos veces no cambia nada la segunda vez.
   it 'es idempotente: la segunda corrida no vuelve a tocar las fichas ya normalizadas' do
     ficha('BOGOTA')
-    described_class.aplicar(account, { 'BOGOTA' => bogota.id })
+    described_class.aplicar(nueva_corrida, { 'BOGOTA' => bogota.id })
 
-    corrida2 = described_class.aplicar(account, { 'Bogotá, D.C.' => bogota.id })
+    corrida2 = described_class.aplicar(nueva_corrida, { 'Bogotá, D.C.' => bogota.id })
 
     expect(corrida2.cambios.count).to eq(0)
   end

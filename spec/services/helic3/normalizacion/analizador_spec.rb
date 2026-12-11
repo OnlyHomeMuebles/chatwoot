@@ -54,4 +54,12 @@ RSpec.describe Helic3::Normalizacion::Analizador do
 
     expect(described_class.analizar(account).sole.num_casos).to eq(1)
   end
+
+  # CA#3: la simulación (analizar) no toca ninguna fila.
+  it 'no modifica las fichas: solo lee' do
+    f = ficha('BOGOTA')
+
+    expect { described_class.analizar(account) }
+      .not_to(change { [f.reload.ciudad, f.reload.municipio_id] })
+  end
 end
