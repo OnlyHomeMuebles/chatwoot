@@ -119,6 +119,38 @@ class Helic3::Cargas::ImportarFacturas
     conteos.max_by { |_separador, cantidad| cantidad }.first
   end
 
+  # IND-27: publico porque la carga de devoluciones lee los valores igual.
+  #
+  # Formato colombiano: el punto SIEMPRE es separador de miles, nunca decimal
+  # (una factura redonda sin centavos llega como "1.200.000", no "1200000.00").
+  # Se descarta primero, y solo si queda una coma esa es la decimal ("1.234.567,89"
+  # -> "1234567,89" -> "1234567.89"). Sin coma, el numero ya es el valor final
+  # ("1.200.000" -> "1200000", "500000" -> "500000").
+  #
+  # BigDecimal, no Float (revision de Jhan): es plata, no se guarda con
+  # imprecision de punto flotante binario.
+  #
+  # Tercera revision de Jhan: con insert_all/upsert_all en lote, un valor que
+  # no cabe en decimal(14,2) ya no revienta solo esa fila -- revienta el lote
+  # completo (todo el archivo). Se valida el rango aqui mismo, antes de que
+  # llegue al lote: una fila fuera de rango se omite (queda en errores) en vez
+  # de tumbar las demas.
+  VALOR_MAXIMO = BigDecimal('999999999999.99')
+
+  def self.parsear_valor(valor)
+    texto = valor.to_s.strip
+    return nil if texto.blank?
+
+    sin_miles = texto.delete('.')
+    normalizado = sin_miles.include?(',') ? sin_miles.tr(',', '.') : sin_miles
+    numero = BigDecimal(normalizado)
+    return nil if numero.abs > VALOR_MAXIMO
+
+    numero
+  rescue ArgumentError, TypeError
+    nil
+  end
+
   def self.call(carga:)
     new(carga: carga).call
   end
@@ -278,33 +310,7 @@ class Helic3::Cargas::ImportarFacturas
     nil
   end
 
-  # Formato colombiano: el punto SIEMPRE es separador de miles, nunca decimal
-  # (una factura redonda sin centavos llega como "1.200.000", no "1200000.00").
-  # Se descarta primero, y solo si queda una coma esa es la decimal ("1.234.567,89"
-  # -> "1234567,89" -> "1234567.89"). Sin coma, el numero ya es el valor final
-  # ("1.200.000" -> "1200000", "500000" -> "500000").
-  #
-  # BigDecimal, no Float (revision de Jhan): es plata, no se guarda con
-  # imprecision de punto flotante binario.
-  #
-  # Tercera revision de Jhan: con insert_all/upsert_all en lote, un valor que
-  # no cabe en decimal(14,2) ya no revienta solo esa fila -- revienta el lote
-  # completo (todo el archivo). Se valida el rango aqui mismo, antes de que
-  # llegue al lote: una fila fuera de rango se omite (queda en errores) en vez
-  # de tumbar las demas.
-  VALOR_MAXIMO = BigDecimal('999999999999.99')
-
   def parsear_valor(valor)
-    texto = valor.to_s.strip
-    return nil if texto.blank?
-
-    sin_miles = texto.delete('.')
-    normalizado = sin_miles.include?(',') ? sin_miles.tr(',', '.') : sin_miles
-    numero = BigDecimal(normalizado)
-    return nil if numero.abs > VALOR_MAXIMO
-
-    numero
-  rescue ArgumentError, TypeError
-    nil
+    self.class.parsear_valor(valor)
   end
 end

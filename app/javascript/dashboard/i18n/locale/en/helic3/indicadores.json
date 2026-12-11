@@ -245,7 +245,7 @@
     },
     "CARGA": {
       "TITLE": "Upload file",
-      "SUBTITLE": "Upload invoices from Excel (.xlsx), CSV or TXT, with the same duplicate-handling mode as the Dash CX.",
+      "SUBTITLE": "Upload invoices or refunds from Excel (.xlsx), CSV or TXT, with the same duplicate mode as the CX Dash.",
       "TYPE_LABEL": "Type",
       "TIPO_FACTURAS": "Invoices",
       "TIPO_GARANTIAS": "Warranties",
@@ -291,7 +291,13 @@
       "DELETE_ERROR": "Could not delete the upload",
       "STATUS_PROCESANDO": "Processing",
       "STATUS_COMPLETADO": "Completed",
-      "STATUS_FALLIDO": "Failed"
+      "STATUS_FALLIDO": "Failed",
+      "YEAR_LABEL": "Year of the refunds",
+      "DEVOLUCIONES_NOTA": "The header can be in any of the first 15 rows: title rows above it are ignored. The file has no year: \"Overwrite\" replaces the months of the chosen year that the file contains.",
+      "CONFIRMAR_TITULO_DEVOLUCIONES": "Process {cantidad} refund? | Process {cantidad} refunds?",
+      "RESULTADO_DEVOLUCIONES": "{nuevas} refunds loaded for {anio} · {omitidas} skipped",
+      "TIENDAS_SIN_CASAR": "Stores that did not match the invoices: {tiendas}",
+      "TIENDAS_SIN_CASAR_CONTEO": "{cantidad} store not matching the invoices | {cantidad} stores not matching the invoices"
     }
   }
 }

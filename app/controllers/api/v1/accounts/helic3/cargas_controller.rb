@@ -1,7 +1,6 @@
 # IND-03 (parcial): "Carga de Datos", solo para administradores (criterio del
-# Dash CX: "un agente no ve la pestaña Carga de Datos"). Hoy solo el tipo
-# 'facturas' tiene parser real -- los otros tres (IND-04) esperan a que se
-# sepan sus columnas en el Dash CX.
+# Dash CX: "un agente no ve la pestaña Carga de Datos"). IND-27: facturas y
+# devoluciones; cada tipo tiene su importador (Helic3::Carga.importador).
 class Api::V1::Accounts::Helic3::CargasController < Api::V1::Accounts::BaseController
   before_action :check_admin_authorization?
 
@@ -15,8 +14,9 @@ class Api::V1::Accounts::Helic3::CargasController < Api::V1::Accounts::BaseContr
     error = error_de_archivo
     return render_error(error) if error
     return render_modo_invalido unless Helic3::Carga::MODOS.include?(params[:modo])
+    return render_error('anio invalido o faltante') if params[:tipo] == 'devoluciones' && anio.nil?
 
-    contenido = Helic3::Cargas::ImportarFacturas.verificar_columnas!(params[:archivo])
+    contenido = importador.verificar_columnas!(params[:archivo])
     @carga = crear_carga_y_encolar(contenido)
     render :show
   rescue Helic3::Cargas::ImportarFacturas::ColumnasFaltantes => e
@@ -31,7 +31,7 @@ class Api::V1::Accounts::Helic3::CargasController < Api::V1::Accounts::BaseContr
     error = error_de_archivo
     return render_error(error) if error
 
-    render json: Helic3::Cargas::ImportarFacturas.validar(params[:archivo])
+    render json: importador.validar(params[:archivo])
   rescue Helic3::Formatos::Conversor::Error, CSV::MalformedCSVError
     render_archivo_ilegible
   end
@@ -45,7 +45,7 @@ class Api::V1::Accounts::Helic3::CargasController < Api::V1::Accounts::BaseContr
     carga = Helic3::Carga.find_by(account: Current.account, id: params[:id])
     return render_carga_no_encontrada if carga.nil?
     return render_carga_procesando if carga.estado == 'procesando'
-    return render_carga_con_facturas unless carga.destroy
+    return render_carga_con_registros(carga) unless carga.destroy
 
     head :no_content
   end
@@ -53,18 +53,28 @@ class Api::V1::Accounts::Helic3::CargasController < Api::V1::Accounts::BaseContr
   private
 
   def error_de_archivo
-    return 'tipo de carga no soportado todavia' unless params[:tipo] == 'facturas'
+    return 'tipo de carga no soportado todavia' unless Helic3::Carga::TIPOS.include?(params[:tipo])
     return 'falta el archivo' if params[:archivo].blank?
 
     'formato no soportado: sube un archivo .xlsx, .csv o .txt' unless
       Helic3::Cargas::ImportarFacturas.extension_permitida?(params[:archivo].original_filename)
   end
 
+  def importador
+    Helic3::Carga.importador(params[:tipo])
+  end
+
+  # IND-27: el Excel de devoluciones no trae año; lo elige quien carga.
+  def anio
+    numero = Integer(params[:anio], exception: false)
+    numero if numero&.between?(2000, Date.current.year + 1)
+  end
+
   def crear_carga_y_encolar(contenido)
     nombre_archivo = params[:archivo].original_filename
     carga = Helic3::Carga.create!(
-      account: Current.account, tipo: 'facturas', modo: params[:modo], usuario: Current.user,
-      nombre_archivo: nombre_archivo, estado: 'procesando'
+      account: Current.account, tipo: params[:tipo], modo: params[:modo], usuario: Current.user,
+      nombre_archivo: nombre_archivo, estado: 'procesando', anio: (anio if params[:tipo] == 'devoluciones')
     )
     carga.archivo.attach(io: StringIO.new(contenido), filename: "#{File.basename(nombre_archivo, '.*')}.csv",
                          content_type: 'text/csv')
@@ -92,8 +102,9 @@ class Api::V1::Accounts::Helic3::CargasController < Api::V1::Accounts::BaseContr
     render json: { error: 'la carga todavia se esta procesando, espera a que termine' }, status: :unprocessable_entity
   end
 
-  def render_carga_con_facturas
-    render json: { error: 'esta carga ya tiene facturas insertadas; no se puede borrar del historial' },
+  # "facturas"/"devoluciones": el tipo ya es el plural de lo que inserta.
+  def render_carga_con_registros(carga)
+    render json: { error: "esta carga ya tiene #{carga.tipo} insertadas; no se puede borrar del historial" },
            status: :unprocessable_entity
   end
 end

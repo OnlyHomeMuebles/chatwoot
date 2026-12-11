@@ -245,7 +245,7 @@
     },
     "CARGA": {
       "TITLE": "Subir archivo",
-      "SUBTITLE": "Carga facturas desde Excel (.xlsx), CSV o TXT, con el mismo modo de duplicados del Dash CX.",
+      "SUBTITLE": "Carga facturas o devoluciones desde Excel (.xlsx), CSV o TXT, con el mismo modo de duplicados del Dash CX.",
       "TYPE_LABEL": "Tipo",
       "TIPO_FACTURAS": "Facturas",
       "TIPO_GARANTIAS": "Garantías",
@@ -291,7 +291,13 @@
       "DELETE_ERROR": "No se pudo borrar la carga",
       "STATUS_PROCESANDO": "Procesando",
       "STATUS_COMPLETADO": "Completado",
-      "STATUS_FALLIDO": "Fallido"
+      "STATUS_FALLIDO": "Fallido",
+      "YEAR_LABEL": "Año de las devoluciones",
+      "DEVOLUCIONES_NOTA": "El encabezado puede estar en cualquiera de las primeras 15 filas: las filas de título de arriba se ignoran. El archivo no trae año: «Sobrescribir» reemplaza los meses del año elegido que traiga el archivo.",
+      "CONFIRMAR_TITULO_DEVOLUCIONES": "¿Procesar {cantidad} devolución? | ¿Procesar {cantidad} devoluciones?",
+      "RESULTADO_DEVOLUCIONES": "{nuevas} devoluciones cargadas en {anio} · {omitidas} omitidas",
+      "TIENDAS_SIN_CASAR": "Tiendas que no casaron con las facturas: {tiendas}",
+      "TIENDAS_SIN_CASAR_CONTEO": "{cantidad} tienda sin casar con las facturas | {cantidad} tiendas sin casar con las facturas"
     }
   }
 }

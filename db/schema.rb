@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.2].define(version: 2026_12_11_130000) do
+ActiveRecord::Schema[7.2].define(version: 2026_12_11_140100) do
   # These extensions should be enabled to support this database
   enable_extension "pg_stat_statements"
   enable_extension "pg_trgm"
@@ -1172,6 +1172,8 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_11_130000) do
     t.jsonb "errores", default: [], null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.integer "anio"
+    t.jsonb "tiendas_sin_casar", default: [], null: false
     t.index ["account_id", "tipo"], name: "idx_h3_cargas_account_tipo"
     t.index ["account_id"], name: "idx_h3_cargas_account"
   end
@@ -1354,6 +1356,15 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_11_130000) do
     t.check_constraint "codigo::text ~ '^[a-z0-9_]+$'::text", name: "helic3_catalogo_tipos_codigo_slug"
   end
 
+  create_table "helic3_centro_operacion_alias", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.string "nombre_alterno", null: false
+    t.string "nombre", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id", "nombre_alterno"], name: "idx_h3_co_alias_account_nombre", unique: true
+  end
+
   create_table "helic3_devolucion_items", force: :cascade do |t|
     t.bigint "account_id", null: false
     t.bigint "devolucion_id", null: false
@@ -1387,6 +1398,22 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_11_130000) do
     t.index ["account_id"], name: "idx_h3_devoluciones_account"
     t.index ["cobertura_ciudad_id"], name: "idx_h3_devoluciones_cobertura"
     t.index ["ticket_id"], name: "idx_h3_devoluciones_ticket"
+  end
+
+  create_table "helic3_devoluciones_dinero", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.bigint "carga_id", null: false
+    t.string "nombre"
+    t.decimal "valor", precision: 14, scale: 2, null: false
+    t.integer "anio", null: false
+    t.integer "mes_devolucion", null: false
+    t.integer "mes_facturacion"
+    t.string "tienda"
+    t.string "motivo"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id", "anio", "mes_devolucion"], name: "idx_h3_dev_dinero_account_periodo"
+    t.index ["carga_id"], name: "idx_h3_dev_dinero_carga"
   end
 
   create_table "helic3_documentos", force: :cascade do |t|
@@ -2239,12 +2266,15 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_11_130000) do
   add_foreign_key "helic3_catalogo_formatos", "accounts"
   add_foreign_key "helic3_catalogo_motivos_pqr", "helic3_catalogo_categorias", column: "categoria_id"
   add_foreign_key "helic3_catalogo_procesos_garantia", "helic3_catalogo_formatos", column: "formato_sugerido_id", on_delete: :nullify
+  add_foreign_key "helic3_centro_operacion_alias", "accounts"
   add_foreign_key "helic3_devolucion_items", "helic3_catalogo_detalles_tipificados", column: "detalle_tipificado_id"
   add_foreign_key "helic3_devolucion_items", "helic3_catalogo_motivos_devolucion", column: "motivo_devolucion_id"
   add_foreign_key "helic3_devolucion_items", "helic3_catalogo_procesos_garantia", column: "proceso_id"
   add_foreign_key "helic3_devolucion_items", "helic3_devoluciones", column: "devolucion_id"
   add_foreign_key "helic3_devoluciones", "helic3_catalogo_coberturas_ciudad", column: "cobertura_ciudad_id"
   add_foreign_key "helic3_devoluciones", "helic3_tickets", column: "ticket_id"
+  add_foreign_key "helic3_devoluciones_dinero", "accounts"
+  add_foreign_key "helic3_devoluciones_dinero", "helic3_cargas", column: "carga_id"
   add_foreign_key "helic3_documentos", "accounts"
   add_foreign_key "helic3_documentos", "attachments", on_delete: :nullify
   add_foreign_key "helic3_documentos", "helic3_garantias", column: "garantia_id"
