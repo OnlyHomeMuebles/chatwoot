@@ -431,16 +431,21 @@
         "MOTIVOS_DEVOLUCION": "Return motives",
         "COBERTURAS_CIUDAD": "City coverage",
         "PARAMETROS": "Parameters",
+        "CIERRES": "Closures",
         "FORMATOS": "Formats",
         "CORREOS": "Emails"
       },
       "SUBTITLE": "The module vocabulary is managed here. No value is hard-coded.",
       "ACTIVE": "Active",
       "INACTIVE": "Inactive",
+      "CIERRES": {
+        "EMPTY": "This section has no options yet."
+      },
       "GROUPS": {
         "PQR": "PQR",
-        "GARANTIA": "Warranty",
-        "DEVOLUCION": "Return"
+        "GARANTIA": "Warranties",
+        "DEVOLUCION": "Returns",
+        "CONFIGURACION": "General settings"
       },
       "DESC": {
         "CATEGORIAS": "First-level classification; decides whether the case is a real PQR before the SIC.",
@@ -454,6 +459,7 @@
         "MOTIVOS_DEVOLUCION": "The underlying reason for the return (detail and process are reused from warranty).",
         "COBERTURAS_CIUDAD": "With an in-house technician the warranty starts with a visit; otherwise, with pickup.",
         "PARAMETROS": "Operational times and thresholds of the module.",
+        "CIERRES": "Closure settings for PQR, warranties and returns.",
         "FORMATOS": ".docx templates for the warranty formats.",
         "CORREOS": "Emails the client gets when their PQR is finished or a warranty process changes."
       }

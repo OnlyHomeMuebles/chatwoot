@@ -30,6 +30,7 @@ const TIPOS = [
   'coberturas_ciudad',
 ];
 const PARAMETROS = 'parametros';
+const CIERRES = 'cierres';
 const FORMATOS = 'formatos';
 const CORREOS = 'correos';
 
@@ -72,11 +73,13 @@ const CAMPOS = {
   ],
 };
 
-// Menu lateral agrupado por ambito (como el mockup): PQR, Garantia y
-// Devolucion. Parametros va como entrada aparte al final.
+// ADM-03: menu lateral en cuatro grupos plegables (mockup 11-dic). Parametros,
+// Cierres, Formatos y Correos dejan de ir sueltos al final y pasan al grupo
+// Configuracion general.
 const GRUPOS = [
   {
     titulo: 'PQR',
+    icono: 'i-lucide-folder',
     items: [
       'categorias',
       'tipos',
@@ -88,15 +91,28 @@ const GRUPOS = [
   },
   {
     titulo: 'GARANTIA',
+    icono: 'i-lucide-shield',
     items: ['motivos_garantia', 'procesos_garantia', 'coberturas_ciudad'],
   },
   {
     // IND-06: solo el motivo es propio de Devolucion; detalle tipificado y
     // proceso ya estan arriba (se reusan tal cual de Garantia).
     titulo: 'DEVOLUCION',
+    icono: 'i-lucide-refresh-cw',
     items: ['motivos_devolucion'],
   },
+  {
+    titulo: 'CONFIGURACION',
+    icono: 'i-lucide-settings',
+    items: [PARAMETROS, CIERRES, FORMATOS, CORREOS],
+  },
 ];
+
+// ADM-03: grupos plegados por titulo. Todos abiertos al entrar; no se persiste.
+const plegados = reactive({});
+const alternarGrupo = titulo => {
+  plegados[titulo] = !plegados[titulo];
+};
 
 const tabActivo = ref(TIPOS[0]);
 const nuevo = reactive({});
@@ -112,6 +128,7 @@ const esAdmin = computed(() => currentRole.value === 'administrator');
 const esParametros = computed(() => tabActivo.value === PARAMETROS);
 const esFormatos = computed(() => tabActivo.value === FORMATOS);
 const esCorreos = computed(() => tabActivo.value === CORREOS);
+const esCierres = computed(() => tabActivo.value === CIERRES);
 const registros = computed(() => getCatalogo.value(tabActivo.value));
 const camposActivos = computed(() => CAMPOS[tabActivo.value] || []);
 
@@ -166,8 +183,9 @@ const reiniciarNuevo = () => {
 };
 
 const cargar = () => {
-  // formatos y correos tienen su propio panel que carga sus datos al montarse.
-  if (esFormatos.value || esCorreos.value) return;
+  // formatos y correos tienen su propio panel que carga sus datos al montarse;
+  // cierres aun no tiene datos (ADM-03).
+  if (esFormatos.value || esCorreos.value || esCierres.value) return;
   if (esParametros.value) {
     store.dispatch('pqrCatalogos/fetchParametros');
   } else {
@@ -193,8 +211,10 @@ onMounted(() => {
   }
 });
 
-// Conteo por catalogo para el badge del menu lateral.
+// Conteo por catalogo para el badge del menu lateral. null = la seccion no
+// tiene registros que contar (Cierres) y no se muestra numero.
 const conteoDe = tipo => {
+  if (tipo === CIERRES) return null;
   if (tipo === PARAMETROS) return parametros.value.length;
   if (tipo === FORMATOS) return formatos.value.length;
   if (tipo === CORREOS) return plantillasCorreo.value.length;
@@ -357,79 +377,58 @@ const confirmarEditorParametro = () => {
     <!-- Dos paneles: menu lateral agrupado + contenido del catalogo -->
     <div class="flex flex-1 min-h-0">
       <aside
-        class="flex flex-col w-56 gap-4 p-3 overflow-y-auto border-e border-n-weak shrink-0"
+        class="flex flex-col w-64 p-3 overflow-y-auto border-e border-n-weak shrink-0"
       >
-        <div
-          v-for="grupo in GRUPOS"
+        <section
+          v-for="(grupo, indice) in GRUPOS"
           :key="grupo.titulo"
-          class="flex flex-col gap-1"
+          class="flex flex-col gap-0.5 pb-3"
+          :class="indice > 0 ? 'pt-3 border-t border-n-weak' : ''"
         >
-          <p
-            class="px-2 mb-1 text-[10px] font-semibold tracking-wide uppercase text-n-slate-10"
-          >
-            {{ grupoTitulo(grupo.titulo) }}
-          </p>
           <button
-            v-for="tipo in grupo.items"
-            :key="tipo"
-            class="flex items-center justify-between gap-2 px-2 py-1.5 text-sm rounded-lg"
-            :class="
-              tabActivo === tipo
-                ? 'bg-n-alpha-2 text-n-slate-12 font-medium'
-                : 'text-n-slate-11 hover:bg-n-alpha-1'
-            "
-            @click="tabActivo = tipo"
+            type="button"
+            class="flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-n-alpha-1"
+            :aria-expanded="!plegados[grupo.titulo]"
+            @click="alternarGrupo(grupo.titulo)"
           >
-            <span class="truncate">{{ labelDe(tipo) }}</span>
-            <span class="text-xs tabular-nums text-n-slate-10">
-              {{ conteoDe(tipo) }}
+            <span
+              :class="grupo.icono"
+              class="size-4 shrink-0 text-n-slate-11"
+            />
+            <span
+              class="flex-1 text-sm font-semibold truncate text-start text-n-slate-12"
+            >
+              {{ grupoTitulo(grupo.titulo) }}
             </span>
+            <span
+              class="transition-transform i-lucide-chevron-down size-4 shrink-0 text-n-slate-10"
+              :class="plegados[grupo.titulo] ? '-rotate-90' : ''"
+            />
           </button>
-        </div>
-        <div class="flex flex-col gap-1 pt-3 border-t border-n-weak">
-          <button
-            class="flex items-center justify-between gap-2 px-2 py-1.5 text-sm rounded-lg"
-            :class="
-              esParametros
-                ? 'bg-n-alpha-2 text-n-slate-12 font-medium'
-                : 'text-n-slate-11 hover:bg-n-alpha-1'
-            "
-            @click="tabActivo = PARAMETROS"
-          >
-            <span class="truncate">{{ labelDe(PARAMETROS) }}</span>
-            <span class="text-xs tabular-nums text-n-slate-10">
-              {{ conteoDe(PARAMETROS) }}
-            </span>
-          </button>
-          <button
-            class="flex items-center justify-between gap-2 px-2 py-1.5 text-sm rounded-lg"
-            :class="
-              esFormatos
-                ? 'bg-n-alpha-2 text-n-slate-12 font-medium'
-                : 'text-n-slate-11 hover:bg-n-alpha-1'
-            "
-            @click="tabActivo = FORMATOS"
-          >
-            <span class="truncate">{{ labelDe(FORMATOS) }}</span>
-            <span class="text-xs tabular-nums text-n-slate-10">
-              {{ conteoDe(FORMATOS) }}
-            </span>
-          </button>
-          <button
-            class="flex items-center justify-between gap-2 px-2 py-1.5 text-sm rounded-lg"
-            :class="
-              esCorreos
-                ? 'bg-n-alpha-2 text-n-slate-12 font-medium'
-                : 'text-n-slate-11 hover:bg-n-alpha-1'
-            "
-            @click="tabActivo = CORREOS"
-          >
-            <span class="truncate">{{ labelDe(CORREOS) }}</span>
-            <span class="text-xs tabular-nums text-n-slate-10">
-              {{ conteoDe(CORREOS) }}
-            </span>
-          </button>
-        </div>
+          <template v-if="!plegados[grupo.titulo]">
+            <button
+              v-for="tipo in grupo.items"
+              :key="tipo"
+              type="button"
+              class="flex items-center justify-between gap-2 py-1.5 text-sm ps-6 pe-2 border-s-2 border-solid rounded-e-lg"
+              :class="
+                tabActivo === tipo
+                  ? 'border-n-blue-9 bg-n-blue-3 text-n-slate-12 font-medium'
+                  : 'border-transparent text-n-slate-11 hover:bg-n-alpha-1'
+              "
+              :aria-current="tabActivo === tipo ? 'page' : undefined"
+              @click="tabActivo = tipo"
+            >
+              <span class="truncate">{{ labelDe(tipo) }}</span>
+              <span
+                v-if="conteoDe(tipo) !== null"
+                class="text-xs tabular-nums text-n-slate-10"
+              >
+                {{ conteoDe(tipo) }}
+              </span>
+            </button>
+          </template>
+        </section>
       </aside>
 
       <div class="flex flex-col flex-1 min-w-0">
@@ -438,15 +437,16 @@ const confirmarEditorParametro = () => {
           class="flex items-center gap-3 px-6 py-3 border-b border-n-weak shrink-0"
         >
           <div class="flex flex-col gap-0.5 min-w-0">
-            <h2 class="mb-0 text-sm font-medium text-n-slate-12">
+            <h2 class="mb-0 text-base font-semibold text-n-slate-12">
               {{ labelDe(tabActivo) }}
             </h2>
-            <p class="mb-0 text-xs text-n-slate-11">
+            <p class="mb-0 text-sm text-n-slate-11">
               {{ descripcionDe(tabActivo) }}
             </p>
           </div>
           <div class="flex-1" />
           <span
+            v-if="conteoDe(tabActivo) !== null"
             class="px-2 py-0.5 text-xs font-medium rounded-md bg-n-alpha-1 text-n-slate-11"
           >
             {{ conteoDe(tabActivo) }}
@@ -456,6 +456,9 @@ const confirmarEditorParametro = () => {
         <div class="flex-1 p-6 overflow-y-auto">
           <FormatosPanel v-if="esFormatos" />
           <CorreosPanel v-else-if="esCorreos" />
+          <p v-else-if="esCierres" class="mb-0 text-sm text-n-slate-11">
+            {{ t('TICKETS.ADMIN.CIERRES.EMPTY') }}
+          </p>
 
           <div
             v-else-if="uiFlags.isFetching"
