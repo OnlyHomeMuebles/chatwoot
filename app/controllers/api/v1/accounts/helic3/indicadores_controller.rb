@@ -167,9 +167,21 @@ class Api::V1::Accounts::Helic3::IndicadoresController < Api::V1::Accounts::Base
     encabezados = [seccion == 'mensual' ? 'Mes' : 'Trimestre', 'Garantías', 'Facturas', 'Ratio', 'Solucionadas',
                    'Gestión', 'Subtotal']
     filas = datos[seccion.to_sym].map do |f|
-      [f[:periodo], f[:cantidad], f[:facturas], f[:ratio], f[:solucionadas], f[:en_proceso], f[:subtotal]]
+      [etiqueta_periodo(f[:periodo]), f[:cantidad], f[:facturas], f[:ratio], f[:solucionadas], f[:en_proceso], f[:subtotal]]
     end
     [encabezados, filas]
+  end
+
+  # El periodo con el texto de la tabla en pantalla ("Enero", "T1 (Ene–Mar)"),
+  # nunca "2026-01" ni "2026-T1". En español quemado, como FALLBACK_ETIQUETA.
+  NOMBRES_MES = %w[Enero Febrero Marzo Abril Mayo Junio Julio Agosto Septiembre Octubre Noviembre Diciembre].freeze
+
+  def etiqueta_periodo(periodo)
+    _anio, numero = periodo.split('-')
+    return NOMBRES_MES[numero.to_i - 1] unless numero.start_with?('T')
+
+    primer_mes = (numero.delete('T').to_i - 1) * 3
+    "#{numero} (#{NOMBRES_MES[primer_mes][0, 3]}–#{NOMBRES_MES[primer_mes + 2][0, 3]})"
   end
 
   # IND-25: las matrices de Garantias (e IND-26, la de PQR) como en pantalla --
@@ -206,7 +218,8 @@ class Api::V1::Accounts::Helic3::IndicadoresController < Api::V1::Accounts::Base
     columnas = COLUMNAS_DEVOLUCIONES.fetch(seccion)
     filas = datos[seccion.to_sym].map do |f|
       fila = f.values_at(*columnas.values)
-      seccion == 'mensual' ? fila : [f[:etiqueta] || FALLBACK_ETIQUETA[seccion], *fila.drop(1)]
+      primera = seccion == 'mensual' ? etiqueta_periodo(f[:periodo]) : f[:etiqueta] || FALLBACK_ETIQUETA[seccion]
+      [primera, *fila.drop(1)]
     end
     [columnas.keys, filas]
   end
@@ -218,7 +231,9 @@ class Api::V1::Accounts::Helic3::IndicadoresController < Api::V1::Accounts::Base
     case seccion
     when 'mensual', 'trimestral'
       periodo_encabezado = seccion == 'mensual' ? 'Mes' : 'Trimestre'
-      filas = datos[seccion.to_sym].map { |f| f.values_at(:periodo, :cantidad, :respondidas, :pendientes, :pct_respondidas) }
+      filas = datos[seccion.to_sym].map do |f|
+        [etiqueta_periodo(f[:periodo]), *f.values_at(:cantidad, :respondidas, :pendientes, :pct_respondidas)]
+      end
       [[periodo_encabezado, 'Total', 'Respondidas', 'Pendientes', 'Resp. %'], filas]
     when 'motivo_por_trimestre'
       filas_matriz(datos, :motivo, seccion)

@@ -44,7 +44,7 @@ RSpec.describe 'Helic3 Indicadores de Devoluciones de dinero (IND-28)', type: :r
 
   it 'el CSV mensual trae las columnas de la tabla' do
     expect(csv('mensual')).to eq([['Mes', 'Devoluciones', 'Valor facturación', 'Valor devuelto', 'Dev./Fact. %', 'Promedio'],
-                                  ['2026-03', '2', '1000000,0', '40000,0', '4,0', '20000,0']])
+                                  ['Marzo', '2', '1000000,0', '40000,0', '4,0', '20000,0']])
   end
 
   it 'el CSV por tienda nombra la fila sin tienda' do

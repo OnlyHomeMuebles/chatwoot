@@ -41,7 +41,7 @@ RSpec.describe 'Helic3 Indicadores de Garantias (IND-22)', type: :request do
 
     filas = CSV.parse(response.body.delete_prefix("\xEF\xBB\xBF"), col_sep: ';')
     expect(filas.first).to eq(%w[Mes Garantías Facturas Ratio Solucionadas Gestión Subtotal])
-    expect(filas.second).to eq(%w[2026-03 1 0 0,0 1 0 0,0])
+    expect(filas.second).to eq(%w[Marzo 1 0 0,0 1 0 0,0])
   end
 
   it 'el CSV trimestral trae las 7 columnas de la tabla' do
@@ -49,6 +49,6 @@ RSpec.describe 'Helic3 Indicadores de Garantias (IND-22)', type: :request do
 
     filas = CSV.parse(response.body.delete_prefix("\xEF\xBB\xBF"), col_sep: ';')
     expect(filas.first).to eq(%w[Trimestre Garantías Facturas Ratio Solucionadas Gestión Subtotal])
-    expect(filas.second.first).to eq('2026-T1')
+    expect(filas.second.first).to eq('T1 (Ene–Mar)')
   end
 end

@@ -210,7 +210,7 @@ RSpec.describe 'Helic3 Indicadores (IND-01)', type: :request do
       filas = CSV.parse(cuerpo, col_sep: ';')
       # IND-22: las 7 columnas de la tabla en pantalla
       expect(filas.first).to eq(%w[Mes Garantías Facturas Ratio Solucionadas Gestión Subtotal])
-      expect(filas.second).to eq(%w[2026-01 1 0 0,0 1 0 0,0])
+      expect(filas.second).to eq(%w[Enero 1 0 0,0 1 0 0,0])
     end
 
     it 'pasa los filtros de la query al servicio' do
@@ -421,7 +421,7 @@ RSpec.describe 'Helic3 Indicadores (IND-01)', type: :request do
       expect(response.body.b).to start_with("\xEF\xBB\xBF".b)
       filas = CSV.parse(response.body.delete_prefix("\xEF\xBB\xBF"), col_sep: ';')
       expect(filas.first).to eq(['Mes', 'Devoluciones', 'Valor facturación', 'Valor devuelto', 'Dev./Fact. %', 'Promedio'])
-      expect(filas.second).to eq(['2026-01', '1', '0,0', '50000,0', nil, '50000,0'])
+      expect(filas.second).to eq(['Enero', '1', '0,0', '50000,0', nil, '50000,0'])
     end
   end
 end

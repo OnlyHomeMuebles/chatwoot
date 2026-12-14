@@ -49,8 +49,8 @@ RSpec.describe 'Helic3 Indicadores de Derechos de Peticion (IND-26)', type: :req
   end
 
   it 'el CSV mensual trae las columnas de la tabla, con % Resp.' do
-    expect(csv('mensual')).to eq([['Mes', 'Total', 'Respondidas', 'Pendientes', 'Resp. %'], %w[2026-01 2 1 1 50,0],
-                                  %w[2026-07 1 1 0 100,0]])
+    expect(csv('mensual')).to eq([['Mes', 'Total', 'Respondidas', 'Pendientes', 'Resp. %'], %w[Enero 2 1 1 50,0],
+                                  %w[Julio 1 1 0 100,0]])
   end
 
   it 'el CSV de motivos trae solo los trimestres con datos y la fila Total' do
