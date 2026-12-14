@@ -6,16 +6,35 @@ import { useAlert } from 'dashboard/composables';
 import Select from 'dashboard/components-next/select/Select.vue';
 import Button from 'dashboard/components-next/button/Button.vue';
 import Spinner from 'dashboard/components-next/spinner/Spinner.vue';
-import BarChart from 'shared/components/charts/BarChart.vue';
-import MultiSeriesBarChart from 'dashboard/components-next/helic3/MultiSeriesBarChart.vue';
 import ComboBarLineChart from 'dashboard/components-next/helic3/ComboBarLineChart.vue';
+import MultiSeriesBarChart from 'dashboard/components-next/helic3/MultiSeriesBarChart.vue';
+import HorizontalBarChart from 'dashboard/components-next/helic3/HorizontalBarChart.vue';
+import KpiCard from 'dashboard/components-next/helic3/KpiCard.vue';
+import BloqueIndicador from 'dashboard/components-next/helic3/BloqueIndicador.vue';
+import TablaIndicador from 'dashboard/components-next/helic3/TablaIndicador.vue';
 import { useIndicadoresStore } from 'dashboard/store/helic3/indicadores';
 import IndicadoresAPI from 'dashboard/api/helic3/indicadores';
 import { downloadBlobResponse } from 'dashboard/helper/helic3/downloadHelper';
+import { formatearValor } from 'dashboard/helper/helic3/numero';
+import {
+  etiquetaMes,
+  etiquetaTrimestre,
+  nombreMes,
+} from 'dashboard/helper/helic3/fecha';
+import {
+  armarMatriz,
+  trimestreDeMes,
+} from 'dashboard/helper/helic3/matrizTrimestral';
 
 // IND-02: segunda pestaña de Indicadores. Las PQR que YA estan en el CRM
 // (helic3_tickets), con el cumplimiento del plazo legal de 15 dias habiles
-// que hoy no se mide en ningun lado. Historico llega con IND-04.
+// que hoy no se mide en ningun lado.
+//
+// IND-26: "Derechos de Petición" del Dash CX -- cuenta peticiones (el filtro
+// Tipo arranca en los tipos marcados como derecho de petición en el catálogo),
+// tarjetas, detalle mensual con % Resp. y Total, "Peticiones por mes" con la
+// línea de % respondidas, la matriz de motivos de Garantías y "Peticiones por
+// motivo" en barras horizontales. Un solo año a la vez.
 const { t, locale } = useI18n();
 const store = useStore();
 const indicadoresStore = useIndicadoresStore();
@@ -28,90 +47,69 @@ const datos = computed(() => indicadoresStore.getPqr);
 const cargando = computed(() => indicadoresStore.getUIFlags.isFetchingPqr);
 
 const ANIO_ACTUAL = new Date().getFullYear();
-const ANIOS = Array.from({ length: 5 }, (_, i) => ANIO_ACTUAL - i);
 const MESES = Array.from({ length: 12 }, (_, i) => i + 1);
 const ALTURA_GRAFICA = 240;
-const filtros = reactive({
-  anio: '',
-  mes: '',
-  tipo_id: '',
-  categoria_id: '',
-  motivo_pqr_id: '',
-  assignee_id: '',
-  resultado_id: '',
-});
+// clave de la barra "Sin motivo": se ve, pero no filtra
+const SIN_DATO = 'sin-dato';
 
-// Click-to-filter de las tablas (tipo/categoría/resultado/responsable): hundir
-// un valor filtra todo el tablero por él, igual que "producto" en Garantías.
-const seleccionarFiltro = (clave, valor) => {
-  if (!valor) return;
-  filtros[clave] = valor;
-};
+// D2: el alcance por defecto son los tipos marcados como derecho de petición
+// en el catálogo (no un nombre en código); "Todos" en Tipo muestra el resto.
+const tipoPorDefecto = computed(
+  () =>
+    (catalogos.value.tipos || []).find(tipo => tipo.derecho_peticion)?.id ?? ''
+);
+const filtrosIniciales = () => ({
+  anio: ANIO_ACTUAL,
+  mes: '',
+  motivo_pqr_id: '',
+  resultado_id: '',
+  tipo_id: tipoPorDefecto.value,
+  assignee_id: '',
+  categoria_id: '',
+});
+const filtros = reactive(filtrosIniciales());
+
+const etiquetaDeMes = periodo => etiquetaMes(periodo, locale.value);
+const etiquetaDeTrimestre = periodo => etiquetaTrimestre(periodo, locale.value);
+const formato = (valor, tipo) => formatearValor(valor, tipo, locale.value);
 
 const todos = () => ({ value: '', label: t('HELIC3_INDICADORES.FILTERS.ALL') });
-const anioOptions = computed(() => [
-  todos(),
-  ...ANIOS.map(anio => ({ value: anio, label: String(anio) })),
-]);
-
-// N4 (mismo ajuste que GarantiasTab.vue): nombres de mes, no 1-12.
-const monthFormatter = computed(
-  () =>
-    new Intl.DateTimeFormat((locale.value || 'es').replace('_', '-'), {
-      month: 'long',
-    })
+// Año sin "Todos", solo años con datos (los trae el servidor), como Garantías.
+const anioOptions = computed(() =>
+  (datos.value?.anios_disponibles || [ANIO_ACTUAL]).map(anio => ({
+    value: anio,
+    label: String(anio),
+  }))
 );
-const nombreDeMes = mes => {
-  const nombre = monthFormatter.value.format(new Date(2026, mes - 1, 1));
-  return nombre.charAt(0).toUpperCase() + nombre.slice(1);
-};
 const mesOptions = computed(() => [
   todos(),
-  ...MESES.map(mes => ({ value: mes, label: nombreDeMes(mes) })),
+  ...MESES.map(mes => ({ value: mes, label: nombreMes(mes, locale.value) })),
 ]);
-const tipoOptions = computed(() => [
-  todos(),
-  ...(catalogos.value.tipos || []).map(fila => ({
-    value: fila.id,
-    label: fila.nombre,
-  })),
-]);
-const motivoOptions = computed(() => [
-  todos(),
-  ...(catalogos.value.motivos_pqr || []).map(fila => ({
-    value: fila.id,
-    label: fila.nombre,
-  })),
-]);
+const opcionesDe = tipo =>
+  computed(() => [
+    todos(),
+    ...(catalogos.value[tipo] || []).map(fila => ({
+      value: fila.id,
+      label: fila.nombre,
+    })),
+  ]);
+const tipoOptions = opcionesDe('tipos');
+const motivoOptions = opcionesDe('motivos_pqr');
+// IND grupo B (espejo Dash CX): el filtro "respuesta" de Derechos de Petición es por el
+// RESULTADO de la petición (catálogo Resultado del CRM, administrable), no por respondida/pendiente.
+const resultadoOptions = opcionesDe('resultados');
 const responsableOptions = computed(() => [
   todos(),
   ...agentes.value.map(agente => ({ value: agente.id, label: agente.name })),
 ]);
-// IND grupo B (espejo Dash CX): el filtro "respuesta" de Derechos de Petición es por el
-// RESULTADO de la petición (catálogo Resultado del CRM, administrable), no por respondida/pendiente.
-const resultadoOptions = computed(() => [
-  todos(),
-  ...(catalogos.value.resultados || []).map(fila => ({
-    value: fila.id,
-    label: fila.nombre,
-  })),
-]);
 
-const selectFiltros = computed(() => [
-  {
-    clave: 'anio',
-    label: t('HELIC3_INDICADORES.FILTERS.YEAR'),
-    opciones: anioOptions.value,
-  },
+// Orden del Dash CX: Mes, Motivo y Respuesta primero; Año, Tipo y
+// Responsable después.
+const selectFiltrosPrincipales = computed(() => [
   {
     clave: 'mes',
     label: t('HELIC3_INDICADORES.FILTERS.MONTH'),
     opciones: mesOptions.value,
-  },
-  {
-    clave: 'tipo_id',
-    label: t('HELIC3_INDICADORES.FILTERS.TYPE'),
-    opciones: tipoOptions.value,
   },
   {
     clave: 'motivo_pqr_id',
@@ -119,14 +117,26 @@ const selectFiltros = computed(() => [
     opciones: motivoOptions.value,
   },
   {
-    clave: 'assignee_id',
-    label: t('HELIC3_INDICADORES.FILTERS.RESPONSIBLE'),
-    opciones: responsableOptions.value,
-  },
-  {
     clave: 'resultado_id',
     label: t('HELIC3_INDICADORES.FILTERS.RESPONSE'),
     opciones: resultadoOptions.value,
+  },
+]);
+const selectFiltrosSecundarios = computed(() => [
+  {
+    clave: 'anio',
+    label: t('HELIC3_INDICADORES.FILTERS.YEAR'),
+    opciones: anioOptions.value,
+  },
+  {
+    clave: 'tipo_id',
+    label: t('HELIC3_INDICADORES.FILTERS.TYPE'),
+    opciones: tipoOptions.value,
+  },
+  {
+    clave: 'assignee_id',
+    label: t('HELIC3_INDICADORES.FILTERS.RESPONSIBLE'),
+    opciones: responsableOptions.value,
   },
 ]);
 
@@ -163,39 +173,44 @@ const descargarCsv = async seccion => {
   }
 };
 
-// Detalle trimestral: trimestre abierto en el drill-down (declarado aquí para
-// que limpiarFiltros también lo cierre, igual que GarantiasTab).
+// Despliegues (declarados aquí para que limpiarFiltros también los cierre).
 const trimestreDetalleSeleccionado = ref(null);
+const trimestreMotivoSeleccionado = ref(null);
 
 const limpiarFiltros = () => {
-  Object.keys(filtros).forEach(clave => {
-    filtros[clave] = '';
-  });
+  Object.assign(filtros, filtrosIniciales());
   trimestreDetalleSeleccionado.value = null;
+  trimestreMotivoSeleccionado.value = null;
 };
 
-// Mismo ajuste de interactividad que GarantiasTab.vue (mockup v12): click en
-// un mes de "Detalle mensual" filtra el resto del tablero por ese periodo.
+// Como en el Dash CX, un clic sobre el valor ya filtrado quita ese filtro.
+const alternarFiltro = (clave, valor) => {
+  if (valor === null || valor === undefined) return;
+  filtros[clave] = String(filtros[clave]) === String(valor) ? '' : valor;
+};
+
+const periodoFiltrado = computed(() =>
+  filtros.mes ? `${filtros.anio}-${String(filtros.mes).padStart(2, '0')}` : null
+);
 const seleccionarPeriodo = periodo => {
+  if (periodo === periodoFiltrado.value) {
+    filtros.mes = '';
+    return;
+  }
   const [anio, mes] = periodo.split('-');
   filtros.anio = Number(anio);
   filtros.mes = Number(mes);
 };
 
-// Quitar el filtro de periodo sin tocar los demás (la flecha de "Detalle mensual").
-const limpiarPeriodo = () => {
-  filtros.anio = '';
-  filtros.mes = '';
+const cargarCatalogos = async () => {
+  try {
+    await store.dispatch('tickets/getCatalogos');
+  } catch (error) {
+    // los selectores quedan vacios; cargar() sigue sin depender de esto.
+  }
 };
 
-onMounted(() => {
-  store.dispatch('tickets/getCatalogos');
-  store.dispatch('agents/get');
-  cargar();
-});
-
-// pocas filas (GROUP BY): sin debounce ni paginacion en cliente, igual que
-// GarantiasTab.vue -- aqui no hay filtro de texto libre que lo justifique.
+// pocas filas (GROUP BY): sin debounce ni paginacion en cliente.
 watch(
   () => [
     filtros.anio,
@@ -209,179 +224,221 @@ watch(
   cargar
 );
 
+// El tipo por defecto sale del catálogo: se espera a tenerlo para la primera
+// consulta. Si cambia el filtro, la consulta la hace el watch.
+onMounted(async () => {
+  store.dispatch('agents/get');
+  await cargarCatalogos();
+  if (filtros.tipo_id === tipoPorDefecto.value) {
+    cargar();
+    return;
+  }
+  filtros.tipo_id = tipoPorDefecto.value;
+});
+
 const sinDatos = computed(
   () => !!datos.value && datos.value.kpis.radicadas === 0
 );
 
 const porcentaje = valor =>
-  valor === null || valor === undefined ? '—' : `${valor}%`;
+  valor === null || valor === undefined ? null : formato(valor, 'porcentaje');
 
-const kpiCards = computed(() => [
-  {
-    label: t('HELIC3_INDICADORES.PQR.KPI_FILED'),
-    valor: datos.value?.kpis.radicadas,
-    descripcion: t('HELIC3_INDICADORES.PQR.KPI_FILED_DESC'),
-    color: 'text-n-slate-12',
-  },
-  {
-    label: t('HELIC3_INDICADORES.PQR.KPI_RESPONDED'),
-    valor: datos.value?.kpis.respondidas,
-    descripcion: t('HELIC3_INDICADORES.PQR.KPI_RESPONDED_DESC'),
-    color: 'text-n-teal-11',
-  },
-  {
-    label: t('HELIC3_INDICADORES.PQR.KPI_PENDING'),
-    valor: datos.value?.kpis.pendientes,
-    descripcion: t('HELIC3_INDICADORES.PQR.KPI_PENDING_DESC'),
-    color: 'text-n-amber-11',
-  },
-  {
-    label: t('HELIC3_INDICADORES.PQR.KPI_RESPONSE_RATE'),
-    valor: porcentaje(datos.value?.kpis.pct_respondidas),
-    descripcion: t('HELIC3_INDICADORES.PQR.KPI_RESPONSE_RATE_DESC'),
-    color: 'text-n-slate-12',
-  },
-  {
-    label: t('HELIC3_INDICADORES.PQR.KPI_ON_TIME'),
-    valor: datos.value?.kpis.dentro_plazo,
-    descripcion: t('HELIC3_INDICADORES.PQR.KPI_ON_TIME_DESC'),
-    color: 'text-n-teal-11',
-  },
-  {
-    label: t('HELIC3_INDICADORES.PQR.KPI_OVERDUE'),
-    valor: datos.value?.kpis.vencidas_sin_responder,
-    descripcion: t('HELIC3_INDICADORES.PQR.KPI_OVERDUE_DESC'),
-    color: 'text-n-ruby-11',
-  },
-  {
-    label: t('HELIC3_INDICADORES.PQR.KPI_COMPLIANCE'),
-    valor: porcentaje(datos.value?.kpis.pct_cumplimiento),
-    descripcion: t('HELIC3_INDICADORES.PQR.KPI_COMPLIANCE_DESC'),
-    color: 'text-n-slate-12',
-  },
-]);
-
-const comoGrafica = filas => ({
-  categories: filas.map(fila => fila.periodo),
-  series: [
+// Orden del Dash CX: Total, Respondidas, Pendientes, % Respondidas. Las del
+// plazo legal (que el Dash CX no tiene) quedan en una segunda fila.
+const kpiCards = computed(() => {
+  const kpis = datos.value?.kpis;
+  return [
     {
-      id: 'cantidad',
-      label: t('HELIC3_INDICADORES.PQR.COUNT'),
-      color: 'rgb(var(--blue-9))',
-      data: filas.map(fila => fila.cantidad),
+      label: t('HELIC3_INDICADORES.PQR.KPI_TOTAL'),
+      valor: kpis && formato(kpis.radicadas),
+      descripcion: t('HELIC3_INDICADORES.PQR.KPI_TOTAL_DESC'),
+      color: 'blue',
     },
-  ],
-});
-const graficaMensual = computed(() => comoGrafica(datos.value?.mensual || []));
-
-// Motivo por trimestre con drill-down (misma mecánica que Garantías/
-// Devoluciones): matriz T1-T4 + gráfico de colores; al hundir un trimestre se
-// despliega por mes. La fuente es motivo_por_mes, que viaja completo del
-// backend (sin un fetch aparte por cada click).
-const trimestreMotivoSeleccionado = ref(null);
-const TRIMESTRES_NUMERO = { T1: 1, T2: 2, T3: 3, T4: 4 };
-const alternarTrimestreMotivo = trimestre => {
-  trimestreMotivoSeleccionado.value =
-    trimestreMotivoSeleccionado.value === trimestre ? null : trimestre;
-};
-const seriesMotivoTrimestre = computed(() =>
-  (datos.value?.motivo_por_trimestre || []).map(fila => ({
-    nombre: fila.motivo ?? t('HELIC3_INDICADORES.PQR.NO_MOTIVE'),
-    valores: [fila.t1, fila.t2, fila.t3, fila.t4],
-  }))
-);
-const trimestreDeMes = periodo =>
-  Math.floor((Number(periodo.split('-')[1]) - 1) / 3) + 1;
-const motivoPorMesPivot = computed(() => {
-  const trimestre = trimestreMotivoSeleccionado.value;
-  if (!trimestre) return { categorias: [], series: [] };
-  const sinDato = t('HELIC3_INDICADORES.PQR.NO_MOTIVE');
-  const delTrimestre = (datos.value?.motivo_por_mes || []).filter(
-    fila => TRIMESTRES_NUMERO[trimestre] === trimestreDeMes(fila.periodo)
-  );
-  const categorias = [
-    ...new Set(delTrimestre.map(fila => fila.periodo)),
-  ].sort();
-  const nombres = [
-    ...new Set(delTrimestre.map(fila => fila.motivo ?? sinDato)),
+    {
+      label: t('HELIC3_INDICADORES.PQR.KPI_RESPONDED'),
+      valor: kpis && formato(kpis.respondidas),
+      descripcion: t('HELIC3_INDICADORES.PQR.KPI_RESPONDED_DESC'),
+      color: 'teal',
+    },
+    {
+      label: t('HELIC3_INDICADORES.PQR.KPI_PENDING'),
+      valor: kpis && formato(kpis.pendientes),
+      descripcion: t('HELIC3_INDICADORES.PQR.KPI_PENDING_DESC'),
+      color: 'amber',
+    },
+    {
+      label: t('HELIC3_INDICADORES.PQR.KPI_RESPONSE_RATE'),
+      valor: porcentaje(kpis?.pct_respondidas),
+      descripcion: t('HELIC3_INDICADORES.PQR.KPI_RESPONSE_RATE_DESC'),
+      color: 'iris',
+    },
   ];
-  const series = nombres.map(nombre => ({
-    nombre,
-    valores: categorias.map(
-      periodo =>
-        delTrimestre.find(
-          fila =>
-            (fila.motivo ?? sinDato) === nombre && fila.periodo === periodo
-        )?.cantidad || 0
-    ),
-  }));
-  return { categorias, series };
+});
+const kpiCardsPlazo = computed(() => {
+  const kpis = datos.value?.kpis;
+  return [
+    {
+      label: t('HELIC3_INDICADORES.PQR.KPI_ON_TIME'),
+      valor: kpis && formato(kpis.dentro_plazo),
+      descripcion: t('HELIC3_INDICADORES.PQR.KPI_ON_TIME_DESC'),
+      color: 'teal',
+    },
+    {
+      label: t('HELIC3_INDICADORES.PQR.KPI_OVERDUE'),
+      valor: kpis && formato(kpis.vencidas_sin_responder),
+      descripcion: t('HELIC3_INDICADORES.PQR.KPI_OVERDUE_DESC'),
+      color: 'ruby',
+    },
+    {
+      label: t('HELIC3_INDICADORES.PQR.KPI_COMPLIANCE'),
+      valor: porcentaje(kpis?.pct_cumplimiento),
+      descripcion: t('HELIC3_INDICADORES.PQR.KPI_COMPLIANCE_DESC'),
+      color: 'slate',
+    },
+  ];
 });
 
-// Detalle trimestral con drill-down (misma mecánica que Garantías): al hundir un
-// trimestre se despliega por mes en una gráfica combo. Sin pedir nada al backend:
-// datos.mensual ya viaja completo; se filtra por el rango de meses del trimestre.
+// Detalle mensual y trimestral: Mes, Total, Respondidas, Pendientes, % Resp.
+// + Total. El % del Total es respondidas ÷ total del conjunto, con un
+// decimal (mismo redondeo que el servidor), así coincide con la tarjeta.
+const pctDe = (parte, total) =>
+  total ? Math.round((parte / total) * 1000) / 10 : 0;
+const columnasPeriodo = primera => [
+  { clave: 'periodo', etiqueta: primera },
+  {
+    clave: 'cantidad',
+    etiqueta: t('HELIC3_INDICADORES.PQR.TOTAL_COLUMN'),
+    numerica: true,
+    formato: 'numero',
+    clase: 'font-medium text-n-slate-12',
+  },
+  {
+    clave: 'respondidas',
+    etiqueta: t('HELIC3_INDICADORES.PQR.KPI_RESPONDED'),
+    numerica: true,
+    formato: 'numero',
+    clase: 'text-n-teal-11',
+  },
+  {
+    clave: 'pendientes',
+    etiqueta: t('HELIC3_INDICADORES.PQR.KPI_PENDING'),
+    numerica: true,
+    formato: 'numero',
+    clase: 'text-n-amber-11',
+  },
+  {
+    clave: 'pct_respondidas',
+    etiqueta: t('HELIC3_INDICADORES.PQR.RESPONSE_RATE_COLUMN'),
+    numerica: true,
+    formato: 'porcentaje',
+  },
+];
+const columnasMensual = computed(() =>
+  columnasPeriodo(t('HELIC3_INDICADORES.FILTERS.MONTH'))
+);
+const columnasTrimestral = computed(() =>
+  columnasPeriodo(t('HELIC3_INDICADORES.PQR.QUARTER_COLUMN'))
+);
+const sumar = (filas, campo) =>
+  filas.reduce((suma, fila) => suma + (fila[campo] || 0), 0);
+const totalPeriodo = filas => {
+  const cantidad = sumar(filas, 'cantidad');
+  const respondidas = sumar(filas, 'respondidas');
+  return {
+    periodo: t('HELIC3_INDICADORES.PQR.TOTAL_COLUMN'),
+    cantidad,
+    respondidas,
+    pendientes: sumar(filas, 'pendientes'),
+    pct_respondidas: pctDe(respondidas, cantidad),
+  };
+};
+const totalMensual = computed(() => totalPeriodo(datos.value?.mensual || []));
+const totalTrimestral = computed(() =>
+  totalPeriodo(datos.value?.trimestral || [])
+);
+
+// "Peticiones por mes": barras de peticiones y línea de % respondidas (eje
+// derecho hasta 100); clic en un mes lo filtra.
+const graficaDe = filas => ({
+  categories: filas.map(fila => fila.periodo),
+  categoryLabels: filas.map(fila => etiquetaDeMes(fila.periodo)),
+  barData: filas.map(fila => fila.cantidad),
+  lineData: filas.map(fila => fila.pct_respondidas),
+});
+const graficaMensual = computed(() => graficaDe(datos.value?.mensual || []));
+
+// Detalle trimestral con despliegue: al hundir un trimestre se ven sus meses
+// en la misma gráfica, sin pedir nada al backend.
 const seleccionarTrimestreDetalle = periodo => {
   trimestreDetalleSeleccionado.value =
     trimestreDetalleSeleccionado.value === periodo ? null : periodo;
-};
-const mesesDelTrimestre = periodo => {
-  const [anioTexto, trimestreTexto] = periodo.split('-T');
-  const trimestre = Number(trimestreTexto);
-  const primerMes = (trimestre - 1) * 3 + 1;
-  const ultimoMes = trimestre * 3;
-  return (datos.value?.mensual || []).filter(fila => {
-    const [anioFila, mesFila] = fila.periodo.split('-').map(Number);
-    return (
-      String(anioFila) === anioTexto &&
-      mesFila >= primerMes &&
-      mesFila <= ultimoMes
-    );
-  });
 };
 const filaTrimestreDetalle = computed(() =>
   (datos.value?.trimestral || []).find(
     fila => fila.periodo === trimestreDetalleSeleccionado.value
   )
 );
-const mesesTrimestreDetalle = computed(() =>
+const graficaTrimestreDetalle = computed(() => {
+  const periodo = trimestreDetalleSeleccionado.value;
+  if (!periodo) return graficaDe([]);
+  const trimestre = Number(periodo.split('-T')[1]);
+  return graficaDe(
+    (datos.value?.mensual || []).filter(
+      fila => trimestreDeMes(fila.periodo) === trimestre
+    )
+  );
+});
+const tituloTrimestreDetalle = computed(() =>
   trimestreDetalleSeleccionado.value
-    ? mesesDelTrimestre(trimestreDetalleSeleccionado.value)
-    : []
-);
-const categoriasTrimestreDetalle = computed(() =>
-  mesesTrimestreDetalle.value.map(fila => fila.periodo)
-);
-const cantidadTrimestreDetalle = computed(() =>
-  mesesTrimestreDetalle.value.map(fila => fila.cantidad)
-);
-// La línea del combo es "% respondidas" por mes (PQR no tiene "solucionadas").
-// Un decimal, igual que GarantiasTab y que el backend (porcentaje .round(1)).
-const pctRespondidasTrimestreDetalle = computed(() =>
-  mesesTrimestreDetalle.value.map(fila =>
-    fila.cantidad
-      ? Math.round((fila.respondidas / fila.cantidad) * 1000) / 10
-      : 0
-  )
+    ? t('HELIC3_INDICADORES.PQR.QUARTER_DETAIL_TITLE', {
+        trimestre: etiquetaDeTrimestre(trimestreDetalleSeleccionado.value),
+      })
+    : ''
 );
 
-// Espejo Dash CX "peticiones por motivo": una barra por motivo (categorias = etiqueta, no periodo).
-const graficaPorMotivo = computed(() => {
-  const filas = datos.value?.por_motivo || [];
-  return {
-    categories: filas.map(
-      fila => fila.etiqueta || t('HELIC3_INDICADORES.PQR.NO_MOTIVE')
-    ),
-    series: [
-      {
-        id: 'cantidad',
-        label: t('HELIC3_INDICADORES.PQR.COUNT'),
-        color: 'rgb(var(--blue-9))',
-        data: filas.map(fila => fila.cantidad),
-      },
-    ],
-  };
-});
+// "Motivo por mes": la matriz de Garantías (IND-25). Sin trimestre abierto,
+// clic en la gráfica abre el trimestre; con él abierto, filtra el motivo.
+const idDeMotivo = nombre =>
+  (catalogos.value.motivos_pqr || []).find(fila => fila.nombre === nombre)
+    ?.id ?? null;
+const matrizMotivo = computed(() =>
+  armarMatriz({
+    filasTrimestre: datos.value?.motivo_por_trimestre || [],
+    filasMes: datos.value?.motivo_por_mes || [],
+    campo: 'motivo',
+    seleccionado: trimestreMotivoSeleccionado.value,
+    etiquetaSinDato: t('HELIC3_INDICADORES.PQR.NO_MOTIVE'),
+    etiquetaColumna: t('HELIC3_INDICADORES.PQR.MOTIVE_COLUMN'),
+    etiquetaTotal: t('HELIC3_INDICADORES.PQR.TOTAL_COLUMN'),
+    etiquetarMes: etiquetaDeMes,
+    etiquetarTrimestre: etiquetaDeTrimestre,
+    idDe: idDeMotivo,
+  })
+);
+const alternarTrimestreMotivo = trimestre => {
+  trimestreMotivoSeleccionado.value =
+    trimestreMotivoSeleccionado.value === trimestre ? null : trimestre;
+};
+const clicGraficaMotivo = (categoria, serie) => {
+  if (!trimestreMotivoSeleccionado.value) {
+    alternarTrimestreMotivo(categoria);
+    return;
+  }
+  const fila = matrizMotivo.value.filas.find(item => item.nombre === serie);
+  if (fila) alternarFiltro('motivo_pqr_id', fila.valor);
+};
+
+// "Peticiones por motivo": barras horizontales; clic filtra el motivo.
+const barrasMotivo = computed(() =>
+  (datos.value?.por_motivo || []).map(fila => ({
+    clave: fila.valor ?? SIN_DATO,
+    etiqueta: fila.etiqueta ?? t('HELIC3_INDICADORES.PQR.NO_MOTIVE'),
+    valor: fila.cantidad,
+  }))
+);
+const clicBarraMotivo = clave => {
+  if (clave !== SIN_DATO) alternarFiltro('motivo_pqr_id', clave);
+};
 
 // Sin catalogo asociado (tipo/responsable), etiqueta es nil -- el frontend
 // decide como traducirlo (mismo patron de GarantiasTab.vue, N3 de PR #113).
@@ -404,9 +461,9 @@ const etiquetaDe = (seccionTitulo, etiqueta) => {
   <div class="flex flex-col gap-6">
     <!-- Filtros -->
     <div class="p-4 rounded-xl outline outline-1 outline-n-weak bg-n-solid-1">
-      <div class="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-5">
+      <div class="grid grid-cols-1 gap-3 md:grid-cols-3">
         <div
-          v-for="filtro in selectFiltros"
+          v-for="filtro in selectFiltrosPrincipales"
           :key="filtro.clave"
           class="min-w-0 space-y-1.5"
         >
@@ -420,7 +477,21 @@ const etiquetaDe = (seccionTitulo, etiqueta) => {
           />
         </div>
       </div>
-      <div class="flex justify-end mt-3">
+      <div class="grid gap-3 mt-3 md:grid-cols-[1fr_1fr_1fr_auto] md:items-end">
+        <div
+          v-for="filtro in selectFiltrosSecundarios"
+          :key="filtro.clave"
+          class="min-w-0 space-y-1.5"
+        >
+          <label class="block text-xs font-medium text-n-slate-11">
+            {{ filtro.label }}
+          </label>
+          <Select
+            v-model="filtros[filtro.clave]"
+            :options="filtro.opciones"
+            :aria-label="filtro.label"
+          />
+        </div>
         <Button
           :label="t('HELIC3_INDICADORES.FILTERS.CLEAR')"
           icon="i-lucide-rotate-ccw"
@@ -456,145 +527,103 @@ const etiquetaDe = (seccionTitulo, etiqueta) => {
       </p>
 
       <template v-else>
-        <!-- Tarjetas KPI: cada métrica en su propia card con separación, como el Dash CX -->
-        <div class="grid grid-cols-2 gap-3 md:grid-cols-4">
-          <div
-            v-for="tarjeta in kpiCards"
-            :key="tarjeta.label"
-            class="p-4 min-w-0 rounded-xl outline outline-1 outline-n-weak bg-n-solid-1"
-          >
-            <p class="text-sm text-n-slate-11">{{ tarjeta.label }}</p>
-            <p
-              class="mt-2 text-2xl font-semibold tabular-nums"
-              :class="tarjeta.color"
-            >
-              {{ tarjeta.valor }}
-            </p>
-            <p class="mt-1 text-xs text-n-slate-11">
-              {{ tarjeta.descripcion }}
-            </p>
+        <!-- Tarjetas en el orden del Dash CX; el plazo legal en una segunda fila -->
+        <div class="flex flex-col gap-3">
+          <div class="grid grid-cols-2 gap-3 md:grid-cols-4">
+            <KpiCard
+              v-for="tarjeta in kpiCards"
+              :key="tarjeta.label"
+              v-bind="tarjeta"
+            />
           </div>
-        </div>
-
-        <!-- Detalle mensual: tabla + grafica -->
-        <div class="grid grid-cols-1 gap-3 xl:grid-cols-[1.7fr_1fr]">
-          <div
-            class="p-4 rounded-xl outline outline-1 outline-n-weak bg-n-solid-1 overflow-x-auto"
+          <p
+            class="text-xs font-semibold tracking-wide uppercase text-n-slate-11"
           >
-            <div class="flex items-start justify-between">
-              <div>
-                <p class="font-semibold text-n-slate-12">
-                  {{ t('HELIC3_INDICADORES.PQR.MONTHLY') }}
-                </p>
-                <p class="mt-1 mb-3 text-xs text-n-slate-11">
-                  {{ t('HELIC3_INDICADORES.PQR.MONTHLY_SUBTITLE') }}
-                </p>
-              </div>
-              <div class="flex items-center gap-1">
-                <Button
-                  v-if="filtros.anio || filtros.mes"
-                  icon="i-lucide-arrow-left"
-                  :label="t('HELIC3_INDICADORES.FILTERS.REMOVE')"
-                  variant="ghost"
-                  color="slate"
-                  size="xs"
-                  @click="limpiarPeriodo"
-                />
-                <Button
-                  icon="i-lucide-download"
-                  variant="ghost"
-                  color="slate"
-                  size="xs"
-                  :is-loading="descargando.mensual"
-                  :title="t('HELIC3_INDICADORES.DOWNLOAD')"
-                  @click="descargarCsv('mensual')"
-                />
-              </div>
-            </div>
-            <table class="w-full min-w-[28rem] text-sm">
-              <thead class="text-xs text-n-slate-11">
-                <tr>
-                  <th class="px-3 py-2 text-left font-medium">
-                    {{ t('HELIC3_INDICADORES.FILTERS.MONTH') }}
-                  </th>
-                  <th class="px-3 py-2 text-right font-medium">
-                    {{ t('HELIC3_INDICADORES.PQR.COUNT') }}
-                  </th>
-                  <th class="px-3 py-2 text-right font-medium">
-                    {{ t('HELIC3_INDICADORES.PQR.KPI_RESPONDED') }}
-                  </th>
-                  <th class="px-3 py-2 text-right font-medium">
-                    {{ t('HELIC3_INDICADORES.PQR.KPI_PENDING') }}
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr
-                  v-for="fila in datos.mensual"
-                  :key="fila.periodo"
-                  class="border-t border-n-weak"
-                >
-                  <td class="px-3 py-2">
-                    <button
-                      type="button"
-                      class="hover:text-n-brand"
-                      :class="
-                        filtros.anio == fila.periodo.split('-')[0] &&
-                        filtros.mes == fila.periodo.split('-')[1]
-                          ? 'text-n-brand font-medium'
-                          : 'text-n-slate-11'
-                      "
-                      @click="seleccionarPeriodo(fila.periodo)"
-                    >
-                      {{ fila.periodo }}
-                    </button>
-                  </td>
-                  <td
-                    class="px-3 py-2 text-right font-medium tabular-nums text-n-slate-12"
-                  >
-                    {{ fila.cantidad }}
-                  </td>
-                  <td class="px-3 py-2 text-right tabular-nums text-n-teal-11">
-                    {{ fila.respondidas }}
-                  </td>
-                  <td class="px-3 py-2 text-right tabular-nums text-n-amber-11">
-                    {{ fila.pendientes }}
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-          <div
-            class="p-4 rounded-xl outline outline-1 outline-n-weak bg-n-solid-1"
-          >
-            <p class="font-semibold text-n-slate-12">
-              {{ t('HELIC3_INDICADORES.PQR.MONTHLY_CHART') }}
-            </p>
-            <p class="mt-1 mb-2 text-xs text-n-slate-11">
-              {{ t('HELIC3_INDICADORES.PQR.MONTHLY_SUBTITLE') }}
-            </p>
-            <BarChart
-              v-if="datos.mensual.length"
-              :data="graficaMensual"
-              :height="ALTURA_GRAFICA"
-              :aria-label="t('HELIC3_INDICADORES.PQR.MONTHLY_CHART')"
+            {{ t('HELIC3_INDICADORES.PQR.LEGAL_TERM') }}
+          </p>
+          <div class="grid grid-cols-1 gap-3 md:grid-cols-3">
+            <KpiCard
+              v-for="tarjeta in kpiCardsPlazo"
+              :key="tarjeta.label"
+              v-bind="tarjeta"
             />
           </div>
         </div>
 
-        <!-- Detalle trimestral -->
-        <div
-          class="p-4 rounded-xl outline outline-1 outline-n-weak bg-n-solid-1 overflow-x-auto"
+        <!-- Detalle mensual + "Peticiones por mes" -->
+        <div class="grid grid-cols-1 gap-3 xl:grid-cols-[1.4fr_1fr]">
+          <BloqueIndicador
+            :titulo="t('HELIC3_INDICADORES.PQR.MONTHLY')"
+            :subtitulo="t('HELIC3_INDICADORES.PQR.MONTHLY_SUBTITLE')"
+          >
+            <template #acciones>
+              <Button
+                v-if="filtros.mes"
+                icon="i-lucide-arrow-left"
+                :label="t('HELIC3_INDICADORES.FILTERS.REMOVE')"
+                variant="ghost"
+                color="slate"
+                size="xs"
+                @click="filtros.mes = ''"
+              />
+              <Button
+                icon="i-lucide-download"
+                variant="ghost"
+                color="slate"
+                size="xs"
+                :is-loading="descargando.mensual"
+                :title="t('HELIC3_INDICADORES.DOWNLOAD')"
+                @click="descargarCsv('mensual')"
+              />
+            </template>
+            <TablaIndicador
+              :columnas="columnasMensual"
+              :filas="datos.mensual"
+              :total="totalMensual"
+              clave-fila="periodo"
+            >
+              <template #celda-periodo="{ fila }">
+                <button
+                  type="button"
+                  class="hover:text-n-brand"
+                  :class="
+                    periodoFiltrado === fila.periodo
+                      ? 'text-n-brand font-medium'
+                      : 'text-n-slate-11'
+                  "
+                  @click="seleccionarPeriodo(fila.periodo)"
+                >
+                  {{ etiquetaDeMes(fila.periodo) }}
+                </button>
+              </template>
+            </TablaIndicador>
+          </BloqueIndicador>
+          <BloqueIndicador
+            :titulo="t('HELIC3_INDICADORES.PQR.MONTHLY_CHART')"
+            :subtitulo="t('HELIC3_INDICADORES.PQR.MONTHLY_CHART_SUBTITLE')"
+          >
+            <ComboBarLineChart
+              v-if="datos.mensual.length"
+              v-bind="graficaMensual"
+              :bar-label="t('HELIC3_INDICADORES.PQR.COUNT')"
+              :bar-axis-title="t('HELIC3_INDICADORES.PQR.AXIS_COUNT')"
+              :line-label="t('HELIC3_INDICADORES.PQR.RESPONDED_RATE')"
+              :line-axis-title="t('HELIC3_INDICADORES.PQR.AXIS_RESPONDED')"
+              :line-max="100"
+              :selected-category="periodoFiltrado"
+              :height="ALTURA_GRAFICA"
+              :aria-label="t('HELIC3_INDICADORES.PQR.MONTHLY_CHART')"
+              @select-category="seleccionarPeriodo"
+            />
+          </BloqueIndicador>
+        </div>
+
+        <!-- Detalle trimestral (el CRM lo tiene y el Dash CX no: se queda) -->
+        <BloqueIndicador
+          :titulo="t('HELIC3_INDICADORES.PQR.QUARTERLY')"
+          :subtitulo="t('HELIC3_INDICADORES.PQR.QUARTERLY_SUBTITLE')"
         >
-          <div class="flex items-start justify-between">
-            <div>
-              <p class="font-semibold text-n-slate-12">
-                {{ t('HELIC3_INDICADORES.PQR.QUARTERLY') }}
-              </p>
-              <p class="mt-1 mb-3 text-xs text-n-slate-11">
-                {{ t('HELIC3_INDICADORES.PQR.QUARTERLY_SUBTITLE') }}
-              </p>
-            </div>
+          <template #acciones>
             <Button
               icon="i-lucide-download"
               variant="ghost"
@@ -604,73 +633,36 @@ const etiquetaDe = (seccionTitulo, etiqueta) => {
               :title="t('HELIC3_INDICADORES.DOWNLOAD')"
               @click="descargarCsv('trimestral')"
             />
-          </div>
-          <table class="w-full min-w-[28rem] text-sm">
-            <thead class="text-xs text-n-slate-11">
-              <tr>
-                <th class="px-3 py-2 text-left font-medium">
-                  {{ t('HELIC3_INDICADORES.PQR.QUARTER_COLUMN') }}
-                </th>
-                <th class="px-3 py-2 text-right font-medium">
-                  {{ t('HELIC3_INDICADORES.PQR.COUNT') }}
-                </th>
-                <th class="px-3 py-2 text-right font-medium">
-                  {{ t('HELIC3_INDICADORES.PQR.KPI_RESPONDED') }}
-                </th>
-                <th class="px-3 py-2 text-right font-medium">
-                  {{ t('HELIC3_INDICADORES.PQR.KPI_PENDING') }}
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr
-                v-for="fila in datos.trimestral"
-                :key="fila.periodo"
-                class="border-t border-n-weak"
+          </template>
+          <TablaIndicador
+            :columnas="columnasTrimestral"
+            :filas="datos.trimestral"
+            :total="totalTrimestral"
+            clave-fila="periodo"
+          >
+            <template #celda-periodo="{ fila }">
+              <button
+                type="button"
+                class="hover:text-n-brand"
+                :class="
+                  trimestreDetalleSeleccionado === fila.periodo
+                    ? 'text-n-brand font-medium'
+                    : 'text-n-slate-11'
+                "
+                @click="seleccionarTrimestreDetalle(fila.periodo)"
               >
-                <td class="px-3 py-2">
-                  <button
-                    type="button"
-                    class="hover:text-n-brand"
-                    :class="
-                      trimestreDetalleSeleccionado === fila.periodo
-                        ? 'text-n-brand font-medium'
-                        : 'text-n-slate-11'
-                    "
-                    @click="seleccionarTrimestreDetalle(fila.periodo)"
-                  >
-                    {{ fila.periodo }}
-                  </button>
-                </td>
-                <td
-                  class="px-3 py-2 text-right font-medium tabular-nums text-n-slate-12"
-                >
-                  {{ fila.cantidad }}
-                </td>
-                <td class="px-3 py-2 text-right tabular-nums text-n-teal-11">
-                  {{ fila.respondidas }}
-                </td>
-                <td class="px-3 py-2 text-right tabular-nums text-n-amber-11">
-                  {{ fila.pendientes }}
-                </td>
-              </tr>
-            </tbody>
-          </table>
+                {{ etiquetaDeTrimestre(fila.periodo) }}
+              </button>
+            </template>
+          </TablaIndicador>
 
-          <!-- Detalle del trimestre elegido: info + gráfica de sus meses. Se
-          calcula en el cliente (datos.mensual ya está en memoria), igual que
-          GarantiasTab. -->
           <div
             v-if="trimestreDetalleSeleccionado && filaTrimestreDetalle"
             class="p-4 mt-4 rounded-xl bg-n-solid-2"
           >
             <div class="flex items-start justify-between gap-3">
               <p class="text-sm font-medium text-n-slate-12">
-                {{
-                  t('HELIC3_INDICADORES.PQR.QUARTER_DETAIL_TITLE', {
-                    trimestre: trimestreDetalleSeleccionado,
-                  })
-                }}
+                {{ tituloTrimestreDetalle }}
               </p>
               <Button
                 icon="i-lucide-x"
@@ -680,58 +672,47 @@ const etiquetaDe = (seccionTitulo, etiqueta) => {
                 @click="trimestreDetalleSeleccionado = null"
               />
             </div>
-            <div class="flex flex-wrap gap-6 mt-2 text-xs text-n-slate-11">
-              <span>
-                {{ t('HELIC3_INDICADORES.PQR.COUNT') }}:
-                <strong class="text-n-slate-12">{{
-                  filaTrimestreDetalle.cantidad
-                }}</strong>
-              </span>
-              <span>
-                {{ t('HELIC3_INDICADORES.PQR.KPI_RESPONDED') }}:
-                <strong class="text-n-teal-11">{{
-                  filaTrimestreDetalle.respondidas
-                }}</strong>
-              </span>
-              <span>
-                {{ t('HELIC3_INDICADORES.PQR.KPI_PENDING') }}:
-                <strong class="text-n-amber-11">{{
-                  filaTrimestreDetalle.pendientes
-                }}</strong>
-              </span>
-            </div>
             <ComboBarLineChart
-              v-if="mesesTrimestreDetalle.length"
+              v-if="graficaTrimestreDetalle.categories.length"
               class="mt-4"
-              :categories="categoriasTrimestreDetalle"
-              :bar-data="cantidadTrimestreDetalle"
+              v-bind="graficaTrimestreDetalle"
               :bar-label="t('HELIC3_INDICADORES.PQR.COUNT')"
-              :line-data="pctRespondidasTrimestreDetalle"
+              :bar-axis-title="t('HELIC3_INDICADORES.PQR.AXIS_COUNT')"
               :line-label="t('HELIC3_INDICADORES.PQR.RESPONDED_RATE')"
+              :line-axis-title="t('HELIC3_INDICADORES.PQR.AXIS_RESPONDED')"
+              :line-max="100"
+              :selected-category="periodoFiltrado"
               :height="180"
-              :aria-label="
-                t('HELIC3_INDICADORES.PQR.QUARTER_DETAIL_TITLE', {
-                  trimestre: trimestreDetalleSeleccionado,
-                })
-              "
+              :aria-label="tituloTrimestreDetalle"
+              @select-category="seleccionarPeriodo"
             />
           </div>
-        </div>
+        </BloqueIndicador>
 
-        <!-- Motivo por trimestre: matriz T1-T4 + gráfica de colores; al hundir
-        un trimestre se despliega por mes (como Garantías/Devoluciones). -->
-        <div
-          class="p-4 rounded-xl outline outline-1 outline-n-weak bg-n-solid-1"
+        <!-- "Motivo por mes": matriz por trimestre con despliegue (IND-25) -->
+        <BloqueIndicador
+          :titulo="t('HELIC3_INDICADORES.PQR.MOTIVE_QUARTER')"
+          :subtitulo="t('HELIC3_INDICADORES.PQR.MOTIVE_QUARTER_SUBTITLE')"
         >
-          <div class="flex items-start justify-between gap-3">
-            <div>
-              <p class="font-semibold text-n-slate-12">
-                {{ t('HELIC3_INDICADORES.PQR.MOTIVE_QUARTER') }}
-              </p>
-              <p class="mt-1 text-xs text-n-slate-11">
-                {{ t('HELIC3_INDICADORES.PQR.MOTIVE_QUARTER_SUBTITLE') }}
-              </p>
-            </div>
+          <template #acciones>
+            <Button
+              v-if="trimestreMotivoSeleccionado"
+              icon="i-lucide-arrow-left"
+              :label="t('HELIC3_INDICADORES.PQR.BACK_TO_QUARTERS')"
+              variant="ghost"
+              color="slate"
+              size="xs"
+              @click="alternarTrimestreMotivo(trimestreMotivoSeleccionado)"
+            />
+            <Button
+              v-if="filtros.motivo_pqr_id"
+              icon="i-lucide-x"
+              :label="t('HELIC3_INDICADORES.FILTERS.REMOVE')"
+              variant="ghost"
+              color="slate"
+              size="xs"
+              @click="filtros.motivo_pqr_id = ''"
+            />
             <Button
               icon="i-lucide-download"
               variant="ghost"
@@ -741,154 +722,75 @@ const etiquetaDe = (seccionTitulo, etiqueta) => {
               :title="t('HELIC3_INDICADORES.DOWNLOAD')"
               @click="descargarCsv('motivo_por_trimestre')"
             />
-          </div>
-          <div class="grid grid-cols-1 gap-3 mt-3 xl:grid-cols-[1.4fr_1fr]">
-            <div class="overflow-x-auto">
-              <table class="w-full min-w-[28rem] text-sm">
-                <thead class="text-xs text-n-slate-11">
-                  <tr>
-                    <th class="px-3 py-2 text-left font-medium">
-                      {{ t('HELIC3_INDICADORES.PQR.MOTIVE_COLUMN') }}
-                    </th>
-                    <template v-if="!trimestreMotivoSeleccionado">
-                      <th
-                        v-for="columna in ['T1', 'T2', 'T3', 'T4']"
-                        :key="columna"
-                        class="px-3 py-2 text-right font-medium"
-                      >
-                        {{ columna }}
-                      </th>
-                      <th class="px-3 py-2 text-right font-medium">
-                        {{ t('HELIC3_INDICADORES.PQR.TOTAL_COLUMN') }}
-                      </th>
-                    </template>
-                    <th
-                      v-for="periodo in trimestreMotivoSeleccionado
-                        ? motivoPorMesPivot.categorias
-                        : []"
-                      :key="periodo"
-                      class="px-3 py-2 text-right font-medium"
-                    >
-                      {{ periodo }}
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <template v-if="!trimestreMotivoSeleccionado">
-                    <tr
-                      v-for="fila in datos.motivo_por_trimestre"
-                      :key="fila.motivo ?? 'sin-dato'"
-                      class="border-t border-n-weak"
-                    >
-                      <td class="px-3 py-2 text-n-slate-11">
-                        {{
-                          fila.motivo ?? t('HELIC3_INDICADORES.PQR.NO_MOTIVE')
-                        }}
-                      </td>
-                      <td
-                        class="px-3 py-2 text-right tabular-nums text-n-slate-11"
-                      >
-                        {{ fila.t1 }}
-                      </td>
-                      <td
-                        class="px-3 py-2 text-right tabular-nums text-n-slate-11"
-                      >
-                        {{ fila.t2 }}
-                      </td>
-                      <td
-                        class="px-3 py-2 text-right tabular-nums text-n-slate-11"
-                      >
-                        {{ fila.t3 }}
-                      </td>
-                      <td
-                        class="px-3 py-2 text-right tabular-nums text-n-slate-11"
-                      >
-                        {{ fila.t4 }}
-                      </td>
-                      <td
-                        class="px-3 py-2 text-right font-medium tabular-nums text-n-slate-12"
-                      >
-                        {{ fila.total }}
-                      </td>
-                    </tr>
-                  </template>
-                  <template v-else>
-                    <tr
-                      v-for="serie in motivoPorMesPivot.series"
-                      :key="serie.nombre"
-                      class="border-t border-n-weak"
-                    >
-                      <td class="px-3 py-2 text-n-slate-11">
-                        {{ serie.nombre }}
-                      </td>
-                      <td
-                        v-for="(valor, indice) in serie.valores"
-                        :key="indice"
-                        class="px-3 py-2 text-right tabular-nums text-n-slate-11"
-                      >
-                        {{ valor }}
-                      </td>
-                    </tr>
-                  </template>
-                </tbody>
-              </table>
-            </div>
-            <div>
-              <Button
-                v-if="trimestreMotivoSeleccionado"
-                variant="faded"
-                color="slate"
-                size="xs"
-                icon="i-lucide-arrow-left"
-                :label="t('HELIC3_INDICADORES.PQR.BACK_TO_QUARTERS')"
-                class="mb-2"
-                @click="alternarTrimestreMotivo(trimestreMotivoSeleccionado)"
-              />
+          </template>
+          <div class="grid grid-cols-1 gap-3 xl:grid-cols-[1.4fr_1fr]">
+            <TablaIndicador
+              :columnas="matrizMotivo.columnas"
+              :filas="matrizMotivo.filas"
+              :total="matrizMotivo.total"
+              clave-fila="nombre"
+            >
+              <template
+                v-for="categoria in trimestreMotivoSeleccionado
+                  ? []
+                  : matrizMotivo.categorias"
+                :key="categoria"
+                #[`encabezado-${categoria}`]="{ columna }"
+              >
+                <button
+                  type="button"
+                  class="inline-flex items-center gap-1 hover:text-n-brand"
+                  data-testid="abrir-trimestre"
+                  @click="alternarTrimestreMotivo(categoria)"
+                >
+                  {{ columna.etiqueta }}
+                  <span class="i-lucide-chevron-down size-3" />
+                </button>
+              </template>
+            </TablaIndicador>
+            <div class="min-w-0">
               <MultiSeriesBarChart
-                :categories="
-                  trimestreMotivoSeleccionado
-                    ? motivoPorMesPivot.categorias
-                    : ['T1', 'T2', 'T3', 'T4']
-                "
-                :series="
-                  trimestreMotivoSeleccionado
-                    ? motivoPorMesPivot.series
-                    : seriesMotivoTrimestre
-                "
+                :categories="matrizMotivo.categorias"
+                :category-labels="matrizMotivo.etiquetasCategoria"
+                :series="matrizMotivo.series"
                 :selected-category="trimestreMotivoSeleccionado"
                 :aria-label="t('HELIC3_INDICADORES.PQR.MOTIVE_QUARTER')"
-                @select-category="
-                  categoria =>
-                    !trimestreMotivoSeleccionado &&
-                    alternarTrimestreMotivo(categoria)
-                "
+                @select-category="clicGraficaMotivo"
               />
             </div>
           </div>
-        </div>
+        </BloqueIndicador>
 
-        <!-- Peticiones por motivo (espejo Dash CX): gráfica de barras por motivo -->
-        <div
-          class="p-4 rounded-xl outline outline-1 outline-n-weak bg-n-solid-1"
+        <!-- "Peticiones por motivo": barras horizontales -->
+        <BloqueIndicador
+          :titulo="t('HELIC3_INDICADORES.PQR.MOTIVE_CHART')"
+          :subtitulo="t('HELIC3_INDICADORES.PQR.MOTIVE_SUBTITLE')"
         >
-          <p class="font-semibold text-n-slate-12">
-            {{ t('HELIC3_INDICADORES.PQR.MOTIVE_CHART') }}
-          </p>
-          <p class="mt-1 mb-2 text-xs text-n-slate-11">
-            {{ t('HELIC3_INDICADORES.PQR.MOTIVE_SUBTITLE') }}
-          </p>
-          <BarChart
-            v-if="datos.por_motivo && datos.por_motivo.length"
-            :data="graficaPorMotivo"
-            :height="ALTURA_GRAFICA"
+          <template #acciones>
+            <Button
+              icon="i-lucide-download"
+              variant="ghost"
+              color="slate"
+              size="xs"
+              :is-loading="descargando.por_motivo"
+              :title="t('HELIC3_INDICADORES.DOWNLOAD')"
+              @click="descargarCsv('por_motivo')"
+            />
+          </template>
+          <HorizontalBarChart
+            v-if="barrasMotivo.length"
+            :items="barrasMotivo"
+            :value-label="t('HELIC3_INDICADORES.PQR.COUNT')"
+            :selected="filtros.motivo_pqr_id || null"
             :aria-label="t('HELIC3_INDICADORES.PQR.MOTIVE_CHART')"
+            @select="clicBarraMotivo"
           />
           <p v-else class="py-8 text-sm text-center text-n-slate-11">
             {{ t('HELIC3_INDICADORES.EMPTY') }}
           </p>
-        </div>
+        </BloqueIndicador>
 
-        <!-- Desgloses -->
+        <!-- Desgloses del CRM (el Dash CX no los tiene: se quedan) -->
         <div class="grid grid-cols-1 gap-3 lg:grid-cols-2">
           <table
             v-for="seccion in [
@@ -959,11 +861,11 @@ const etiquetaDe = (seccionTitulo, etiqueta) => {
                     type="button"
                     class="text-start hover:text-n-blue-11"
                     :class="
-                      filtros[seccion.filtro] === fila.valor
+                      String(filtros[seccion.filtro]) === String(fila.valor)
                         ? 'text-n-blue-11 font-medium'
                         : ''
                     "
-                    @click="seleccionarFiltro(seccion.filtro, fila.valor)"
+                    @click="alternarFiltro(seccion.filtro, fila.valor)"
                   >
                     {{ etiquetaDe(seccion.titulo, fila.etiqueta) }}
                   </button>

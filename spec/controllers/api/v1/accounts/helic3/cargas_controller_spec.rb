@@ -86,6 +86,83 @@ RSpec.describe 'Helic3 Cargas (IND-03, parcial)', type: :request do
     end
   end
 
+  # IND-20: .xlsx, .csv y .txt, como el Dash CX.
+  describe 'formatos y validacion previa (IND-20)' do
+    let(:encabezado) { "Nro documento\tDesc. C.O.\tFecha\tValor subtotal\n" }
+
+    def archivo(contenido, nombre)
+      Rack::Test::UploadedFile.new(StringIO.new(contenido), 'application/octet-stream', original_filename: nombre)
+    end
+
+    def post_a(ruta, usuario, params)
+      post "/api/v1/accounts/#{account.id}/helic3/#{ruta}", params: params, headers: usuario.create_new_auth_token
+    end
+
+    it 'un .xlsx se convierte una sola vez y la carga guarda ese CSV' do
+      allow(Helic3::Formatos::Conversor).to receive(:a_csv).and_return("#{encabezado}FV-001\tOM CALI SUR\t2026-12-10\t1234567,89\n")
+      admin
+
+      perform_enqueued_jobs do
+        post_a('cargas', admin, tipo: 'facturas', modo: 'sobrescribir', archivo: archivo('xlsx-bytes', 'Facturas.xlsx'))
+      end
+
+      carga = Helic3::Carga.find(response.parsed_body['id'])
+      expect(carga).to have_attributes(nombre_archivo: 'Facturas.xlsx', estado: 'completado', filas_insertadas: 1)
+      expect(carga.archivo.filename.to_s).to eq('Facturas.csv')
+      expect(Helic3::Formatos::Conversor).to have_received(:a_csv).once
+    end
+
+    it 'acepta un .txt separado por tabulador' do
+      post_a('cargas', admin, tipo: 'facturas', modo: 'anexar', archivo: archivo("#{encabezado}FV-1\tA\t2026-01-01\t1\n", 'f.txt'))
+
+      expect(response).to have_http_status(:success)
+    end
+
+    it 'rechaza otra extension' do
+      post_a('cargas', admin, tipo: 'facturas', modo: 'anexar', archivo: archivo(encabezado, 'f.pdf'))
+
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(response.parsed_body['error']).to include('.xlsx')
+    end
+
+    it 'un .xlsx que LibreOffice no puede abrir da 422, no 500' do
+      allow(Helic3::Formatos::Conversor).to receive(:a_csv).and_raise(Helic3::Formatos::Conversor::Error)
+
+      post_a('cargas/validar', admin, tipo: 'facturas', archivo: archivo('x', 'f.xlsx'))
+
+      expect(response).to have_http_status(:unprocessable_entity)
+    end
+
+    it 'validar devuelve registros y columnas sin crear ninguna carga' do
+      post_a('cargas/validar', admin, tipo: 'facturas', archivo: archivo("Fecha\tOtra\n2026-01-01\tx\n", 'f.csv'))
+
+      expect(response.parsed_body).to include('registros' => 1, 'faltantes' => ['Nro documento', 'Desc. C.O.', 'Valor subtotal'],
+                                              'encontradas' => ['Fecha'], 'cabecera' => %w[Fecha Otra])
+      expect(Helic3::Carga.count).to eq(0)
+    end
+
+    it 'un agente no puede validar' do
+      post_a('cargas/validar', agente, tipo: 'facturas', archivo: archivo(encabezado, 'f.csv'))
+
+      expect(response).to have_http_status(:unauthorized)
+    end
+
+    it 'la carga informa las duplicadas omitidas aparte de las filas con error' do
+      Helic3::FacturaVenta.create!(account: account, numero_documento: 'FV-1', fecha: Date.new(2026, 1, 1), valor_subtotal: 1,
+                                   carga: Helic3::Carga.create!(account: account, tipo: 'facturas', modo: 'anexar',
+                                                                nombre_archivo: 'a.csv', estado: 'completado'))
+      admin
+
+      perform_enqueued_jobs do
+        post_a('cargas', admin, tipo: 'facturas', modo: 'anexar',
+                                archivo: archivo("#{encabezado}FV-1\tA\t2026-01-01\t1\nFV-2\tA\tsin fecha\t1\n", 'f.csv'))
+      end
+
+      get "/api/v1/accounts/#{account.id}/helic3/cargas", headers: admin.create_new_auth_token
+      expect(response.parsed_body.first).to include('filas_omitidas' => 2, 'filas_duplicadas' => 1)
+    end
+  end
+
   describe 'GET cargas' do
     def get_cargas(usuario)
       get "/api/v1/accounts/#{account.id}/helic3/cargas", headers: usuario.create_new_auth_token

@@ -1,4 +1,5 @@
 json.kpis @indicadores[:kpis]
+json.anios_disponibles @indicadores[:anios_disponibles]
 json.mensual @indicadores[:mensual]
 json.trimestral @indicadores[:trimestral]
 json.motivo_por_trimestre @indicadores[:motivo_por_trimestre]

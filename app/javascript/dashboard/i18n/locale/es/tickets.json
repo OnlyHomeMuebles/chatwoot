@@ -410,6 +410,7 @@
         "CIERRA_PQR": "Cierra la PQR al aplicarse",
         "APROBACION_HUMANA": "Exige que una persona lo apruebe antes de aplicarse",
         "REQUIERE_ADMIN": "Solo un administrador puede firmarlo",
+        "DERECHO_PETICION": "Cuenta en los indicadores de Derechos de Petición",
         "ES_TERMINAL": "Es la etapa final del proceso",
         "TECNICO_PROPIO": "Técnico propio (no tercerizado)",
         "ORIGEN_RUTA": "Origen de la ruta",

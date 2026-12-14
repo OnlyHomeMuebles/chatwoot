@@ -18,6 +18,11 @@ class IndicadoresAPI extends ApiClient {
     return axios.get(`${this.url}/garantias/casos`, { params, signal });
   }
 
+  // IND-24: las garantias de un producto (modal "Detalle: {producto}").
+  garantiasProducto(params, { signal } = {}) {
+    return axios.get(`${this.url}/garantias/producto`, { params, signal });
+  }
+
   pqr(params, { signal } = {}) {
     return axios.get(`${this.url}/pqr`, { params, signal });
   }

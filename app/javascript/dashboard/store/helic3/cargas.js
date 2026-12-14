@@ -40,6 +40,12 @@ export const useCargasStore = defineStore('helic3Cargas', {
       }
     },
 
+    // IND-20: no toca el estado; la pantalla decide si deja procesar.
+    async validarArchivo(payload) {
+      const response = await CargasAPI.validar(payload);
+      return response.data;
+    },
+
     // El backend rechaza (422) borrar una carga que ya tiene facturas
     // insertadas -- son datos reales, no se van solo porque se limpie el
     // historial. El error se deja pasar tal cual para que la pantalla lo

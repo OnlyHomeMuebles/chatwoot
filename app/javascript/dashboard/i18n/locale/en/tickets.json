@@ -410,6 +410,7 @@
         "CIERRA_PQR": "Closes the PQR when applied",
         "APROBACION_HUMANA": "Requires a person to approve it before applying",
         "REQUIERE_ADMIN": "Only an administrator can sign it off",
+        "DERECHO_PETICION": "Counts in the Petition rights indicators",
         "ES_TERMINAL": "Is the final stage of the process",
         "TECNICO_PROPIO": "In-house technician (not outsourced)",
         "ORIGEN_RUTA": "Route origin",
