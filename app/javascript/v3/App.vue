@@ -7,6 +7,9 @@ export default {
     return { theme: 'light' };
   },
   mounted() {
+    // Helic3: el login y las pantallas de acceso también van en el tema Nogal
+    // (docs/helic3/tema-nogal.md), igual que el dashboard en themeHelper.js.
+    document.documentElement.setAttribute('data-helic3-theme', 'nogal');
     this.setColorTheme();
     this.listenToThemeChanges();
     this.setLocale(window.chatwootConfig.selectedLocale);
@@ -56,6 +59,7 @@ export default {
 @tailwind utilities;
 
 @import '../dashboard/assets/scss/next-colors';
+@import '../dashboard/assets/scss/helic3/nogal';
 
 html,
 body {
