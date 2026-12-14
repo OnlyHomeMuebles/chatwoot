@@ -775,14 +775,38 @@ const menuItems = computed(() => {
       ],
     },
     {
-      // Bandeja de supervision del Agente IA (BAN-02): nivel superior a proposito,
-      // no anidada en "PQR" -- el agente hoy solo toca PQR/garantias, pero la
-      // pantalla es sobre EL AGENTE, no sobre el modulo de PQR en si.
-      name: 'Agent Inbox',
-      label: t('TICKETS.AGENT_INBOX.TITLE'),
-      icon: 'i-lucide-bot',
-      to: accountScopedRoute('helic3_agente_inbox'),
-      activeOn: ['helic3_agente_inbox'],
+      // "Gestión de agentes de IA" justo debajo de PQR y garantías: junta la
+      // bandeja de supervisión del agente (BAN-02) y la configuración de los
+      // agentes (H3A-13), que antes estaban sueltas (una aquí y otra al final del
+      // menú). Sigue fuera de "PQR" a propósito: la pantalla es sobre EL AGENTE,
+      // no sobre el módulo de PQR. Agentes de IA, solo para administradores.
+      name: 'AI Agents Management',
+      label: t('SIDEBAR.AI_AGENTS_GROUP'),
+      icon: 'i-fluent-mail-inbox-person-20-regular',
+      children: [
+        {
+          name: 'Agent Inbox',
+          label: t('TICKETS.AGENT_INBOX.TITLE'),
+          icon: 'i-lucide-inbox',
+          to: accountScopedRoute('helic3_agente_inbox'),
+          activeOn: ['helic3_agente_inbox'],
+        },
+        ...(isAdmin.value
+          ? [
+              {
+                name: 'AI Agents',
+                label: t('SIDEBAR.AI_AGENTS'),
+                icon: 'i-lucide-bot',
+                to: accountScopedRoute('agentes_ia_index'),
+                activeOn: [
+                  'agentes_ia_index',
+                  'agentes_ia_new',
+                  'agentes_ia_edit',
+                ],
+              },
+            ]
+          : []),
+      ],
     },
     {
       name: 'Campaigns',
@@ -1021,19 +1045,6 @@ const menuItems = computed(() => {
         },
       ],
     },
-    // H3A-13: Agentes IA como entrada propia (no dentro de Ajustes), cerca del
-    // perfil, como en el mockup. Solo para administradores (crit 1).
-    ...(isAdmin.value
-      ? [
-          {
-            name: 'AI Agents',
-            label: t('SIDEBAR.AI_AGENTS'),
-            icon: 'i-lucide-bot',
-            to: accountScopedRoute('agentes_ia_index'),
-            activeOn: ['agentes_ia_index', 'agentes_ia_new', 'agentes_ia_edit'],
-          },
-        ]
-      : []),
   ];
 });
 </script>
