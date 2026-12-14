@@ -7,7 +7,8 @@
 #
 # El ERP nunca bloquea al agente: si esta apagado, la cedula es invalida o Siesa cae, la tool
 # devuelve un aviso para que el agente siga a mano (precedencia: lo que el cliente confirme luego
-# le gana al ERP). La ciudad llega como codigo en Siesa (no nombre), por eso puede quedar vacia.
+# le gana al ERP). La ciudad se traduce del codigo DANE (CIU-02): queda vacia solo si el cliente
+# esta fuera de Colombia o el codigo no tiene un municipio activo en el catalogo.
 class Helic3::Agents::Tools::ConsultarClienteErpTool < Helic3::Agents::Tools::BaseTool
   ERP_APAGADO = 'El ERP no está disponible ahora. Pídele los datos al cliente y guárdalos a mano ' \
                 'con registrar_datos_cliente.'
@@ -62,7 +63,8 @@ class Helic3::Agents::Tools::ConsultarClienteErpTool < Helic3::Agents::Tools::Ba
      datos_cliente(cliente, cedula),
      facturas(resultado.compras),
      'Muéstrale estos datos (nombre, teléfono, correo, dirección y la factura con sus productos) al ' \
-     'cliente y pídele que los confirme o corrija. Pregúntale la ciudad (el ERP no la trae). Luego ' \
+     'cliente y pídele que los confirme o corrija, incluida la ciudad: si vino del ERP que la ' \
+     'confirme, si no vino, pregúntasela. Luego ' \
      'guárdalos con registrar_datos_cliente, con las referencias de los productos del caso.'].compact.join("\n\n")
   end
 

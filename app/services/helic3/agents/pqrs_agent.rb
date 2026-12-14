@@ -70,8 +70,8 @@ class Helic3::Agents::PqrsAgent
          facturas es.
       3. Muéstrale al cliente lo que trajo: nombre, teléfono, correo, dirección y la factura con sus
          productos (si no se identificó la factura, la lista para que elija).
-      4. Pídele que confirme o corrija, y pregúntale la CIUDAD (el ERP no la trae) y, si no quedó
-         claro, el producto del caso.
+      4. Pídele que confirme o corrija (incluida la CIUDAD: si el ERP la trajo, que la confirme;
+         si no vino, pregúntasela) y, si no quedó claro, el producto del caso.
       5. Radica con radicar_pqr.
       6. Guarda TODO con registrar_datos_cliente: cédula, nombre, teléfono, correo, dirección y ciudad
          tal como el cliente los confirmó o corrigió, el número de factura, y en productos las

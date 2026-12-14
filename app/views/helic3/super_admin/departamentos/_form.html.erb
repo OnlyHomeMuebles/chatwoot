@@ -1,0 +1,28 @@
+<%= form_with model: @departamento,
+              url: (@departamento.persisted? ? helic3_admin_departamento_path(@departamento) : helic3_admin_departamentos_path),
+              local: true do |f| %>
+  <% if @departamento.errors.any? %>
+    <div class="mb-4 p-3 rounded-md bg-red-50 text-red-700">
+      <ul><% @departamento.errors.full_messages.each do |msg| %><li><%= msg %></li><% end %></ul>
+    </div>
+  <% end %>
+
+  <div class="mb-4">
+    <label class="field-unit__label block mb-1" for="departamento_codigo_dane">Código DANE (2 dígitos)</label>
+    <%= f.text_field :codigo_dane, class: 'border border-slate-100 p-1 rounded-md' %>
+  </div>
+
+  <div class="mb-4">
+    <label class="field-unit__label block mb-1" for="departamento_nombre">Nombre</label>
+    <%= f.text_field :nombre, class: 'border border-slate-100 p-1 rounded-md w-80' %>
+  </div>
+
+  <div class="mb-6">
+    <label class="field-unit__label inline-flex items-center gap-2">
+      <%= f.check_box :activo %> Activo
+    </label>
+  </div>
+
+  <%= f.submit 'Guardar', class: 'button' %>
+  <%= link_to 'Cancelar', helic3_admin_departamentos_path, class: 'ml-3 text-blue-600' %>
+<% end %>

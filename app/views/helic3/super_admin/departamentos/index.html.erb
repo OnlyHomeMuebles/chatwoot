@@ -1,0 +1,53 @@
+<% content_for(:title) do %>Helic3 · Departamentos<% end %>
+<% filtros = { q: params[:q] }.compact_blank %>
+
+<header class="main-content__header" role="banner">
+  <h1 class="main-content__page-title" id="page-title">Helic3 · Departamentos (DANE)</h1>
+</header>
+
+<section class="main-content__body">
+  <div class="flex items-end justify-between mb-6">
+    <%= form_with url: helic3_admin_departamentos_path, method: :get, local: true do |f| %>
+      <div class="flex items-end gap-3">
+        <div>
+          <label class="field-unit__label block mb-1" for="q">Buscar</label>
+          <%= f.text_field :q, value: params[:q], placeholder: 'Nombre o código',
+                           class: 'border border-slate-100 p-1 rounded-md' %>
+        </div>
+        <%= f.submit 'Filtrar', class: 'button' %>
+        <%= link_to 'Limpiar', helic3_admin_departamentos_path, class: 'text-blue-600 ml-1' %>
+      </div>
+    <% end %>
+    <div class="flex items-center gap-3">
+      <%= link_to '← Municipios', helic3_admin_municipios_path, class: 'text-blue-600' %>
+      <%= link_to 'Nuevo departamento', new_helic3_admin_departamento_path, class: 'button' %>
+    </div>
+  </div>
+
+  <table class="w-full text-sm">
+    <thead>
+      <tr class="text-left border-b">
+        <th class="py-1">Código</th><th>Departamento</th><th>Estado</th><th></th>
+      </tr>
+    </thead>
+    <tbody>
+      <% @departamentos.each do |d| %>
+        <tr class="border-b <%= 'text-slate-400' unless d.activo %>">
+          <td class="py-1"><%= d.codigo_dane %></td>
+          <td><%= d.nombre %></td>
+          <td><%= d.activo ? 'Activo' : 'Inactivo' %></td>
+          <td class="text-right whitespace-nowrap">
+            <%= link_to 'Editar', edit_helic3_admin_departamento_path(d, filtros), class: 'text-blue-600 mr-3 align-middle' %>
+            <%= button_to d.activo ? 'Desactivar' : 'Activar', toggle_helic3_admin_departamento_path(d, filtros),
+                          method: :post, class: 'text-blue-600 align-middle', form_class: 'inline-block' %>
+          </td>
+        </tr>
+      <% end %>
+      <% if @departamentos.empty? %>
+        <tr><td colspan="4" class="py-4 text-slate-400 italic">No hay departamentos con ese filtro.</td></tr>
+      <% end %>
+    </tbody>
+  </table>
+
+  <div class="mt-4"><%= paginate @departamentos %></div>
+</section>
