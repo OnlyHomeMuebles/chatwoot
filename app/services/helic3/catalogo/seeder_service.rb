@@ -32,9 +32,11 @@ class Helic3::Catalogo::SeederService
   ].freeze
 
   # plazo legal por tipo (addendum 24/08): P, Q y R responden en 15 dias
-  # habiles; sugerencia y felicitacion no tienen plazo legal (null a proposito)
+  # habiles; sugerencia y felicitacion no tienen plazo legal (null a proposito).
+  # IND-26: derecho_peticion marca los tipos que cuenta por defecto la pestana
+  # "Derechos de Peticion" de Indicadores.
   TIPOS = [
-    { nombre: 'Petición', codigo: 'peticion', plazo_dias_habiles: 15 },
+    { nombre: 'Petición', codigo: 'peticion', plazo_dias_habiles: 15, derecho_peticion: true },
     { nombre: 'Queja', codigo: 'queja', plazo_dias_habiles: 15 },
     { nombre: 'Reclamo', codigo: 'reclamo', plazo_dias_habiles: 15 },
     { nombre: 'Sugerencia', codigo: 'sugerencia' },
@@ -233,7 +235,11 @@ class Helic3::Catalogo::SeederService
     { clave: 'correos_cliente_activos', valor: 'false', unidad: 'booleano' },
     { clave: 'correo_firma', valor: "Atentamente,\nDepartamento de Experiencia al Cliente - Only Home",
       unidad: 'texto' },
-    { clave: 'correo_sitio_web', valor: 'https://www.onlymuebles.com', unidad: 'texto' }
+    { clave: 'correo_sitio_web', valor: 'https://www.onlymuebles.com', unidad: 'texto' },
+    # IND-24: texto con que la migracion marca los productos sin nombre real. Indicadores
+    # los deja fuera del ranking de productos (como el Dash CX con los vacios) y los
+    # cuenta aparte; se identifican por este parametro, no por un texto en el codigo.
+    { clave: 'producto_sin_registro', valor: 'Producto no registrado en la migración', unidad: 'texto' }
   ].freeze
 
   # COR-01: una plantilla de correo por proceso de garantia (el texto es
@@ -313,6 +319,14 @@ class Helic3::Catalogo::SeederService
     'devolucion_dinero' => 'cumplimiento_cambio_devolucion'
   }.freeze
 
+  # IND-27: tiendas que el Excel de devoluciones escribe distinto a las facturas
+  # (nombre alterno => nombre en "Desc. C.O."). Las que trae el codigo del Dash CX.
+  ALIAS_CENTROS = {
+    'CALI SUR' => 'OM CALI SUR',
+    'AXM' => 'OM ARMENIA AXM',
+    'ECCOMERS' => 'OM ECOMMERCE ARMENIA'
+  }.freeze
+
   def initialize(account)
     @account = account
   end
@@ -331,6 +345,7 @@ class Helic3::Catalogo::SeederService
     sembrar_coberturas
     sembrar_parametros
     sembrar_plantillas_correo
+    sembrar_alias_centros
     resumen
   end
 
@@ -442,6 +457,16 @@ class Helic3::Catalogo::SeederService
   # esa tabla), se omite ese catalogo con una linea de log y se sigue con el
   # resto, en vez de reventar la migracion y tumbar el arranque (start.sh corre
   # con set -e). En operacion normal las tablas existen y esto es un no-op.
+  def sembrar_alias_centros
+    return unless tabla_lista?(Helic3::CentroOperacionAlias)
+
+    ALIAS_CENTROS.each do |nombre_alterno, nombre|
+      next if Helic3::CentroOperacionAlias.exists?(account: @account, nombre_alterno: nombre_alterno)
+
+      Helic3::CentroOperacionAlias.create!(account: @account, nombre_alterno: nombre_alterno, nombre: nombre)
+    end
+  end
+
   def tabla_lista?(modelo)
     return true if modelo.table_exists?
 

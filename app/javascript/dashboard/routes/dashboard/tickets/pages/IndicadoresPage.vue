@@ -7,11 +7,12 @@ import { useAdmin } from 'dashboard/composables/useAdmin';
 // IND-01/IND-02/IND-03/IND-06: contenedor de la seccion "Indicadores" -- la barra de
 // pestañas (una URL compartible por pestaña, via router children) y el
 // contenido de la pestaña activa. Una pestaña aparece SOLO cuando su ticket
-// se integra; nada de pestañas vacías ni avisos de "próximamente". "Todas
-// las PQR" no es un ticket aparte: es un resumen que combina lo que ya
-// calculan las otras pestañas. "Carga de datos" (IND-03) es la unica que
-// ademas se oculta a los agentes (criterio del Dash CX: "un agente no ve la
-// pestaña Carga de Datos").
+// se integra; nada de pestañas vacías ni avisos de "próximamente". "Carga de
+// datos" (IND-03) es la unica que ademas se oculta a los agentes (criterio
+// del Dash CX: "un agente no ve la pestaña Carga de Datos").
+//
+// IND-29 (D3): las pestañas del Dash CX, en su orden. "Todas las PQR" sale del
+// menú, como pidió Karen el 23-oct; su ruta sigue (helic3_indicadores_todas).
 const { t } = useI18n();
 const route = useRoute();
 const { isAdmin } = useAdmin();
@@ -33,10 +34,6 @@ const TABS = computed(() => {
     {
       name: 'helic3_indicadores_devoluciones',
       label: t('HELIC3_INDICADORES.TABS.DEVOLUCIONES'),
-    },
-    {
-      name: 'helic3_indicadores_todas',
-      label: t('HELIC3_INDICADORES.TABS.TODAS'),
     },
   ];
   if (isAdmin.value) {

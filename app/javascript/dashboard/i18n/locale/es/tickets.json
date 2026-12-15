@@ -410,6 +410,7 @@
         "CIERRA_PQR": "Cierra la PQR al aplicarse",
         "APROBACION_HUMANA": "Exige que una persona lo apruebe antes de aplicarse",
         "REQUIERE_ADMIN": "Solo un administrador puede firmarlo",
+        "DERECHO_PETICION": "Cuenta en los indicadores de Derechos de Petición",
         "ES_TERMINAL": "Es la etapa final del proceso",
         "TECNICO_PROPIO": "Técnico propio (no tercerizado)",
         "ORIGEN_RUTA": "Origen de la ruta",
@@ -431,16 +432,21 @@
         "MOTIVOS_DEVOLUCION": "Motivos de devolución",
         "COBERTURAS_CIUDAD": "Cobertura por ciudad",
         "PARAMETROS": "Parámetros",
+        "CIERRES": "Cierres",
         "FORMATOS": "Formatos",
         "CORREOS": "Correos"
       },
       "SUBTITLE": "El vocabulario del módulo se administra aquí. Ningún valor está escrito en el código.",
       "ACTIVE": "Activa",
       "INACTIVE": "Inactiva",
+      "CIERRES": {
+        "EMPTY": "Esta sección todavía no tiene opciones."
+      },
       "GROUPS": {
         "PQR": "PQR",
-        "GARANTIA": "Garantía",
-        "DEVOLUCION": "Devolución"
+        "GARANTIA": "Garantías",
+        "DEVOLUCION": "Devoluciones",
+        "CONFIGURACION": "Configuración general"
       },
       "DESC": {
         "CATEGORIAS": "Clasificación de primer nivel; decide si el caso es una PQR real frente a la SIC.",
@@ -454,6 +460,7 @@
         "MOTIVOS_DEVOLUCION": "El porqué de fondo de la devolución (detalle y proceso se reusan de garantía).",
         "COBERTURAS_CIUDAD": "Con técnico propio la garantía arranca en visita; sin técnico, en recolección.",
         "PARAMETROS": "Tiempos y umbrales de operación del módulo.",
+        "CIERRES": "Configuración de cierres para PQR, garantías y devoluciones.",
         "FORMATOS": "Plantillas .docx de los formatos de garantía.",
         "CORREOS": "Correos que recibe el cliente cuando se finaliza su PQR o cambia el proceso de garantía."
       }

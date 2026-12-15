@@ -18,7 +18,7 @@ class Api::V1::Accounts::Helic3::Admin::CatalogosController < Api::V1::Accounts:
     },
     'tipos' => {
       modelo: Helic3::Catalogo::Tipo,
-      campos: %i[nombre codigo activo posicion plazo_dias_habiles]
+      campos: %i[nombre codigo activo posicion plazo_dias_habiles derecho_peticion]
     },
     'motivos_pqr' => {
       modelo: Helic3::Catalogo::MotivoPqr,

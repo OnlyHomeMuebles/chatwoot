@@ -1,5 +1,5 @@
 json.tipos @tipos do |tipo|
-  json.call(tipo, :id, :codigo, :nombre, :plazo_dias_habiles)
+  json.call(tipo, :id, :codigo, :nombre, :plazo_dias_habiles, :derecho_peticion)
 end
 
 json.motivos_pqr @motivos_pqr do |motivo|

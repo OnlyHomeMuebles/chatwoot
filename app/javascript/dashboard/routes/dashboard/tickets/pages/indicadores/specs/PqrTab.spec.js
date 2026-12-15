@@ -1,6 +1,6 @@
 import { shallowMount, mount, flushPromises } from '@vue/test-utils';
 import Button from 'dashboard/components-next/button/Button.vue';
-import BarChart from 'shared/components/charts/BarChart.vue';
+import HorizontalBarChart from 'dashboard/components-next/helic3/HorizontalBarChart.vue';
 import ComboBarLineChart from 'dashboard/components-next/helic3/ComboBarLineChart.vue';
 import PqrTab from '../PqrTab.vue';
 
@@ -48,6 +48,8 @@ vi.mock('dashboard/store/helic3/indicadores', () => ({
   }),
 }));
 
+const ANIO_ACTUAL = new Date().getFullYear();
+
 const indicadoresVacios = () => ({
   kpis: {
     radicadas: 0,
@@ -76,12 +78,15 @@ describe('PqrTab.vue (IND-02)', () => {
     uiFlagsRef = { isFetchingPqr: false };
   });
 
-  it('al montar, trae catalogos y agentes, y pide los indicadores sin filtros', () => {
+  // IND-26: un solo año a la vez (el actual por defecto); sin un tipo marcado
+  // como derecho de petición en el catálogo, sin filtro de tipo.
+  it('al montar, trae catalogos y agentes, y pide los indicadores del año en curso', async () => {
     shallowMount(PqrTab);
+    await flushPromises();
 
     expect(dispatch).toHaveBeenCalledWith('tickets/getCatalogos');
     expect(dispatch).toHaveBeenCalledWith('agents/get');
-    expect(fetchPqr).toHaveBeenCalledWith({});
+    expect(fetchPqr).toHaveBeenCalledWith({ anio: ANIO_ACTUAL });
   });
 
   it('no muestra tarjetas ni el aviso de vacio mientras esta cargando', () => {
@@ -89,7 +94,7 @@ describe('PqrTab.vue (IND-02)', () => {
     const wrapper = shallowMount(PqrTab);
 
     expect(wrapper.text()).not.toContain('HELIC3_INDICADORES.EMPTY');
-    expect(wrapper.text()).not.toContain('HELIC3_INDICADORES.PQR.KPI_FILED');
+    expect(wrapper.text()).not.toContain('HELIC3_INDICADORES.PQR.KPI_TOTAL');
   });
 
   it('CA: muestra el aviso de "sin datos" cuando el filtro no trae PQR', () => {
@@ -112,11 +117,11 @@ describe('PqrTab.vue (IND-02)', () => {
         pct_cumplimiento: 83.3,
       },
     };
-    const wrapper = shallowMount(PqrTab);
+    const wrapper = mount(PqrTab);
 
     expect(wrapper.text()).toContain('10');
     expect(wrapper.text()).toContain('60%');
-    expect(wrapper.text()).toContain('83.3%');
+    expect(wrapper.text()).toContain('83,3%');
   });
 
   it('sin respondidas, pct_cumplimiento nulo se muestra como guion, no 0%', () => {
@@ -124,7 +129,7 @@ describe('PqrTab.vue (IND-02)', () => {
       ...indicadoresVacios(),
       kpis: { ...indicadoresVacios().kpis, radicadas: 1, pendientes: 1 },
     };
-    const wrapper = shallowMount(PqrTab);
+    const wrapper = mount(PqrTab);
 
     expect(wrapper.text()).toContain('—');
   });
@@ -204,7 +209,7 @@ describe('PqrTab.vue (IND-02)', () => {
     await boton.trigger('click');
     await flushPromises();
 
-    expect(fetchPqr).toHaveBeenCalledWith({ tipo_id: 7 });
+    expect(fetchPqr).toHaveBeenCalledWith({ anio: ANIO_ACTUAL, tipo_id: 7 });
   });
 
   // Drill-down (como Garantías/Devoluciones): clickear un trimestre del gráfico
@@ -231,13 +236,14 @@ describe('PqrTab.vue (IND-02)', () => {
     expect(grupoT1).toBeTruthy();
     await grupoT1.trigger('click');
 
-    expect(wrapper.text()).toContain('2026-01');
-    expect(wrapper.text()).toContain('2026-02');
+    expect(wrapper.text()).toContain('Enero');
+    expect(wrapper.text()).toContain('Febrero');
     expect(wrapper.text()).toContain('HELIC3_INDICADORES.PQR.BACK_TO_QUARTERS');
   });
 
   // IND grupo B: además de la gráfica mensual, hay una segunda gráfica "por motivo"
-  // (espejo del Dash CX). Con datos mensual + por_motivo debe haber DOS BarChart.
+  // (espejo del Dash CX). IND-26: la mensual es barras + línea y la de motivos,
+  // barras horizontales.
   it('muestra una segunda gráfica "por motivo" además de la mensual', () => {
     pqrRef = {
       ...indicadoresVacios(),
@@ -250,9 +256,10 @@ describe('PqrTab.vue (IND-02)', () => {
         { etiqueta: 'Entrega', cantidad: 1 },
       ],
     };
-    const wrapper = shallowMount(PqrTab);
+    const wrapper = mount(PqrTab);
 
-    expect(wrapper.findAllComponents(BarChart)).toHaveLength(2);
+    expect(wrapper.findAllComponents(ComboBarLineChart)).toHaveLength(1);
+    expect(wrapper.findAllComponents(HorizontalBarChart)).toHaveLength(1);
     expect(wrapper.text()).toContain('HELIC3_INDICADORES.PQR.MOTIVE_CHART');
   });
 
@@ -264,7 +271,7 @@ describe('PqrTab.vue (IND-02)', () => {
         { motivo: 'Calidad', t1: 2, t2: 0, t3: 0, t4: 0, total: 2 },
       ],
     };
-    const wrapper = shallowMount(PqrTab);
+    const wrapper = mount(PqrTab);
 
     expect(wrapper.text()).toContain('Calidad');
     expect(wrapper.text()).toContain('T1');
@@ -293,12 +300,12 @@ describe('PqrTab.vue (IND-02)', () => {
     const wrapper = mount(PqrTab);
     await flushPromises();
 
-    // antes del click no hay detalle del trimestre ni gráfica combo
-    expect(wrapper.findComponent(ComboBarLineChart).exists()).toBe(false);
+    // antes del click solo está la gráfica de "Peticiones por mes" (IND-26)
+    expect(wrapper.findAllComponents(ComboBarLineChart)).toHaveLength(1);
 
     const botonTrimestre = wrapper
       .findAll('button')
-      .find(btn => btn.text() === '2026-T1');
+      .find(btn => btn.text() === 'T1 (Ene–Mar)');
     expect(botonTrimestre).toBeTruthy();
     await botonTrimestre.trigger('click');
 
@@ -306,11 +313,11 @@ describe('PqrTab.vue (IND-02)', () => {
     expect(wrapper.text()).toContain(
       'HELIC3_INDICADORES.PQR.QUARTER_DETAIL_TITLE'
     );
-    expect(wrapper.findComponent(ComboBarLineChart).exists()).toBe(true);
+    expect(wrapper.findAllComponents(ComboBarLineChart)).toHaveLength(2);
 
     // volver a hundir el mismo trimestre lo cierra (toggle)
     await botonTrimestre.trigger('click');
-    expect(wrapper.findComponent(ComboBarLineChart).exists()).toBe(false);
+    expect(wrapper.findAllComponents(ComboBarLineChart)).toHaveLength(1);
   });
 
   it('el selector de mes muestra nombres de mes, no numeros', () => {
@@ -355,15 +362,15 @@ describe('PqrTab.vue (IND-02)', () => {
     expect(opciones).toContain('Procede garantía');
   });
 
-  it('limpiar filtros vuelve a pedir los indicadores sin parametros', async () => {
+  it('limpiar filtros vuelve a pedir los indicadores del año en curso', async () => {
     pqrRef = indicadoresVacios();
     const wrapper = mount(PqrTab);
     await flushPromises();
 
-    const selectorAnio = wrapper.find(
-      'select[aria-label="HELIC3_INDICADORES.FILTERS.YEAR"]'
+    const selectorMes = wrapper.find(
+      'select[aria-label="HELIC3_INDICADORES.FILTERS.MONTH"]'
     );
-    await selectorAnio.setValue(String(new Date().getFullYear()));
+    await selectorMes.setValue('3');
     await flushPromises();
     fetchPqr.mockClear();
 
@@ -375,6 +382,6 @@ describe('PqrTab.vue (IND-02)', () => {
     await limpiar.vm.$emit('click');
     await flushPromises();
 
-    expect(fetchPqr).toHaveBeenCalledWith({});
+    expect(fetchPqr).toHaveBeenCalledWith({ anio: ANIO_ACTUAL });
   });
 });

@@ -79,13 +79,13 @@ RSpec.describe Helic3::Indicadores::Pqr do
     it 'mensual: enero con 2 (ambas respondidas, una fuera de plazo), marzo con 1 pendiente' do
       mensual = llamar[:mensual].index_by { |fila| fila[:periodo] }
 
-      expect(mensual['2026-01']).to eq(periodo: '2026-01', cantidad: 2, respondidas: 2, pendientes: 0)
-      expect(mensual['2026-03']).to eq(periodo: '2026-03', cantidad: 1, respondidas: 0, pendientes: 1)
+      expect(mensual['2026-01']).to eq(periodo: '2026-01', cantidad: 2, respondidas: 2, pendientes: 0, pct_respondidas: 100.0)
+      expect(mensual['2026-03']).to eq(periodo: '2026-03', cantidad: 1, respondidas: 0, pendientes: 1, pct_respondidas: 0.0)
     end
 
     it 'trimestral: las tres caen en T1-2026' do
       expect(llamar[:trimestral]).to contain_exactly(
-        { periodo: '2026-T1', cantidad: 3, respondidas: 2, pendientes: 1 }
+        { periodo: '2026-T1', cantidad: 3, respondidas: 2, pendientes: 1, pct_respondidas: 66.7 }
       )
     end
 
@@ -163,7 +163,7 @@ RSpec.describe Helic3::Indicadores::Pqr do
 
     expect(resultado[:kpis][:radicadas]).to eq(1)
     expect(resultado[:mensual]).to contain_exactly(
-      { periodo: '2026-01', cantidad: 1, respondidas: 0, pendientes: 1 }
+      { periodo: '2026-01', cantidad: 1, respondidas: 0, pendientes: 1, pct_respondidas: 0.0 }
     )
   end
 
