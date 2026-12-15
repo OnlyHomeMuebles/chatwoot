@@ -62,4 +62,23 @@ RSpec.describe Helic3::Normalizacion::Analizador do
     expect { described_class.analizar(account) }
       .not_to(change { [f.reload.ciudad, f.reload.municipio_id] })
   end
+
+  # Jhan: una ciudad ya normalizada (nombre oficial + municipio en TODAS sus fichas) no debe
+  # reaparecer como pendiente.
+  it 'excluye los valores ya normalizados del todo' do
+    ya = ficha('Bogotá, D.C.')
+    ya.update_columns(municipio_id: bogota.id)
+    ficha('BOGOTA') # esta sí sigue pendiente (texto sin normalizar)
+
+    expect(described_class.analizar(account).map(&:valor)).to contain_exactly('BOGOTA')
+  end
+
+  it 'mantiene pendiente un valor normalizado a medias (alguna ficha sin municipio)' do
+    normalizada = ficha('Bogotá, D.C.')
+    normalizada.update_columns(municipio_id: bogota.id)
+    ficha('Bogotá, D.C.') # misma etiqueta, pero sin municipio
+
+    fila = described_class.analizar(account).find { |f| f.valor == 'Bogotá, D.C.' }
+    expect(fila.num_casos).to eq(2)
+  end
 end

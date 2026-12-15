@@ -1644,7 +1644,7 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_11_140100) do
     t.bigint "normalizacion_id", null: false
     t.bigint "ticket_dato_id", null: false
     t.string "ciudad_anterior"
-    t.bigint "municipio_id"
+    t.bigint "municipio_anterior_id"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["normalizacion_id"], name: "idx_h3_normalizacion_cambios_normalizacion"
@@ -2358,7 +2358,7 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_11_140100) do
   add_foreign_key "helic3_municipio_alias", "helic3_municipios", column: "municipio_id"
   add_foreign_key "helic3_municipios", "helic3_departamentos", column: "departamento_id"
   add_foreign_key "helic3_normalizacion_cambios", "helic3_normalizaciones", column: "normalizacion_id"
-  add_foreign_key "helic3_normalizacion_cambios", "helic3_ticket_datos", column: "ticket_dato_id"
+  add_foreign_key "helic3_normalizacion_cambios", "helic3_ticket_datos", column: "ticket_dato_id", on_delete: :cascade
   add_foreign_key "helic3_normalizaciones", "accounts"
   add_foreign_key "helic3_normalizaciones", "users", column: "creada_por_id", on_delete: :nullify
   add_foreign_key "helic3_plantillas_correo", "accounts"

@@ -24,7 +24,10 @@ module Helic3::Normalizacion::Aplicador
         guardar_alias(valor, municipio)
         tocadas += aplicar_a_fichas(corrida, account, valor, municipio)
       end
-      corrida.update!(estado: 'completada', conteos: { fichas_tocadas: tocadas, valores: decisiones.size })
+      asignados = decisiones.count { |_valor, municipio_id| municipio_id.present? }
+      corrida.update!(estado: 'completada',
+                      conteos: { fichas_tocadas: tocadas, valores_asignados: asignados,
+                                 valores_sin_asignar: decisiones.size - asignados })
     end
 
     corrida
@@ -49,8 +52,10 @@ module Helic3::Normalizacion::Aplicador
 
       # Guardamos el estado ANTERIOR (ciudad y municipio) para poder revertir exacto (CA#5).
       corrida.cambios.create!(ticket_dato: ficha, ciudad_anterior: ficha.ciudad,
-                              municipio_id: ficha.municipio_id)
-      ficha.update!(ciudad: municipio.nombre, municipio: municipio)
+                              municipio_anterior_id: ficha.municipio_id)
+      # update_columns (no update!): un cambio administrativo no debe mover updated_at, o MIG-02
+      # creería que el caso se editó tras migrar y se negaría a revertirlo (RevertirCorrida#modificado?).
+      ficha.update_columns(ciudad: municipio.nombre, municipio_id: municipio.id)
       tocadas += 1
     end
     tocadas

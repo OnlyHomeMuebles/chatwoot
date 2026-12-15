@@ -28,11 +28,14 @@ class CreateHelic3Normalizaciones < ActiveRecord::Migration[7.2]
       t.references :normalizacion, null: false,
                                    foreign_key: { to_table: :helic3_normalizaciones },
                                    index: { name: 'idx_h3_normalizacion_cambios_normalizacion' }
+      # on_delete: :cascade para que borrar una ficha (Vaciar/Revertir de MIG-02, que hace
+      # ticket.datos.destroy) se lleve sus cambios de normalización en vez de fallar por FK.
       t.references :ticket_dato, null: false,
-                                 foreign_key: { to_table: :helic3_ticket_datos },
+                                 foreign_key: { to_table: :helic3_ticket_datos, on_delete: :cascade },
                                  index: { name: 'idx_h3_normalizacion_cambios_ticket_dato' }
       t.string :ciudad_anterior
-      t.bigint :municipio_id
+      # El municipio que la ficha tenía ANTES (para revertir exacto), casi siempre nil.
+      t.bigint :municipio_anterior_id
       t.timestamps
     end
   end
