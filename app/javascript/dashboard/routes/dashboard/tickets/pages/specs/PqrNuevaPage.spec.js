@@ -9,6 +9,11 @@ const alert = vi.fn();
 const crearApi = vi.fn();
 const subirApi = vi.fn();
 const consultarErpApi = vi.fn();
+// CIU-04: el wizard carga el catálogo de municipios al montar; por defecto vacío
+// (los tests que prueban el selector lo sobreescriben).
+const municipiosApi = vi.fn(() =>
+  Promise.resolve({ data: { departamentos: [], municipios: [] } })
+);
 // crear() pasa por store.dispatch('tickets/create'); el mock delega en crearApi
 // (que los tests configuran) y devuelve el ticket como lo hace el store real
 // (response.data). Un rechazo de crearApi se propaga, igual que el store.
@@ -39,6 +44,7 @@ vi.mock('dashboard/api/tickets', () => ({
     create: (...args) => crearApi(...args),
     subirDocumento: (...args) => subirApi(...args),
     consultarErpCliente: (...args) => consultarErpApi(...args),
+    municipios: (...args) => municipiosApi(...args),
   },
 }));
 
@@ -160,6 +166,22 @@ describe('PqrNuevaPage.vue — crear (MAN-02)', () => {
     expect(crearApi.mock.calls[0][0].ticket.datos.centro_operacion_nombre).toBe(
       'OM CALI SUR'
     );
+  });
+
+  // CIU-04: la ciudad se captura por municipio del catálogo DANE. El payload manda
+  // municipio_id (no texto de ciudad); el backend deriva el nombre oficial de la ciudad.
+  it('envía el municipio elegido del catálogo en el bloque datos (CIU-04)', async () => {
+    crearApi.mockResolvedValue({ data: { id: 42, display_id: 7 } });
+    const wrapper = montar();
+    llenarMinimo(wrapper.vm);
+    wrapper.vm.form.municipio_id = 63001;
+
+    await wrapper.vm.crear();
+    await flushPromises();
+
+    const { datos } = crearApi.mock.calls[0][0].ticket;
+    expect(datos.municipio_id).toBe(63001);
+    expect(datos).not.toHaveProperty('ciudad');
   });
 
   // GAR-07: el detalle tipificado ya no se pide al radicar; se completa en Datos del caso.
@@ -313,7 +335,7 @@ describe('PqrNuevaPage.vue — ERP (ERP-11)', () => {
           nombre: 'Ana Ruiz',
           telefono: '3001112233',
           email: 'ana@correo.com',
-          ciudad: 'Armenia',
+          municipio_id: 63001,
           direccion: 'Cra 14',
         },
       },
@@ -327,7 +349,7 @@ describe('PqrNuevaPage.vue — ERP (ERP-11)', () => {
     await vm.erp.consultar();
 
     expect(vm.form.cliente_nombre).toBe('Ana Ruiz');
-    expect(vm.form.ciudad).toBe('Armenia');
+    expect(vm.form.municipio_id).toBe(63001);
     expect(vm.erp.tieneBadge('cliente_nombre')).toBe(true);
 
     await vm.crear();

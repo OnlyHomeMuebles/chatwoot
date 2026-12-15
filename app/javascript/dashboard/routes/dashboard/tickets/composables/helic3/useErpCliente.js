@@ -6,11 +6,13 @@ import {
 } from 'dashboard/composables/useAbortableRequest';
 
 // Campos de la ficha que el ERP puede llenar, mapeados al Customer del endpoint (ERP-08).
+// CIU-04: la ciudad se captura por municipio del catálogo; el ERP precarga el municipio_id
+// (que CIU-02 resuelve contra DANE), no el texto de ciudad.
 const CAMPOS = {
   cliente_nombre: 'nombre',
   cliente_telefono: 'telefono',
   cliente_email: 'email',
-  ciudad: 'ciudad',
+  municipio_id: 'municipio_id',
   direccion: 'direccion',
 };
 

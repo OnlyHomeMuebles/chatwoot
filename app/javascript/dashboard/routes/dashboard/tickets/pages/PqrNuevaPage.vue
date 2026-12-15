@@ -14,6 +14,7 @@ import Button from 'dashboard/components-next/button/Button.vue';
 import Input from 'dashboard/components-next/input/Input.vue';
 import TextArea from 'dashboard/components-next/textarea/TextArea.vue';
 import Select from 'dashboard/components-next/select/Select.vue';
+import ComboBox from 'dashboard/components-next/combobox/ComboBox.vue';
 import Icon from 'dashboard/components-next/icon/Icon.vue';
 // ERP-11: consulta del cliente por cedula contra el ERP (ERP-08) para autocompletar.
 import { useErpCliente } from '../composables/helic3/useErpCliente';
@@ -55,7 +56,7 @@ const form = reactive({
   factura_fecha: '',
   producto_nombre: '',
   producto_referencia: '',
-  ciudad: '',
+  municipio_id: null,
   direccion: '',
   centro_operacion_nombre: '',
 });
@@ -110,6 +111,27 @@ const avisoErpClase = computed(() =>
 
 const opciones = (lista, label = 'nombre') =>
   (lista || []).map(x => ({ value: x.id, label: x[label] }));
+
+// CIU-04: catálogo DANE para el selector de ciudad. Se carga aparte de los catálogos de
+// clasificación (es una lista grande); el ComboBox busca por nombre y el departamento entre
+// paréntesis desambigua los municipios que se llaman igual (p. ej. La Unión).
+const municipios = ref([]);
+const departamentos = ref([]);
+const municipioOptions = computed(() => {
+  const deptoPorId = Object.fromEntries(
+    departamentos.value.map(d => [d.id, d.nombre])
+  );
+  return municipios.value.map(m => ({
+    value: m.id,
+    label: deptoPorId[m.departamento_id]
+      ? `${m.nombre} (${deptoPorId[m.departamento_id]})`
+      : m.nombre,
+  }));
+});
+const municipioLabel = computed(
+  () =>
+    municipioOptions.value.find(o => o.value === form.municipio_id)?.label || ''
+);
 
 const tipoOptions = computed(() => opciones(catalogos.value.tipos));
 const motivoOptions = computed(() => opciones(catalogos.value.motivos_pqr));
@@ -185,6 +207,14 @@ onMounted(() => {
     .dispatch('tickets/getCatalogos')
     .catch(() => useAlert(t('TICKETS.CREATE.CATALOGS_ERROR')));
   store.dispatch('agents/get');
+  // CIU-04: catálogo de municipios para el selector de ciudad. Si falla, el selector queda
+  // vacío pero no bloquea crear la PQR (la ciudad es opcional).
+  TicketsAPI.municipios()
+    .then(({ data }) => {
+      departamentos.value = data.departamentos;
+      municipios.value = data.municipios;
+    })
+    .catch(() => {});
 });
 
 const onAdjuntos = event => {
@@ -310,7 +340,7 @@ const crear = async () => {
           cliente_nombre: form.cliente_nombre,
           cliente_telefono: form.cliente_telefono,
           cliente_email: form.cliente_email,
-          ciudad: form.ciudad,
+          municipio_id: form.municipio_id,
           direccion: form.direccion,
           centro_operacion_nombre: form.centro_operacion_nombre,
           producto_nombre: form.producto_nombre,
@@ -683,14 +713,22 @@ defineExpose({
                   <ErpSinDato v-if="erp.sinDato('direccion')" />
                 </div>
                 <div class="flex flex-col gap-1">
-                  <Input
-                    v-model="form.ciudad"
-                    :label="t('TICKETS.NUEVA.DIRECCION.CIUDAD')"
+                  <span class="text-sm font-medium text-n-slate-12">
+                    {{ t('TICKETS.NUEVA.DIRECCION.CIUDAD') }}
+                  </span>
+                  <!-- CIU-04: la ciudad se elige del catálogo DANE (no texto libre). El
+                       ComboBox busca por nombre y muestra "Municipio (Departamento)" para
+                       desambiguar los que se llaman igual; se guarda municipio_id. -->
+                  <ComboBox
+                    v-model="form.municipio_id"
+                    :options="municipioOptions"
+                    :display-label="municipioLabel"
                     :placeholder="t('TICKETS.NUEVA.DIRECCION.CIUDAD_PH')"
-                    @update:model-value="erp.alEditar('ciudad')"
+                    class="w-full [&>div]:w-full [&>div>button]:w-full"
+                    @update:model-value="erp.alEditar('municipio_id')"
                   />
-                  <ErpBadge v-if="erp.tieneBadge('ciudad')" />
-                  <ErpSinDato v-if="erp.sinDato('ciudad')" />
+                  <ErpBadge v-if="erp.tieneBadge('municipio_id')" />
+                  <ErpSinDato v-if="erp.sinDato('municipio_id')" />
                 </div>
               </div>
             </section>
