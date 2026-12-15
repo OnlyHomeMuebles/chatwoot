@@ -1,5 +1,5 @@
 import { enableAutoUnmount, shallowMount } from '@vue/test-utils';
-import { nextTick, ref } from 'vue';
+import { ref } from 'vue';
 import PqrCatalogosPage from '../PqrCatalogosPage.vue';
 import FormatosPanel from '../../components/helic3/formatos/FormatosPanel.vue';
 import CorreosPanel from '../../components/helic3/correos/CorreosPanel.vue';
@@ -60,30 +60,27 @@ describe('PqrCatalogosPage.vue — menú lateral agrupado (ADM-03)', () => {
     ]);
   });
 
-  it('Configuración general lista Parámetros, Cierres, Formatos y Correos', () => {
+  it('Configuración general lista Parámetros, Formatos y Correos', () => {
     const wrapper = montar();
     const config = grupos(wrapper)[3];
     expect(entradasDe(config).map(b => b.find('span.truncate').text())).toEqual(
       [
         'TICKETS.ADMIN.TABS.PARAMETROS',
-        'TICKETS.ADMIN.TABS.CIERRES',
         'TICKETS.ADMIN.TABS.FORMATOS',
         'TICKETS.ADMIN.TABS.CORREOS',
       ]
     );
   });
 
-  it('cada entrada muestra su conteo; Cierres no muestra ninguno', () => {
+  it('cada entrada muestra su conteo', () => {
     const wrapper = montar();
-    const conteo = tab =>
-      entrada(wrapper, tab).findAll('span')[1]?.text() ?? null;
+    const conteo = tab => entrada(wrapper, tab).findAll('span')[1].text();
     expect(conteo('CATEGORIAS')).toBe('2');
     expect(conteo('TIPOS')).toBe('3');
     expect(conteo('MOTIVOS_DEVOLUCION')).toBe('0');
     expect(conteo('PARAMETROS')).toBe('1');
     expect(conteo('FORMATOS')).toBe('1');
     expect(conteo('CORREOS')).toBe('2');
-    expect(conteo('CIERRES')).toBeNull();
   });
 
   it('el título del grupo lo pliega y lo despliega', async () => {
@@ -115,22 +112,6 @@ describe('PqrCatalogosPage.vue — menú lateral agrupado (ADM-03)', () => {
     const actuales = wrapper.findAll('aside [aria-current="page"]');
     expect(actuales).toHaveLength(1);
     expect(actuales[0].text()).toContain('TICKETS.ADMIN.TABS.TIPOS');
-  });
-
-  it('Cierres muestra título, descripción y estado vacío sin pedir datos', async () => {
-    const wrapper = montar();
-    dispatch.mockClear();
-    await entrada(wrapper, 'CIERRES').trigger('click');
-    await nextTick();
-
-    expect(tituloPanel(wrapper)).toBe('TICKETS.ADMIN.TABS.CIERRES');
-    expect(wrapper.text()).toContain('TICKETS.ADMIN.DESC.CIERRES');
-    expect(wrapper.text()).toContain('TICKETS.ADMIN.CIERRES.EMPTY');
-    expect(dispatch).not.toHaveBeenCalledWith(
-      'pqrCatalogos/fetchCatalogo',
-      'cierres'
-    );
-    expect(insigniaPanel(wrapper)).toBeNull();
   });
 
   it('Formatos y Correos siguen montando su panel', async () => {

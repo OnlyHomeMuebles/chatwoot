@@ -30,7 +30,6 @@ const TIPOS = [
   'coberturas_ciudad',
 ];
 const PARAMETROS = 'parametros';
-const CIERRES = 'cierres';
 const FORMATOS = 'formatos';
 const CORREOS = 'correos';
 
@@ -77,7 +76,7 @@ const CAMPOS = {
 };
 
 // ADM-03: menu lateral en cuatro grupos plegables (mockup 11-dic). Parametros,
-// Cierres, Formatos y Correos dejan de ir sueltos al final y pasan al grupo
+// Formatos y Correos dejan de ir sueltos al final y pasan al grupo
 // Configuracion general.
 const GRUPOS = [
   {
@@ -107,7 +106,7 @@ const GRUPOS = [
   {
     titulo: 'CONFIGURACION',
     icono: 'i-lucide-settings',
-    items: [PARAMETROS, CIERRES, FORMATOS, CORREOS],
+    items: [PARAMETROS, FORMATOS, CORREOS],
   },
 ];
 
@@ -131,7 +130,6 @@ const esAdmin = computed(() => currentRole.value === 'administrator');
 const esParametros = computed(() => tabActivo.value === PARAMETROS);
 const esFormatos = computed(() => tabActivo.value === FORMATOS);
 const esCorreos = computed(() => tabActivo.value === CORREOS);
-const esCierres = computed(() => tabActivo.value === CIERRES);
 const registros = computed(() => getCatalogo.value(tabActivo.value));
 const camposActivos = computed(() => CAMPOS[tabActivo.value] || []);
 
@@ -186,9 +184,8 @@ const reiniciarNuevo = () => {
 };
 
 const cargar = () => {
-  // formatos y correos tienen su propio panel que carga sus datos al montarse;
-  // cierres aun no tiene datos (ADM-03).
-  if (esFormatos.value || esCorreos.value || esCierres.value) return;
+  // formatos y correos tienen su propio panel que carga sus datos al montarse.
+  if (esFormatos.value || esCorreos.value) return;
   if (esParametros.value) {
     store.dispatch('pqrCatalogos/fetchParametros');
   } else {
@@ -214,10 +211,8 @@ onMounted(() => {
   }
 });
 
-// Conteo por catalogo para el badge del menu lateral. null = la seccion no
-// tiene registros que contar (Cierres) y no se muestra numero.
+// Conteo por catalogo para el badge del menu lateral.
 const conteoDe = tipo => {
-  if (tipo === CIERRES) return null;
   if (tipo === PARAMETROS) return parametros.value.length;
   if (tipo === FORMATOS) return formatos.value.length;
   if (tipo === CORREOS) return plantillasCorreo.value.length;
@@ -423,10 +418,7 @@ const confirmarEditorParametro = () => {
               @click="tabActivo = tipo"
             >
               <span class="truncate">{{ labelDe(tipo) }}</span>
-              <span
-                v-if="conteoDe(tipo) !== null"
-                class="text-xs tabular-nums text-n-slate-10"
-              >
+              <span class="text-xs tabular-nums text-n-slate-10">
                 {{ conteoDe(tipo) }}
               </span>
             </button>
@@ -449,7 +441,6 @@ const confirmarEditorParametro = () => {
           </div>
           <div class="flex-1" />
           <span
-            v-if="conteoDe(tabActivo) !== null"
             class="px-2 py-0.5 text-xs font-medium rounded-md bg-n-alpha-1 text-n-slate-11"
           >
             {{ conteoDe(tabActivo) }}
@@ -459,9 +450,6 @@ const confirmarEditorParametro = () => {
         <div class="flex-1 p-6 overflow-y-auto">
           <FormatosPanel v-if="esFormatos" />
           <CorreosPanel v-else-if="esCorreos" />
-          <p v-else-if="esCierres" class="mb-0 text-sm text-n-slate-11">
-            {{ t('TICKETS.ADMIN.CIERRES.EMPTY') }}
-          </p>
 
           <div
             v-else-if="uiFlags.isFetching"
