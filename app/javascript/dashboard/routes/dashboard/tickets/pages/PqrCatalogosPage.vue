@@ -7,7 +7,9 @@ import Button from 'dashboard/components-next/button/Button.vue';
 import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
 import Input from 'dashboard/components-next/input/Input.vue';
 import Select from 'dashboard/components-next/select/Select.vue';
+import ComboBox from 'dashboard/components-next/combobox/ComboBox.vue';
 import Spinner from 'dashboard/components-next/spinner/Spinner.vue';
+import TicketsAPI from 'dashboard/api/tickets';
 import FormatosPanel from '../components/helic3/formatos/FormatosPanel.vue';
 import CorreosPanel from '../components/helic3/correos/CorreosPanel.vue';
 
@@ -70,6 +72,7 @@ const CAMPOS = {
   ],
   motivos_devolucion: [],
   coberturas_ciudad: [
+    { key: 'municipio_id', tipo: 'municipio' },
     { key: 'tecnico_propio', tipo: 'bool' },
     { key: 'origen_ruta', tipo: 'texto' },
   ],
@@ -149,6 +152,25 @@ const enumOptions = campo =>
     label: t(`TICKETS.ADMIN.ENUM.${op.toUpperCase()}`),
   }));
 
+// CIU-05: catálogo DANE para elegir la ciudad de una cobertura (mismo selector que el
+// wizard de PQR en CIU-04). Lista grande: el ComboBox busca por nombre y el departamento
+// entre paréntesis desambigua los municipios que se llaman igual.
+const municipios = ref([]);
+const departamentos = ref([]);
+const municipioOptions = computed(() => {
+  const deptoPorId = Object.fromEntries(
+    departamentos.value.map(d => [d.id, d.nombre])
+  );
+  return municipios.value.map(m => ({
+    value: m.id,
+    label: deptoPorId[m.departamento_id]
+      ? `${m.nombre} (${deptoPorId[m.departamento_id]})`
+      : m.nombre,
+  }));
+});
+const labelMunicipio = id =>
+  municipioOptions.value.find(o => o.value === id)?.label || '';
+
 // Modelo editable por fila (para comparar y guardar solo si cambio).
 const ediciones = ref({});
 const soloCampos = registro => {
@@ -177,6 +199,7 @@ const reiniciarNuevo = () => {
     // primera pero manda vacio y revienta la columna NOT NULL al crear)
     if (c.tipo === 'bool') base[c.key] = c.default ?? false;
     else if (c.tipo === 'enum') [base[c.key]] = c.opciones;
+    else if (c.tipo === 'municipio') base[c.key] = null;
     else base[c.key] = '';
   });
   Object.keys(nuevo).forEach(k => delete nuevo[k]);
@@ -209,6 +232,14 @@ onMounted(() => {
   if (esAdmin.value) {
     store.dispatch('helic3Correos/fetchPlantillas').catch(() => {});
   }
+  // CIU-05: catálogo DANE para el selector de ciudad de las coberturas. Si falla, el
+  // ComboBox queda vacío pero no rompe el resto del admin.
+  TicketsAPI.municipios()
+    .then(({ data }) => {
+      departamentos.value = data.departamentos;
+      municipios.value = data.municipios;
+    })
+    .catch(() => {});
 });
 
 // Conteo por catalogo para el badge del menu lateral.
@@ -562,6 +593,16 @@ const confirmarEditorParametro = () => {
                     :disabled="!esAdmin"
                     class="w-40"
                   />
+                  <ComboBox
+                    v-else-if="campo.tipo === 'municipio'"
+                    v-model="ediciones[registro.id][campo.key]"
+                    :options="municipioOptions"
+                    :display-label="
+                      labelMunicipio(ediciones[registro.id][campo.key])
+                    "
+                    :disabled="!esAdmin"
+                    class="w-56"
+                  />
                   <Input
                     v-else
                     v-model="ediciones[registro.id][campo.key]"
@@ -654,6 +695,14 @@ const confirmarEditorParametro = () => {
                   :options="categoriaOptions"
                   :placeholder="t('TICKETS.ADMIN.FLAGS.CATEGORIA_ID')"
                   class="w-40"
+                />
+                <ComboBox
+                  v-else-if="campo.tipo === 'municipio'"
+                  v-model="nuevo[campo.key]"
+                  :options="municipioOptions"
+                  :display-label="labelMunicipio(nuevo[campo.key])"
+                  :placeholder="t('TICKETS.ADMIN.FLAGS.MUNICIPIO_ID')"
+                  class="w-56"
                 />
                 <Input
                   v-else

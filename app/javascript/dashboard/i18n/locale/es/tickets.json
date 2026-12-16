@@ -414,6 +414,7 @@
         "ES_TERMINAL": "Es la etapa final del proceso",
         "TECNICO_PROPIO": "Técnico propio (no tercerizado)",
         "ORIGEN_RUTA": "Origen de la ruta",
+        "MUNICIPIO_ID": "Ciudad (catálogo DANE)",
         "GENERA_RADICADO": "Genera radicado y cuenta frente a la SIC",
         "DETIENE_RELOJ": "Detiene el reloj legal",
         "VISIBLE_CLIENTE": "Visible para el cliente",

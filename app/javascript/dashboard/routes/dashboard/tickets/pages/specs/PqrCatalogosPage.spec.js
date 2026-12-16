@@ -1,12 +1,29 @@
-import { enableAutoUnmount, shallowMount } from '@vue/test-utils';
+import {
+  enableAutoUnmount,
+  flushPromises,
+  shallowMount,
+} from '@vue/test-utils';
 import { ref } from 'vue';
 import PqrCatalogosPage from '../PqrCatalogosPage.vue';
+import ComboBox from 'dashboard/components-next/combobox/ComboBox.vue';
 import FormatosPanel from '../../components/helic3/formatos/FormatosPanel.vue';
 import CorreosPanel from '../../components/helic3/correos/CorreosPanel.vue';
 
 const catalogos = {
   categorias: [{ id: 1 }, { id: 2 }],
   tipos: [{ id: 1 }, { id: 2 }, { id: 3 }],
+  coberturas_ciudad: [
+    {
+      id: 5,
+      nombre: 'Cali',
+      codigo: 'cali',
+      activo: true,
+      posicion: 1,
+      origen_ruta: '',
+      tecnico_propio: false,
+      municipio_id: null,
+    },
+  ],
 };
 const dispatch = vi.fn().mockResolvedValue();
 
@@ -27,6 +44,19 @@ vi.mock('dashboard/composables/store', () => ({
 vi.mock('dashboard/composables', () => ({ useAlert: vi.fn() }));
 
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: key => key }) }));
+
+// CIU-05: el selector de ciudad del catálogo DANE sale de este endpoint (igual que CIU-04).
+const municipiosApi = vi.fn(() =>
+  Promise.resolve({
+    data: {
+      departamentos: [{ id: 1, nombre: 'Valle del Cauca' }],
+      municipios: [{ id: 76, nombre: 'Cali', departamento_id: 1 }],
+    },
+  })
+);
+vi.mock('dashboard/api/tickets', () => ({
+  default: { municipios: (...args) => municipiosApi(...args) },
+}));
 
 enableAutoUnmount(afterEach);
 
@@ -120,5 +150,20 @@ describe('PqrCatalogosPage.vue — menú lateral agrupado (ADM-03)', () => {
     expect(wrapper.findComponent(FormatosPanel).exists()).toBe(true);
     await entrada(wrapper, 'CORREOS').trigger('click');
     expect(wrapper.findComponent(CorreosPanel).exists()).toBe(true);
+  });
+
+  // CIU-05: la cobertura se liga a una ciudad del catálogo DANE, elegida de ese
+  // catálogo (ComboBox con búsqueda), no escrita a mano; se guarda su municipio_id.
+  it('coberturas: el municipio se elige del catálogo DANE (CIU-05)', async () => {
+    const wrapper = montar();
+    await flushPromises();
+    await entrada(wrapper, 'COBERTURAS_CIUDAD').trigger('click');
+
+    const combo = wrapper.findComponent(ComboBox);
+    expect(combo.exists()).toBe(true);
+    expect(combo.props('options')).toContainEqual({
+      value: 76,
+      label: 'Cali (Valle del Cauca)',
+    });
   });
 });
