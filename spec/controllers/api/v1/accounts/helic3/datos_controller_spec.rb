@@ -63,6 +63,20 @@ RSpec.describe 'Datos API', type: :request do
       end
     end
 
+    # CIU-04: mandar la ciudad en texto suelto no hace nada (no está permitida): el
+    # front debe elegir un municipio del catálogo. Blinda el bug que motivó la revisión.
+    context 'when the operator sends ciudad as free text' do
+      it 'la ignora: la ciudad no se guarda' do
+        patch "/api/v1/accounts/#{account.id}/helic3/tickets/#{ticket.id}/datos",
+              params: { datos: { ciudad: 'Bogotá' } },
+              headers: administrator.create_new_auth_token,
+              as: :json
+
+        expect(response).to have_http_status(:success)
+        expect(ticket.reload.datos&.ciudad).to be_nil
+      end
+    end
+
     context 'when the detalle_tipificado belongs to another account' do
       it 'responde 404 y no crea la ficha' do
         otra = create(:account)

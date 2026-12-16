@@ -4,6 +4,7 @@ import PqrDetailPage from '../PqrDetailPage.vue';
 import Select from 'dashboard/components-next/select/Select.vue';
 import Button from 'dashboard/components-next/button/Button.vue';
 import Input from 'dashboard/components-next/input/Input.vue';
+import ComboBox from 'dashboard/components-next/combobox/ComboBox.vue';
 
 // Estado controlable del expediente actual (lo que devuelve pqrInbox/getCurrent).
 const expedienteRef = ref(null);
@@ -40,6 +41,15 @@ vi.mock('vue-i18n', () => ({
   useI18n: () => ({
     t: (key, args) => (args ? `${key} ${JSON.stringify(args)}` : key),
   }),
+}));
+
+// CIU-04: el selector de ciudad del expediente carga el catálogo DANE vía useMunicipios.
+vi.mock('dashboard/api/tickets', () => ({
+  default: {
+    municipios: vi.fn(() =>
+      Promise.resolve({ data: { departamentos: [], municipios: [] } })
+    ),
+  },
 }));
 
 // MAN-03: stub del dialogo de garantia con un open() espiable, para comprobar que
@@ -885,6 +895,34 @@ describe('PqrDetailPage.vue — ficha editable (MAN-03)', () => {
     expect(dispatch).toHaveBeenCalledWith('tickets/registrarDatos', {
       id: 7,
       datos: { detalle_tipificado_id: 3 },
+    });
+  });
+
+  // CIU-04 (revisión Jhan): la ciudad se edita con el ComboBox del catálogo y manda
+  // municipio_id (no texto de ciudad, que el backend descartaría).
+  it('edita la ciudad eligiendo un municipio del catálogo y envía municipio_id', async () => {
+    expedienteRef.value = {
+      ...expedienteBase,
+      garantia: null,
+      datos: {
+        ciudad: { valor: 'Pereira', fuente: 'erp' },
+        municipio_id: 66001,
+      },
+    };
+
+    const wrapper = montar();
+    await abrirYCampo(wrapper, 'TICKETS.DATA.FIELDS.CEDULA'); // abre la edición
+    const comboCiudad = wrapper.find('[data-testid="combo-ciudad-ficha"]');
+    await wrapper
+      .findAllComponents(ComboBox)
+      .find(c => c.element === comboCiudad.element)
+      .vm.$emit('update:modelValue', 5001);
+    await wrapper.find('form').trigger('submit');
+    await flushPromises();
+
+    expect(dispatch).toHaveBeenCalledWith('tickets/registrarDatos', {
+      id: 7,
+      datos: { municipio_id: 5001 },
     });
   });
 });
