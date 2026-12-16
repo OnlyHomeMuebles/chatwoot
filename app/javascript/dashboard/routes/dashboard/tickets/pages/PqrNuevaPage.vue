@@ -18,6 +18,7 @@ import ComboBox from 'dashboard/components-next/combobox/ComboBox.vue';
 import Icon from 'dashboard/components-next/icon/Icon.vue';
 // ERP-11: consulta del cliente por cedula contra el ERP (ERP-08) para autocompletar.
 import { useErpCliente } from '../composables/helic3/useErpCliente';
+import { useMunicipios } from '../composables/helic3/useMunicipios';
 // ERP-15: selector de facturas + productos del cliente contra el ERP.
 import { useErpFacturas } from '../composables/helic3/useErpFacturas';
 import ErpBadge from '../components/helic3/ErpBadge.vue';
@@ -115,23 +116,15 @@ const opciones = (lista, label = 'nombre') =>
 // CIU-04: catálogo DANE para el selector de ciudad. Se carga aparte de los catálogos de
 // clasificación (es una lista grande); el ComboBox busca por nombre y el departamento entre
 // paréntesis desambigua los municipios que se llaman igual (p. ej. La Unión).
-const municipios = ref([]);
-const departamentos = ref([]);
-const municipioOptions = computed(() => {
-  const deptoPorId = Object.fromEntries(
-    departamentos.value.map(d => [d.id, d.nombre])
-  );
-  return municipios.value.map(m => ({
-    value: m.id,
-    label: deptoPorId[m.departamento_id]
-      ? `${m.nombre} (${deptoPorId[m.departamento_id]})`
-      : m.nombre,
-  }));
-});
-const municipioLabel = computed(
-  () =>
-    municipioOptions.value.find(o => o.value === form.municipio_id)?.label || ''
-);
+// La carga, las opciones y la búsqueda normalizada viven en el composable compartido
+// con el expediente (useMunicipios), para no duplicar.
+const {
+  cargar: cargarMunicipios,
+  opciones: municipioOptions,
+  etiqueta: etiquetaMunicipio,
+  buscar: buscarMunicipio,
+} = useMunicipios();
+const municipioLabel = computed(() => etiquetaMunicipio(form.municipio_id));
 
 const tipoOptions = computed(() => opciones(catalogos.value.tipos));
 const motivoOptions = computed(() => opciones(catalogos.value.motivos_pqr));
@@ -207,14 +200,9 @@ onMounted(() => {
     .dispatch('tickets/getCatalogos')
     .catch(() => useAlert(t('TICKETS.CREATE.CATALOGS_ERROR')));
   store.dispatch('agents/get');
-  // CIU-04: catálogo de municipios para el selector de ciudad. Si falla, el selector queda
-  // vacío pero no bloquea crear la PQR (la ciudad es opcional).
-  TicketsAPI.municipios()
-    .then(({ data }) => {
-      departamentos.value = data.departamentos;
-      municipios.value = data.municipios;
-    })
-    .catch(() => {});
+  // CIU-04: catálogo de municipios para el selector de ciudad (composable compartido).
+  // Si falla, el selector queda vacío pero no bloquea crear la PQR (ciudad opcional).
+  cargarMunicipios();
 });
 
 const onAdjuntos = event => {
@@ -724,7 +712,9 @@ defineExpose({
                     :options="municipioOptions"
                     :display-label="municipioLabel"
                     :placeholder="t('TICKETS.NUEVA.DIRECCION.CIUDAD_PH')"
+                    use-api-results
                     class="w-full [&>div]:w-full [&>div>button]:w-full"
+                    @search="buscarMunicipio"
                     @update:model-value="erp.alEditar('municipio_id')"
                   />
                   <ErpBadge v-if="erp.tieneBadge('municipio_id')" />
