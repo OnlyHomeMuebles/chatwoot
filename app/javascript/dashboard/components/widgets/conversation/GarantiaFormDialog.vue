@@ -120,16 +120,10 @@ const resumen = computed(() =>
     : t('TICKETS.WARRANTY.FORM.SUMMARY_OTHER', { n: productos.value.length })
 );
 
-// Normaliza para cruzar la ciudad de la ficha (texto libre: "armenia", "Armenía")
-// con el nombre del catalogo ("Armenia"): sin acentos, sin espacios extremos, en
-// minusculas. Asi el precargado acierta aunque el operador no escriba igual.
-const normalizar = s =>
-  (s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toLowerCase();
-
-// Tercer argumento opcional (MAN-03/GAR-06): precarga y contexto desde el expediente.
-// { productos, producto_nombre, producto_referencia, ciudad_nombre, detalle_nombre,
-//   radicado, cliente_nombre, resultado_nombre }. Quien llame con dos argumentos (el
-// chat sin datos) obtiene una tarjeta editable y el comportamiento de siempre.
+// Tercer argumento opcional (MAN-03/GAR-06/CIU-05): precarga y contexto desde el
+// expediente. { productos, producto_nombre, producto_referencia, municipio_id,
+//   detalle_nombre, radicado, cliente_nombre, resultado_nombre }. Quien llame con
+// dos argumentos (el chat sin datos) obtiene una tarjeta editable y el de siempre.
 const open = (elTicket, elResultadoId, prefill = {}) => {
   ticket.value = elTicket;
   resultadoId.value = elResultadoId;
@@ -141,12 +135,11 @@ const open = (elTicket, elResultadoId, prefill = {}) => {
     cliente: prefill.cliente_nombre || '',
     resultado: prefill.resultado_nombre || resultado?.nombre || '',
   };
-  // La ficha guarda la ciudad como texto; el form usa el id del catalogo. Se
-  // traduce por nombre normalizado; si no hay cobertura equivalente, queda vacia y
-  // la elige el operador (nunca se envia un id inventado).
-  const ciudadBuscada = normalizar(prefill.ciudad_nombre);
+  // La ficha ya trae el id del municipio del catalogo DANE (CIU-05); el cruce es
+  // id contra id. Si ninguna cobertura es de ese municipio, queda vacia y la elige
+  // el operador (nunca se envia un id inventado).
   const ciudad = (catalogos.value.coberturas_ciudad || []).find(
-    c => normalizar(c.nombre) === ciudadBuscada
+    c => prefill.municipio_id && c.municipio_id === prefill.municipio_id
   );
   ciudadId.value = ciudad?.id || '';
   // ERP-15: una tarjeta por producto de la ficha; si no hay lista, el producto unico de la

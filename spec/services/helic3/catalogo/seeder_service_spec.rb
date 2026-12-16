@@ -186,6 +186,64 @@ RSpec.describe Helic3::Catalogo::SeederService do
     expect(bogota).to have_attributes(tecnico_propio: false, origen_ruta: 'recoleccion')
   end
 
+  # CIU-05: cada cobertura se liga a su municipio del catálogo DANE, por código DANE
+  # explícito (no por nombre: "Cali" no se llama igual que "Santiago de Cali", y hay dos
+  # "Armenia"). Así la cobertura de una garantía se resuelve por municipio_id, sin textos.
+  describe 'liga cada cobertura a su municipio del catálogo DANE (CIU-05)' do
+    # cada ciudad de cobertura con su municipio DANE. Las dos trampas: Armenia es la del
+    # Quindío (63001), no la de Antioquia (05059); y la cobertura "Cali" liga al municipio
+    # "Santiago de Cali" (76001), de nombre distinto.
+    let(:municipios_dane) do
+      [
+        { cobertura: 'Armenia', dane: '63001', nombre: 'Armenia', depto: '63' },
+        { cobertura: 'Manizales', dane: '17001', nombre: 'Manizales', depto: '17' },
+        { cobertura: 'Pereira', dane: '66001', nombre: 'Pereira', depto: '66' },
+        { cobertura: 'Cali', dane: '76001', nombre: 'Santiago de Cali', depto: '76' },
+        { cobertura: 'Bogotá', dane: '11001', nombre: 'Bogotá, D.C.', depto: '11' },
+        { cobertura: 'Ibagué', dane: '73001', nombre: 'Ibagué', depto: '73' },
+        { cobertura: 'Palmira', dane: '76520', nombre: 'Palmira', depto: '76' },
+        { cobertura: 'Popayán', dane: '19001', nombre: 'Popayán', depto: '19' },
+        { cobertura: 'Neiva', dane: '41001', nombre: 'Neiva', depto: '41' },
+        { cobertura: 'Buenaventura', dane: '76109', nombre: 'Buenaventura', depto: '76' }
+      ]
+    end
+
+    before do
+      deptos = {}
+      municipios_dane.each do |m|
+        depto = deptos[m[:depto]] ||= Helic3::Departamento.create!(codigo_dane: m[:depto], nombre: "Depto #{m[:depto]}")
+        Helic3::Municipio.create!(codigo_dane: m[:dane], nombre: m[:nombre], departamento: depto)
+      end
+      # distractor: la OTRA Armenia (Antioquia), para probar que no se liga a esta.
+      antioquia = Helic3::Departamento.create!(codigo_dane: '05', nombre: 'Antioquia')
+      Helic3::Municipio.create!(codigo_dane: '05059', nombre: 'Armenia', departamento: antioquia)
+    end
+
+    it 'liga las 10 coberturas a su municipio por código DANE (CA2)' do
+      service.sembrar!
+
+      municipios_dane.each do |m|
+        cob = Helic3::Catalogo::CoberturaCiudad.find_by!(account: account, nombre: m[:cobertura])
+        expect(cob.municipio&.codigo_dane).to eq(m[:dane]),
+                                              "#{m[:cobertura]} quedó ligada a #{cob.municipio&.codigo_dane || 'nil'}, esperaba #{m[:dane]}"
+      end
+    end
+
+    it 'liga Armenia al municipio del Quindío (63001), no al de Antioquia (05059)' do
+      service.sembrar!
+
+      armenia = Helic3::Catalogo::CoberturaCiudad.find_by!(account: account, nombre: 'Armenia')
+      expect(armenia.municipio.codigo_dane).to eq('63001')
+    end
+
+    it 'liga la cobertura "Cali" al municipio "Santiago de Cali" (76001), de nombre distinto' do
+      service.sembrar!
+
+      cali = Helic3::Catalogo::CoberturaCiudad.find_by!(account: account, nombre: 'Cali')
+      expect(cali.municipio.nombre).to eq('Santiago de Cali')
+    end
+  end
+
   it 'marca a Informacion como la unica categoria sin radicado (EXP-01)' do
     service.sembrar!
 

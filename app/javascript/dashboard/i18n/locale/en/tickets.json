@@ -414,6 +414,7 @@
         "ES_TERMINAL": "Is the final stage of the process",
         "TECNICO_PROPIO": "In-house technician (not outsourced)",
         "ORIGEN_RUTA": "Route origin",
+        "MUNICIPIO_ID": "City (DANE catalog)",
         "GENERA_RADICADO": "Generates a filing number and counts against the SIC",
         "DETIENE_RELOJ": "Pauses the legal clock",
         "VISIBLE_CLIENTE": "Visible to the client",

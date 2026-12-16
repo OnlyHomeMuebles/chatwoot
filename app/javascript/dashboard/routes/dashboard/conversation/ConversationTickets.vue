@@ -205,7 +205,7 @@ const onResultadoElegido = (ticket, resultadoId) => {
     // productos no se pasan: desde el chat se agregan en una tarjeta editable.
     const d = ticket.datos || {};
     garantiaDialogRef.value.open(ticket, resultadoId, {
-      ciudad_nombre: d.ciudad?.valor || '',
+      municipio_id: d.municipio_id || null,
       detalle_nombre: d.detalle_tipificado?.valor?.nombre || '',
       cliente_nombre: d.cliente_nombre?.valor || '',
       resultado_nombre: resultado.nombre,

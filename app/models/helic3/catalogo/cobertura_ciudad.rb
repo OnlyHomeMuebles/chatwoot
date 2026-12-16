@@ -26,4 +26,8 @@ class Helic3::Catalogo::CoberturaCiudad < ApplicationRecord
   self.table_name = 'helic3_catalogo_coberturas_ciudad'
 
   include Helic3::Catalogo::Comun
+
+  # CIU-05: la ciudad del catalogo DANE a la que corresponde esta cobertura. Opcional:
+  # una cuenta sin catalogo DANE sembrado queda sin ligar hasta que el seeder la ligue.
+  belongs_to :municipio, class_name: 'Helic3::Municipio', optional: true
 end

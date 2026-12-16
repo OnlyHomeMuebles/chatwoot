@@ -714,6 +714,7 @@ describe('PqrDetailPage.vue — resolver la PQR desde el detalle (MAN-03)', () =
         producto_nombre: { valor: 'Sofá Modular', fuente: 'ia' },
         producto_referencia: { valor: 'SOF-123', fuente: 'ia' },
         ciudad: { valor: 'Manizales', fuente: 'ia' },
+        municipio_id: 42,
       },
     };
     catalogosRef.value = { resultados };
@@ -733,7 +734,7 @@ describe('PqrDetailPage.vue — resolver la PQR desde el detalle (MAN-03)', () =
         productos: [],
         producto_nombre: 'Sofá Modular',
         producto_referencia: 'SOF-123',
-        ciudad_nombre: 'Manizales',
+        municipio_id: 42,
         detalle_nombre: '',
         radicado: '#3',
         cliente_nombre: '',

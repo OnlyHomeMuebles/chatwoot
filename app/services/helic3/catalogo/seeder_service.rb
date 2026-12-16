@@ -138,6 +138,15 @@ class Helic3::Catalogo::SeederService
   CIUDADES = %w[Armenia Manizales Pereira Cali Bogotá Ibagué Palmira Popayán Neiva Buenaventura].freeze
   CIUDADES_CON_TECNICO = %w[Armenia Manizales Pereira Cali].freeze
 
+  # CIU-05: cada cobertura a su municipio DANE, explícito. No se cruza por nombre porque
+  # es frágil: "Cali" no se llama igual que el municipio "Santiago de Cali" (76001), y hay
+  # dos "Armenia" (queremos la del Quindío, 63001, no la de Antioquia 05059).
+  COBERTURA_DANE = {
+    'Armenia' => '63001', 'Manizales' => '17001', 'Pereira' => '66001', 'Cali' => '76001',
+    'Bogotá' => '11001', 'Ibagué' => '73001', 'Palmira' => '76520', 'Popayán' => '19001',
+    'Neiva' => '41001', 'Buenaventura' => '76109'
+  }.freeze
+
   # parametros de operacion (addendum 24/08, frente B)
   PARAMETROS = [
     { clave: 'plazo_respuesta_pqr', valor: '15', unidad: 'dias_habiles' },
@@ -404,6 +413,22 @@ class Helic3::Catalogo::SeederService
       sembrar_fila(Helic3::Catalogo::CoberturaCiudad, codigo_de(ciudad),
                    nombre: ciudad, posicion: indice, tecnico_propio: con_tecnico,
                    origen_ruta: con_tecnico ? 'visita_tecnica' : 'recoleccion')
+    end
+    ligar_coberturas_a_municipios
+  end
+
+  # CIU-05: liga cada cobertura sin municipio a su DANE. Idempotente (solo las vacías) y
+  # no pisa una liga ya puesta (regla SIE-01: el seeder solo rellena huecos). Si el
+  # municipio DANE no está sembrado aún, la cobertura queda sin ligar hasta la próxima.
+  # Guarda tabla_lista? como los demás seeders: si helic3_municipios aún no existe
+  # (arranque antes de CIU-01), no revienta el arranque.
+  def ligar_coberturas_a_municipios
+    return unless tabla_lista?(Helic3::Municipio)
+
+    Helic3::Catalogo::CoberturaCiudad.where(account: @account, municipio_id: nil).find_each do |cob|
+      dane = COBERTURA_DANE[cob.nombre]
+      municipio = dane && Helic3::Municipio.find_by(codigo_dane: dane)
+      cob.update!(municipio: municipio) if municipio
     end
   end
 
