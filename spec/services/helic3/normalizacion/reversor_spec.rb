@@ -2,7 +2,7 @@
 
 require 'rails_helper'
 
-# CIU-03: revierte una corrida. Devuelve ciudad al valor que tenia y deja municipio_id en null.
+# CIU-03: revierte una corrida. Devuelve ciudad y municipio_id al valor que tenía la ficha.
 # No borra los alias aprendidos (esos se quedan). CA#5.
 RSpec.describe Helic3::Normalizacion::Reversor do
   let(:account) { create(:account) }
@@ -54,5 +54,27 @@ RSpec.describe Helic3::Normalizacion::Reversor do
     described_class.revertir(corrida)
 
     expect(Helic3::MunicipioAlias.find_by(alias_normalizado: 'bogota')&.municipio).to eq(bogota)
+  end
+
+  # Jhan (bloqueante 3): revertir tampoco debe mover updated_at de la ficha.
+  it 'no mueve el updated_at de la ficha al revertir' do
+    f = ficha('BOGOTA')
+    corrida = aplicar({ 'BOGOTA' => bogota.id })
+
+    expect { described_class.revertir(corrida) }.not_to(change { f.reload.updated_at })
+  end
+
+  # Jhan: si revertir falla, el rollback deja los datos normalizados, así que la corrida vuelve a
+  # 'completada' con el error (reintentable) en vez de quedar 'fallida'.
+  it 'si el revertir falla, la corrida queda completada con el mensaje de error' do
+    ficha('BOGOTA')
+    corrida = aplicar({ 'BOGOTA' => bogota.id })
+    # rubocop:disable RSpec/AnyInstance
+    allow_any_instance_of(Helic3::TicketDato).to receive(:update_columns).and_raise(StandardError, 'boom')
+    # rubocop:enable RSpec/AnyInstance
+
+    described_class.revertir(corrida)
+
+    expect(corrida.reload).to have_attributes(estado: 'completada', mensaje_error: 'boom')
   end
 end

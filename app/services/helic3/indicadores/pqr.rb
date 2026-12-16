@@ -3,6 +3,9 @@
 # tipo sembrado -- los tipos reales son Peticion/Queja/Reclamo/Sugerencia/
 # Felicitacion -- asi que esta pestana muestra TODAS las PQR con el tipo como
 # filtro, igual que explica el ticket (seccion 2: "no es un tipo sembrado").
+# IND-26: la pestana arranca filtrada por los tipos con derecho_peticion (el
+# filtro Tipo lo pone el cliente; "Todas las PQR" sigue usando este servicio
+# sin tipo, con todos los casos).
 class Helic3::Indicadores::Pqr
   # radicada_at es un timestamp sin zona en UTC (mismo riesgo que abierta_at en
   # Garantias): convertir a la zona del modulo antes de truncar/extraer evita
@@ -21,6 +24,7 @@ class Helic3::Indicadores::Pqr
   def call
     {
       kpis: kpis,
+      anios_disponibles: anios_disponibles,
       mensual: mensual,
       trimestral: trimestral,
       motivo_por_trimestre: motivo_desglose.por_trimestre,
@@ -64,6 +68,14 @@ class Helic3::Indicadores::Pqr
     (parte.to_f / total * 100).round(1)
   end
 
+  # IND-26: un solo año a la vez, como Garantías: los años con PQR radicadas
+  # más el año en curso.
+  def anios_disponibles
+    anios = account.tickets.cuenta_para_sic.where.not(radicada_at: nil).distinct
+                   .pluck(Arel.sql("EXTRACT(year FROM #{FECHA_LOCAL})::int"))
+    (anios | [Helic3::Indicadores::Garantias.anio_actual]).sort.reverse
+  end
+
   def mensual
     agrupar_por_fecha("DATE_TRUNC('month', #{FECHA_LOCAL})") { |fecha| fecha.strftime('%Y-%m') }
   end
@@ -88,7 +100,8 @@ class Helic3::Indicadores::Pqr
   def fila_de_periodo(fecha, cantidad, respondidas, limite)
     return nil if fecha.to_date > limite
 
-    { periodo: yield(fecha), cantidad: cantidad, respondidas: respondidas, pendientes: cantidad - respondidas }
+    { periodo: yield(fecha), cantidad: cantidad, respondidas: respondidas, pendientes: cantidad - respondidas,
+      pct_respondidas: porcentaje(respondidas, cantidad) }
   end
 
   # Motivo x trimestre (T1-T4, sumando todos los anios que entren por los

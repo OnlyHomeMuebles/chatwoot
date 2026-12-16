@@ -7,6 +7,17 @@ RSpec.describe 'Helic3 Indicadores (IND-01)', type: :request do
   let(:ticket) { create(:ticket, account: account) }
   let(:agent) { create(:user, account: account, role: :agent) }
 
+  # IND-22: sin anio, Garantias muestra el año en curso; los datos de estos
+  # ejemplos son de 2026, asi que se fija la fecha para que no dependan del dia.
+  around { |ejemplo| travel_to(Time.zone.local(2026, 12, 10, 12, 0)) { ejemplo.run } }
+
+  # IND-23: la tienda vive en la ficha del ticket (una por ticket).
+  def crear_garantia_en_tienda(tienda)
+    ticket_tienda = create(:ticket, account: account)
+    Helic3::TicketDato.create!(account: account, ticket: ticket_tienda, centro_operacion_nombre: tienda)
+    Helic3::Garantia.create!(account: account, ticket: ticket_tienda, abierta_at: Time.zone.local(2026, 1, 1, 12, 0))
+  end
+
   def get_garantias(query = {})
     get "/api/v1/accounts/#{account.id}/helic3/indicadores/garantias", params: query,
                                                                        headers: agent.create_new_auth_token, as: :json
@@ -19,26 +30,26 @@ RSpec.describe 'Helic3 Indicadores (IND-01)', type: :request do
   end
 
   it 'devuelve todas las secciones de la respuesta (incluidas las matrices por mes/trimestre)' do
-    Helic3::Garantia.create!(account: account, ticket: ticket, abierta_at: Time.zone.local(2026, 1, 1))
+    # mediodia: la medianoche UTC del 1 de enero en Bogota todavia es 2025
+    Helic3::Garantia.create!(account: account, ticket: ticket, abierta_at: Time.zone.local(2026, 1, 1, 12, 0))
 
     get_garantias
 
     expect(response).to have_http_status(:success)
     body = response.parsed_body
-    expect(body.keys).to match_array(%w[kpis mensual trimestral por_ciudad por_motivo por_detalle por_proceso
-                                        por_producto motivo_por_trimestre motivo_por_mes
+    expect(body.keys).to match_array(%w[kpis anios_disponibles mensual trimestral por_centro centro_por_mes
+                                        centros_disponibles por_motivo por_detalle por_proceso por_producto
+                                        sin_producto productos_disponibles motivo_por_trimestre motivo_por_mes
                                         detalle_por_trimestre detalle_por_mes])
     expect(body['kpis']).to eq('garantias' => 1, 'solucionadas' => 0, 'en_proceso' => 1, 'productos' => 0,
-                               'facturas' => 0, 'ratio' => 0.0)
+                               'facturas' => 0, 'ratio' => 0.0, 'subtotal' => 0.0)
   end
 
   it 'pasa los filtros de la query al servicio' do
-    ciudad = Helic3::Catalogo::CoberturaCiudad.create!(account: account, nombre: 'Manizales', codigo: 'manizales')
-    Helic3::Garantia.create!(account: account, ticket: ticket, abierta_at: Time.zone.local(2026, 1, 1),
-                             cobertura_ciudad: ciudad)
-    Helic3::Garantia.create!(account: account, ticket: ticket, abierta_at: Time.zone.local(2026, 1, 1))
+    crear_garantia_en_tienda('OM Manizales')
+    Helic3::Garantia.create!(account: account, ticket: ticket, abierta_at: Time.zone.local(2026, 1, 1, 12, 0))
 
-    get_garantias(cobertura_ciudad_id: ciudad.id)
+    get_garantias(centro_operacion: 'OM Manizales')
 
     expect(response.parsed_body['kpis']['garantias']).to eq(1)
   end
@@ -81,7 +92,7 @@ RSpec.describe 'Helic3 Indicadores (IND-01)', type: :request do
     end
 
     it 'devuelve la pagina de casos con su paginacion' do
-      Helic3::Garantia.create!(account: account, ticket: ticket, abierta_at: Time.zone.local(2026, 1, 1))
+      Helic3::Garantia.create!(account: account, ticket: ticket, abierta_at: Time.zone.local(2026, 1, 1, 12, 0))
 
       get_garantias_casos
 
@@ -93,12 +104,10 @@ RSpec.describe 'Helic3 Indicadores (IND-01)', type: :request do
     end
 
     it 'pasa los mismos filtros que #garantias' do
-      ciudad = Helic3::Catalogo::CoberturaCiudad.create!(account: account, nombre: 'Manizales', codigo: 'manizales')
-      Helic3::Garantia.create!(account: account, ticket: ticket, abierta_at: Time.zone.local(2026, 1, 1),
-                               cobertura_ciudad: ciudad)
-      Helic3::Garantia.create!(account: account, ticket: ticket, abierta_at: Time.zone.local(2026, 1, 1))
+      crear_garantia_en_tienda('OM Manizales')
+      Helic3::Garantia.create!(account: account, ticket: ticket, abierta_at: Time.zone.local(2026, 1, 1, 12, 0))
 
-      get_garantias_casos(cobertura_ciudad_id: ciudad.id)
+      get_garantias_casos(centro_operacion: 'OM Manizales')
 
       expect(response.parsed_body['total']).to eq(1)
     end
@@ -124,15 +133,15 @@ RSpec.describe 'Helic3 Indicadores (IND-01)', type: :request do
       expect(response).to have_http_status(:unauthorized)
     end
 
-    it 'devuelve las ocho secciones de la respuesta' do
+    it 'devuelve las secciones de la respuesta' do
       crear_ticket_pqr(radicada_at: Time.zone.local(2026, 1, 1, 12, 0))
 
-      get_pqr
+      get_pqr(anio: 2026)
 
       expect(response).to have_http_status(:success)
       body = response.parsed_body
-      expect(body.keys).to match_array(%w[kpis mensual trimestral motivo_por_trimestre motivo_por_mes por_motivo
-                                          por_tipo por_categoria por_resultado por_responsable])
+      expect(body.keys).to match_array(%w[kpis anios_disponibles mensual trimestral motivo_por_trimestre motivo_por_mes
+                                          por_motivo por_tipo por_categoria por_resultado por_responsable])
       expect(body['kpis']['radicadas']).to eq(1)
     end
 
@@ -199,25 +208,22 @@ RSpec.describe 'Helic3 Indicadores (IND-01)', type: :request do
       expect(response.body.b).to start_with("\xEF\xBB\xBF".b)
       cuerpo = response.body.delete_prefix("\xEF\xBB\xBF")
       filas = CSV.parse(cuerpo, col_sep: ';')
-      expect(filas.first).to eq(['Mes', 'Garantías', 'Solucionadas', 'En proceso'])
-      expect(filas.second).to eq(%w[2026-01 1 1 0])
+      # IND-22: las 7 columnas de la tabla en pantalla
+      expect(filas.first).to eq(%w[Mes Garantías Facturas Ratio Solucionadas Gestión Subtotal])
+      expect(filas.second).to eq(%w[Enero 1 0 0,0 1 0 0,0])
     end
 
     it 'pasa los filtros de la query al servicio' do
-      ciudad = Helic3::Catalogo::CoberturaCiudad.create!(account: account, nombre: 'Manizales', codigo: 'manizales')
-      otra_ciudad = Helic3::Catalogo::CoberturaCiudad.create!(account: account, nombre: 'Pereira', codigo: 'pereira')
-      Helic3::Garantia.create!(account: account, ticket: ticket, abierta_at: Time.zone.local(2026, 1, 1, 12, 0),
-                               cobertura_ciudad: ciudad)
-      Helic3::Garantia.create!(account: account, ticket: ticket, abierta_at: Time.zone.local(2026, 1, 1, 12, 0),
-                               cobertura_ciudad: otra_ciudad)
+      crear_garantia_en_tienda('OM Manizales')
+      crear_garantia_en_tienda('OM Pereira')
       carga = Helic3::Carga.create!(account: account, tipo: 'facturas', modo: 'anexar', nombre_archivo: 'facturas.csv')
       Helic3::FacturaVenta.create!(account: account, carga: carga, numero_documento: 'F-1',
-                                   centro_operacion: 'Manizales', fecha: Date.new(2026, 1, 1), valor_subtotal: 1)
+                                   centro_operacion: 'OM Manizales', fecha: Date.new(2026, 1, 1), valor_subtotal: 1)
 
-      get_garantias_csv('por_ciudad', cobertura_ciudad_id: ciudad.id)
+      get_garantias_csv('por_centro', centro_operacion: 'OM Manizales')
 
       filas = CSV.parse(response.body.delete_prefix("\xEF\xBB\xBF"), col_sep: ';')
-      expect(filas).to contain_exactly(%w[Etiqueta Cantidad], %w[Manizales 1])
+      expect(filas).to eq([%w[Tienda Garantías Facturas Ratio], ['OM Manizales', '1', '1', '100,0']])
     end
 
     # Las etiquetas nil del JSON (N3, PR #113) se traducen a texto fijo en el
@@ -232,16 +238,16 @@ RSpec.describe 'Helic3 Indicadores (IND-01)', type: :request do
       expect(filas).to include(['Sin motivo', '1'])
     end
 
-    # "quita ese sin ciudad": una tienda sin asignar no es comparable contra
-    # las demas, asi que se excluye del desglose (pantalla y CSV), a
-    # diferencia de motivo/detalle/proceso donde "sin dato" si es util.
-    it 'excluye del CSV las garantias sin ciudad asignada' do
+    # IND-23: como en el Dash CX, la tabla de tiendas suma lo mismo que la
+    # tarjeta Garantias, asi que las garantias sin tienda van en "Sin tienda"
+    # (pantalla y CSV) en vez de quedar por fuera.
+    it 'pone en "Sin tienda" las garantias sin tienda asignada' do
       Helic3::Garantia.create!(account: account, ticket: ticket, abierta_at: Time.zone.local(2026, 1, 1, 12, 0))
 
-      get_garantias_csv('por_ciudad')
+      get_garantias_csv('por_centro')
 
       filas = CSV.parse(response.body.delete_prefix("\xEF\xBB\xBF"), col_sep: ';')
-      expect(filas).to eq([%w[Etiqueta Cantidad]])
+      expect(filas).to eq([%w[Tienda Garantías Facturas Ratio], ['Sin tienda', '1', '0', '0,0']])
     end
   end
 
@@ -262,16 +268,15 @@ RSpec.describe 'Helic3 Indicadores (IND-01)', type: :request do
       expect(response).to have_http_status(:unprocessable_entity)
     end
 
-    it 'descarga motivo_por_trimestre con las columnas T1-T4 y total' do
+    it 'descarga motivo_por_trimestre con los trimestres con datos y la fila Total (IND-26)' do
       Helic3::Ticket.create!(account: account, title: 'Caso', categoria: categoria, motivo_pqr: motivo,
                              radicada_at: Time.zone.local(2026, 1, 1, 12, 0))
 
-      get_pqr_csv('motivo_por_trimestre')
+      get_pqr_csv('motivo_por_trimestre', anio: 2026)
 
       expect(response.headers['Content-Type']).to eq('text/csv')
       filas = CSV.parse(response.body.delete_prefix("\xEF\xBB\xBF"), col_sep: ';')
-      expect(filas.first).to eq(%w[Motivo T1 T2 T3 T4 Total])
-      expect(filas.second).to eq(%w[Calidad 1 0 0 0 1])
+      expect(filas).to eq([%w[Motivo T1 Total], %w[Calidad 1 1], %w[Total 1 1]])
     end
   end
 
@@ -322,7 +327,15 @@ RSpec.describe 'Helic3 Indicadores (IND-01)', type: :request do
     end
   end
 
-  describe 'GET devoluciones (IND-06)' do
+  # IND-28: la pestaña Devoluciones lee el Excel de devoluciones de dinero
+  # (IND-27), ya no los expedientes de devolución (D5).
+  def crear_devolucion_dinero(cuenta, mes_devolucion:, valor:)
+    carga = Helic3::Carga.create!(account: cuenta, tipo: 'devoluciones', modo: 'anexar', usuario: agent, anio: 2026,
+                                  nombre_archivo: 'devoluciones.csv', estado: 'completado')
+    Helic3::DevolucionDinero.create!(account: cuenta, carga: carga, anio: 2026, mes_devolucion: mes_devolucion, valor: valor)
+  end
+
+  describe 'GET devoluciones (IND-06, IND-28)' do
     def get_devoluciones(query = {})
       get "/api/v1/accounts/#{account.id}/helic3/indicadores/devoluciones", params: query,
                                                                             headers: agent.create_new_auth_token,
@@ -335,24 +348,21 @@ RSpec.describe 'Helic3 Indicadores (IND-01)', type: :request do
       expect(response).to have_http_status(:unauthorized)
     end
 
-    it 'devuelve las doce secciones de la respuesta' do
-      Helic3::Devolucion.create!(account: account, ticket: ticket, abierta_at: Time.zone.local(2026, 1, 1))
+    it 'devuelve las secciones del tablero de devoluciones de dinero' do
+      crear_devolucion_dinero(account, mes_devolucion: 1, valor: 50_000)
 
       get_devoluciones
 
       expect(response).to have_http_status(:success)
       body = response.parsed_body
-      expect(body.keys).to match_array(%w[kpis mensual trimestral por_ciudad por_tienda por_motivo por_detalle
-                                          por_proceso por_producto motivo_por_trimestre motivo_por_mes
-                                          detalle_por_trimestre detalle_por_mes])
-      expect(body['kpis']).to eq('devoluciones' => 1, 'solucionadas' => 0, 'en_proceso' => 1, 'productos' => 0,
+      expect(body.keys).to match_array(%w[anios_disponibles opciones kpis mensual por_tienda por_motivo
+                                          motivo_por_trimestre motivo_por_mes])
+      expect(body['kpis']).to eq('devoluciones' => 1, 'valor_total' => 50_000.0, 'promedio' => 50_000.0,
                                  'tiendas_afectadas' => 0)
     end
 
     it 'no expone las devoluciones de otra cuenta' do
-      otra_cuenta = create(:account)
-      otro_ticket = create(:ticket, account: otra_cuenta)
-      Helic3::Devolucion.create!(account: otra_cuenta, ticket: otro_ticket, abierta_at: Time.zone.local(2026, 1, 1))
+      crear_devolucion_dinero(create(:account), mes_devolucion: 1, valor: 50_000)
 
       get_devoluciones
 
@@ -401,9 +411,8 @@ RSpec.describe 'Helic3 Indicadores (IND-01)', type: :request do
       expect(response).to have_http_status(:unprocessable_entity)
     end
 
-    it 'descarga el detalle mensual con BOM, separador ; y la columna "Devoluciones"' do
-      Helic3::Devolucion.create!(account: account, ticket: ticket, abierta_at: Time.zone.local(2026, 1, 10, 12, 0),
-                                 cerrada_at: Time.zone.local(2026, 1, 20, 12, 0))
+    it 'descarga el detalle mensual con BOM, separador ; y las columnas de la tabla' do
+      crear_devolucion_dinero(account, mes_devolucion: 1, valor: 50_000)
 
       get_devoluciones_csv('mensual')
 
@@ -411,8 +420,8 @@ RSpec.describe 'Helic3 Indicadores (IND-01)', type: :request do
       expect(response.headers['Content-Type']).to eq('text/csv')
       expect(response.body.b).to start_with("\xEF\xBB\xBF".b)
       filas = CSV.parse(response.body.delete_prefix("\xEF\xBB\xBF"), col_sep: ';')
-      expect(filas.first).to eq(['Mes', 'Devoluciones', 'Solucionadas', 'En proceso'])
-      expect(filas.second).to eq(%w[2026-01 1 1 0])
+      expect(filas.first).to eq(['Mes', 'Devoluciones', 'Valor facturación', 'Valor devuelto', 'Dev./Fact. %', 'Promedio'])
+      expect(filas.second).to eq(['Enero', '1', '0,0', '50000,0', nil, '50000,0'])
     end
   end
 end

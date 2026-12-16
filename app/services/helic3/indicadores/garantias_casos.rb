@@ -2,9 +2,14 @@
 # mockup v12): ordenada por urgencia (vencidas primero, solucionadas al
 # final) y paginada. Vive en su propia clase (mismo criterio aplicado a
 # Helic3::Indicadores::DevolucionesCasos en el PR #149) para no inflar
-# Helic3::Indicadores::Garantias -- el ordenamiento usa una clave liviana
-# para TODAS las garantias filtradas, y solo las 7 de la pagina final pagan
-# el costo de numero_radicado/cliente/centro/proceso.
+# Helic3::Indicadores::Garantias. Solo las 7 de la pagina final pagan el
+# costo de numero_radicado/cliente/centro/proceso.
+#
+# IND-29: la urgencia (presupuesto en dias habiles) solo se calcula para las
+# garantias abiertas; las cerradas (cerrada_at, la misma "Solucionadas" de la
+# tarjeta) van al final por id sin cargarse en memoria -- con el año completo
+# son la gran mayoria. El nombre sale de la ficha (como la bandeja, BAN-12) y
+# el centro es la tienda de la ficha (IND-23).
 class Helic3::Indicadores::GarantiasCasos
   POR_PAGINA = 7
   RANGO_URGENCIA = { rojo: 0, amarillo: 1, verde: 2, sin_presupuesto: 3, resuelta: 4 }.freeze
@@ -15,18 +20,23 @@ class Helic3::Indicadores::GarantiasCasos
   end
 
   def listar(pagina: 1)
-    calendario = Helic3::CalendarioHabil.new
-    parametros = Helic3::ParametrosGarantia.desde_catalogo(account, ambito: :garantia)
-    ordenadas = garantias_filtradas
-                .includes(items: :proceso)
-                .map { |garantia| clave_urgencia(garantia, parametros, calendario) }
-                .sort_by { |clave| [clave[:rango], clave[:garantia_id]] }
+    en_gestion, resueltas = claves_abiertas.partition { |clave| clave[:rango] < RANGO_URGENCIA[:resuelta] }
+    cerradas = garantias_filtradas.where.not(cerrada_at: nil).pluck(:id).map { |id| clave_resuelta(id) }
+    ordenadas = en_gestion.sort_by { |clave| [clave[:rango], clave[:garantia_id]] } +
+                (resueltas + cerradas).sort_by { |clave| clave[:garantia_id] }
     paginar(ordenadas, pagina)
   end
 
   private
 
   attr_reader :account, :garantias_filtradas
+
+  def claves_abiertas
+    calendario = Helic3::CalendarioHabil.new
+    parametros = Helic3::ParametrosGarantia.desde_catalogo(account, ambito: :garantia)
+    garantias_filtradas.abiertas.includes(items: :proceso)
+                       .map { |garantia| clave_urgencia(garantia, parametros, calendario) }
+  end
 
   def clave_urgencia(garantia, parametros, calendario)
     resuelta = garantia.resuelta?
@@ -35,25 +45,36 @@ class Helic3::Indicadores::GarantiasCasos
       rango: rango_urgencia_de_caso(resuelta, presupuesto) }
   end
 
+  def clave_resuelta(garantia_id)
+    { garantia_id: garantia_id, resuelta: true, presupuesto: nil, rango: RANGO_URGENCIA[:resuelta] }
+  end
+
   def filas_de_pagina(claves)
     garantias = Helic3::Garantia.where(id: claves.pluck(:garantia_id))
-                                .includes(:cobertura_ciudad, items: :proceso, ticket: { conversation: :contact })
+                                .includes(items: :proceso, ticket: [:datos, { conversation: :contact }])
                                 .index_by(&:id)
     claves.map { |clave| fila_de_caso(garantias.fetch(clave[:garantia_id]), clave) }
   end
 
+  # "Ver caso" abre el expediente (ticket_id), exista o no conversacion.
   def fila_de_caso(garantia, clave)
-    conversacion = garantia.ticket.conversation
+    ticket = garantia.ticket
     {
       id: garantia.id,
+      ticket_id: ticket.id,
       numero_radicado: garantia.numero_radicado,
-      cliente: conversacion&.contact&.name,
-      centro_operacion: garantia.cobertura_ciudad&.nombre,
+      cliente: cliente_de(ticket),
+      centro_operacion: ticket.datos&.centro_operacion_nombre.presence,
       proceso: garantia.proceso_visible&.nombre,
       etapa: clave[:resuelta] ? 'solucionada' : 'en_gestion',
-      conversation_display_id: conversacion&.display_id,
       vencimiento: vencimiento_de_caso(clave[:resuelta], clave[:presupuesto])
     }
+  end
+
+  # Mismo criterio de la bandeja (_pqr.json.jbuilder): la ficha primero; los
+  # casos migrados no tienen conversacion.
+  def cliente_de(ticket)
+    ticket.datos&.cliente_nombre.presence || ticket.conversation&.contact&.name
   end
 
   def vencimiento_de_caso(resuelta, presupuesto)

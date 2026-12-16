@@ -13,6 +13,10 @@ class Helic3::SuperAdmin::NormalizacionesController < SuperAdmin::ApplicationCon
   def index
     @filas = Helic3::Normalizacion::Analizador.analizar(@cuenta)
     @municipios = Helic3::Municipio.activos.includes(:departamento).order(:nombre)
+    # Etiqueta "Nombre (Departamento)" por id, armada aqui una sola vez. Las filas automaticas
+    # la usan sin tocar fila.municipio.departamento (los municipios del indice no lo traen cargado,
+    # seria un N+1), y la vista arma el catalogo clonable a partir de @municipios.
+    @etiqueta_municipio = @municipios.to_h { |m| [m.id, "#{m.nombre} (#{m.departamento.nombre})"] }
     @corridas = Helic3::Normalizacion::Corrida.where(account: @cuenta).order(created_at: :desc)
     @en_curso = @corridas.en_curso.exists?
   end

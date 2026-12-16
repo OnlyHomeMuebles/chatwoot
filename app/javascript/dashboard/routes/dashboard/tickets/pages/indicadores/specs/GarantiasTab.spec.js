@@ -1,5 +1,6 @@
 import { shallowMount, mount, flushPromises } from '@vue/test-utils';
 import Button from 'dashboard/components-next/button/Button.vue';
+import ComboBox from 'dashboard/components-next/combobox/ComboBox.vue';
 import GarantiasTab from '../GarantiasTab.vue';
 
 // vi.mock(...) se iza (hoisted) al tope del archivo; vi.hoisted() es la forma
@@ -58,16 +59,23 @@ const indicadoresVacios = () => ({
   },
   mensual: [],
   trimestral: [],
-  por_ciudad: [],
+  por_centro: [],
+  centro_por_mes: [],
   por_motivo: [],
   por_detalle: [],
   por_proceso: [],
   por_producto: [],
+  sin_producto: 0,
+  productos_disponibles: [],
   motivo_por_trimestre: [],
   motivo_por_mes: [],
   detalle_por_trimestre: [],
   detalle_por_mes: [],
 });
+
+// IND-22: Garantías muestra un solo año a la vez, por defecto el actual, y
+// siempre lo envía en la petición.
+const ANIO_ACTUAL = new Date().getFullYear();
 
 describe('GarantiasTab.vue (IND-01)', () => {
   beforeEach(() => {
@@ -81,7 +89,7 @@ describe('GarantiasTab.vue (IND-01)', () => {
     shallowMount(GarantiasTab);
 
     expect(dispatch).toHaveBeenCalledWith('tickets/getCatalogos');
-    expect(fetchGarantias).toHaveBeenCalledWith({});
+    expect(fetchGarantias).toHaveBeenCalledWith({ anio: ANIO_ACTUAL });
   });
 
   it('no muestra tarjetas ni el aviso de vacio mientras esta cargando', () => {
@@ -106,7 +114,7 @@ describe('GarantiasTab.vue (IND-01)', () => {
       ...indicadoresVacios(),
       kpis: { garantias: 5, solucionadas: 2, en_proceso: 3, productos: 7 },
     };
-    const wrapper = shallowMount(GarantiasTab);
+    const wrapper = mount(GarantiasTab);
 
     expect(wrapper.text()).toContain('5');
     expect(wrapper.text()).toContain('2');
@@ -127,7 +135,7 @@ describe('GarantiasTab.vue (IND-01)', () => {
         ratio: 5.0,
       },
     };
-    const wrapper = shallowMount(GarantiasTab);
+    const wrapper = mount(GarantiasTab);
 
     expect(wrapper.text()).toContain('100');
     expect(wrapper.text()).toContain('5%');
@@ -154,34 +162,37 @@ describe('GarantiasTab.vue (IND-01)', () => {
 
   // N3 (revision de Jhan, PR #113): el backend devuelve etiqueta: null en vez de
   // "Sin ciudad" quemado en español; el frontend traduce con la clave del i18n.
-  it('N3: traduce una etiqueta nula con la clave NO_CITY de la seccion', () => {
+  // IND-23: el centro de operación es por tienda, así que la clave es NO_STORE.
+  it('N3: traduce una etiqueta nula con la clave NO_STORE de la seccion', () => {
     garantiasRef = {
       ...indicadoresVacios(),
       kpis: { garantias: 2, solucionadas: 0, en_proceso: 2, productos: 0 },
-      por_ciudad: [{ etiqueta: null, cantidad: 2 }],
+      por_centro: [
+        { etiqueta: null, valor: null, cantidad: 2, facturas: 0, ratio: 0 },
+      ],
     };
-    const wrapper = shallowMount(GarantiasTab);
+    const wrapper = mount(GarantiasTab);
 
-    expect(wrapper.text()).toContain('HELIC3_INDICADORES.GARANTIAS.NO_CITY');
+    expect(wrapper.text()).toContain('HELIC3_INDICADORES.GARANTIAS.NO_STORE');
   });
 
-  // IND-03: "Centro de operacion" trae facturas y ratio por ciudad, no solo
-  // la cantidad de garantias.
-  it('muestra facturas y ratio por ciudad en "Centro de operacion"', () => {
+  // IND-03: "Centro de operacion" trae facturas y ratio, no solo la cantidad
+  // de garantias. IND-23: por tienda.
+  it('muestra facturas y ratio por tienda en "Centro de operacion"', () => {
     garantiasRef = {
       ...indicadoresVacios(),
       kpis: { garantias: 2, solucionadas: 0, en_proceso: 2, productos: 0 },
-      por_ciudad: [
+      por_centro: [
         {
-          etiqueta: 'Manizales',
-          valor: 1,
+          etiqueta: 'OM Manizales',
+          valor: 'om manizales',
           cantidad: 2,
           facturas: 10,
           ratio: 20.0,
         },
       ],
     };
-    const wrapper = shallowMount(GarantiasTab);
+    const wrapper = mount(GarantiasTab);
 
     expect(wrapper.text()).toContain('10');
     expect(wrapper.text()).toContain('20%');
@@ -202,40 +213,31 @@ describe('GarantiasTab.vue (IND-01)', () => {
     expect(opcionesDeMes).not.toContain('1');
   });
 
-  describe('filtro de producto (texto libre)', () => {
+  describe('filtro de producto', () => {
     beforeEach(() => {
       garantiasRef = indicadoresVacios();
     });
 
-    // a diferencia de los selectores (aplican de inmediato), el texto libre se
-    // debounca: sin esto, cada tecla dispara una consulta y una respuesta
-    // tardia de un termino viejo podria pisar una mas nueva en pantalla. Mount
-    // completo (no shallow) para que el Input real dispare el v-model.
-    it('no pide los indicadores de inmediato al escribir; espera el debounce', async () => {
-      vi.useFakeTimers({ shouldAdvanceTime: true });
+    // IND-24: el producto se elige en un selector con búsqueda (ya no es texto
+    // libre), así que aplica de inmediato, como los demás selectores.
+    it('elegir un producto en el selector pide los indicadores de inmediato', async () => {
       const wrapper = mount(GarantiasTab);
       await flushPromises();
       fetchGarantias.mockClear();
 
-      await wrapper
-        .find(
-          'input[placeholder="HELIC3_INDICADORES.FILTERS.PRODUCT_PLACEHOLDER"]'
-        )
-        .setValue('Cama');
-      expect(fetchGarantias).not.toHaveBeenCalled();
-
-      vi.advanceTimersByTime(300);
+      wrapper.findComponent(ComboBox).vm.$emit('update:modelValue', 'Cama');
       await flushPromises();
+
       expect(fetchGarantias).toHaveBeenCalledTimes(1);
-      expect(fetchGarantias).toHaveBeenCalledWith({ producto: 'Cama' });
-      vi.useRealTimers();
+      expect(fetchGarantias).toHaveBeenCalledWith({
+        anio: ANIO_ACTUAL,
+        producto: 'Cama',
+      });
     });
 
-    // Paridad con Devoluciones y con el Dash CX: clickear un producto de la
-    // tabla "Por producto" filtra todo el tablero por el (mismo filtro que el
-    // campo de texto, con el mismo debounce).
-    it('al hacer click en un producto, lo deja como filtro y vuelve a pedir', async () => {
-      vi.useFakeTimers({ shouldAdvanceTime: true });
+    // Paridad con el Dash CX: clic en la barra de un producto de "Recuento por
+    // producto" filtra todo el tablero por él (IND-24: la fila abre el detalle).
+    it('al hacer click en la barra de un producto, lo deja como filtro y vuelve a pedir', async () => {
       garantiasRef = {
         ...indicadoresVacios(),
         kpis: { garantias: 4, solucionadas: 0, en_proceso: 4, productos: 4 },
@@ -245,17 +247,13 @@ describe('GarantiasTab.vue (IND-01)', () => {
       await flushPromises();
       fetchGarantias.mockClear();
 
-      const boton = wrapper
-        .findAll('button')
-        .find(btn => btn.text() === 'Cama Barcelona');
-      await boton.trigger('click');
-
-      vi.advanceTimersByTime(300);
+      await wrapper.find('[data-testid="barra-horizontal"]').trigger('click');
       await flushPromises();
+
       expect(fetchGarantias).toHaveBeenCalledWith({
+        anio: ANIO_ACTUAL,
         producto: 'Cama Barcelona',
       });
-      vi.useRealTimers();
     });
 
     // El rediseño sustituye las tablas planas motivo/detalle/etapa por la
@@ -266,7 +264,7 @@ describe('GarantiasTab.vue (IND-01)', () => {
         kpis: { garantias: 4, solucionadas: 0, en_proceso: 4, productos: 4 },
         por_producto: [{ etiqueta: 'Cama Barcelona', cantidad: 4 }],
       };
-      const wrapper = shallowMount(GarantiasTab);
+      const wrapper = mount(GarantiasTab);
 
       expect(wrapper.text()).toContain(
         'HELIC3_INDICADORES.GARANTIAS.BY_PRODUCT_CHART'
@@ -276,7 +274,6 @@ describe('GarantiasTab.vue (IND-01)', () => {
     // Al hundir un producto aparece una "x" para quitar ESE filtro sin tocar
     // los demás (misma idea que la "x" de las matrices por trimestre).
     it('al hundir un producto aparece la "x" para quitar ese filtro', async () => {
-      vi.useFakeTimers({ shouldAdvanceTime: true });
       garantiasRef = {
         ...indicadoresVacios(),
         kpis: { garantias: 4, solucionadas: 0, en_proceso: 4, productos: 4 },
@@ -285,17 +282,13 @@ describe('GarantiasTab.vue (IND-01)', () => {
       const wrapper = mount(GarantiasTab);
       await flushPromises();
 
-      const boton = wrapper
-        .findAll('button')
-        .find(btn => btn.text() === 'Cama Barcelona');
-      await boton.trigger('click');
+      await wrapper.find('[data-testid="barra-horizontal"]').trigger('click');
       await flushPromises();
 
       const hayX = wrapper
         .findAllComponents(Button)
         .some(b => b.props('label') === 'HELIC3_INDICADORES.FILTERS.REMOVE');
       expect(hayX).toBe(true);
-      vi.useRealTimers();
     });
   });
 
@@ -330,8 +323,11 @@ describe('GarantiasTab.vue (IND-01)', () => {
     expect(grupoT2).toBeTruthy();
     await grupoT2.trigger('click');
 
-    expect(wrapper.text()).toContain('2026-04');
-    expect(wrapper.text()).not.toContain('2026-01');
+    // IND-21: los meses se ven por nombre, nunca "2026-04".
+    const encabezados = wrapper.findAll('th').map(th => th.text());
+    expect(encabezados).toContain('Abril');
+    expect(encabezados).not.toContain('Enero');
+    expect(wrapper.text()).not.toContain('2026-04');
     expect(wrapper.text()).toContain(
       'HELIC3_INDICADORES.GARANTIAS.BACK_TO_QUARTERS'
     );

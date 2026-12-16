@@ -115,4 +115,23 @@ RSpec.describe Helic3::Municipios::Resolver do
       expect { described_class.ciudad_de(bogota.id) }.to raise_error(ActiveRecord::RecordNotFound)
     end
   end
+
+  # Jhan (rendimiento): emparejar con un indice precomputado debe dar exactamente el mismo
+  # resultado que armandolo en cada llamada. Cubre las cinco variantes que pidio revisar.
+  describe '.emparejar con indice precomputado' do
+    it 'da el mismo estado y municipio que sin indice, en todas las variantes' do
+      Helic3::MunicipioAlias.create!(municipio: bogota, alias_normalizado: 'la capital')
+      antioquia = Helic3::Departamento.create!(codigo_dane: '05', nombre: 'Antioquia')
+      Helic3::Municipio.create!(codigo_dane: '05001', nombre: 'Medellín', departamento: antioquia, activo: false)
+
+      indice = described_class.construir_indice
+
+      ['BOGOTA', 'Bogotá, D.C.', 'La Union', 'LA CAPITAL', 'Medellín', 'Barrio xyz 123', ''].each do |texto|
+        con = described_class.emparejar(texto, indice)
+        sin = described_class.emparejar(texto)
+        expect(con.estado).to eq(sin.estado), "estado difiere para #{texto.inspect}"
+        expect(con.municipio).to eq(sin.municipio), "municipio difiere para #{texto.inspect}"
+      end
+    end
+  end
 end

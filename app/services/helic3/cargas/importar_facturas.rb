@@ -1,8 +1,10 @@
-# IND-03 (parcial): sube el CSV de facturas de Siesa y lo vuelca en
-# helic3_facturas_venta. Hoy solo CSV -- .xlsx/.txt quedan para cuando el
-# conversor de FMT-01 (Helic3::Formatos::Conversor) este disponible aqui;
-# no se agrega ninguna gema nueva para leer Excel (mismo criterio del
-# documento de tickets, seccion 8).
+# IND-03 (parcial): sube el archivo de facturas de Siesa y lo vuelca en
+# helic3_facturas_venta.
+#
+# IND-20: acepta .xlsx, .csv y .txt, como el Dash CX. El .xlsx se pasa a CSV en
+# el servidor con LibreOffice (Helic3::Formatos::Conversor.a_csv), sin gemas
+# nuevas para leer Excel; el controlador guarda ese CSV como archivo de la
+# carga, asi que el job siempre procesa texto.
 #
 # Columnas requeridas, exactas como las exporta Siesa (confirmadas en el
 # Dash CX, seccion "Referencia" del documento de tickets): Nro documento,
@@ -15,6 +17,11 @@
 # una Carga ya existente.
 class Helic3::Cargas::ImportarFacturas
   COLUMNAS_REQUERIDAS = ['Nro documento', 'Desc. C.O.', 'Fecha', 'Valor subtotal'].freeze
+  # IND-20: el Dash CX acepta "Valor subtotal local" como "Valor subtotal".
+  ALIAS_COLUMNAS = { 'Valor subtotal local' => 'Valor subtotal' }.freeze
+  EXTENSIONES = %w[.xlsx .csv .txt].freeze
+  # Cuantas columnas del encabezado se muestran al validar (como el Dash CX).
+  CABECERA_VISIBLE = 8
 
   ColumnasFaltantes = Class.new(StandardError)
 
@@ -30,20 +37,59 @@ class Helic3::Cargas::ImportarFacturas
   # mismo mapeo normalizado->canonico se usa para VALIDAR y para LEER (como
   # header_converter de CSV.parse), asi los dos caminos nunca pueden
   # desincronizarse.
-  CANONICOS_POR_NORMALIZADO = COLUMNAS_REQUERIDAS.index_by { |columna| normalizar_encabezado(columna) }.freeze
+  CANONICOS_POR_NORMALIZADO = COLUMNAS_REQUERIDAS.index_by { |columna| normalizar_encabezado(columna) }
+                                                 .merge(ALIAS_COLUMNAS.transform_keys { |columna| normalizar_encabezado(columna) })
+                                                 .freeze
 
   def self.convertir_encabezado(encabezado)
     CANONICOS_POR_NORMALIZADO.fetch(normalizar_encabezado(encabezado), encabezado)
   end
 
+  def self.extension_permitida?(nombre_archivo)
+    EXTENSIONES.include?(File.extname(nombre_archivo.to_s).downcase)
+  end
+
+  # Texto CSV de un archivo subido: un .xlsx pasa por LibreOffice; un .csv o
+  # .txt solo se decodifica.
+  def self.texto_de(bytes, nombre_archivo)
+    return Helic3::Formatos::Conversor.a_csv(bytes) if File.extname(nombre_archivo.to_s).casecmp?('.xlsx')
+
+    decodificar(bytes)
+  end
+
+  # Siesa exporta en UTF-8, pero si alguien abre el CSV en Excel y lo re-guarda
+  # (Karen, revision de Jhan) suele quedar en Windows-1252 -- se detecta por
+  # validez de encoding en vez de asumir siempre UTF-8. Se quita el BOM.
+  def self.decodificar(crudo)
+    utf8 = crudo.dup.force_encoding('UTF-8')
+    contenido = utf8.valid_encoding? ? utf8 : crudo.dup.force_encoding('Windows-1252').encode('UTF-8')
+    contenido.delete_prefix("\xEF\xBB\xBF")
+  end
+
   # Chequeo rapido y sincronico, ANTES de crear la Carga o encolar el job: el
   # usuario quiere saber ya si el archivo no sirve, no esperar a que arranque
-  # el job para enterarse. Solo lee el encabezado (primera linea).
+  # el job para enterarse. Devuelve el texto CSV, que es lo que se guarda como
+  # archivo de la carga.
   def self.verificar_columnas!(archivo)
-    primera_linea = archivo.read.force_encoding('UTF-8').delete_prefix("\xEF\xBB\xBF")
-    verificar_encabezados!(primera_linea)
+    contenido = texto_de(archivo.read, archivo.try(:original_filename))
+    verificar_encabezados!(contenido)
+    contenido
   ensure
     archivo.rewind
+  end
+
+  # IND-20: lo que la pantalla muestra antes de procesar (POST cargas/validar),
+  # sin guardar nada.
+  def self.validar(archivo)
+    contenido = texto_de(archivo.read, archivo.original_filename)
+    cabecera = primer_encabezado(contenido)
+    faltantes = columnas_faltantes(contenido)
+    {
+      registros: CSV.parse(contenido, headers: true, col_sep: columna_separadora(contenido)).size,
+      faltantes: faltantes,
+      encontradas: COLUMNAS_REQUERIDAS - faltantes,
+      cabecera: cabecera.first(CABECERA_VISIBLE)
+    }
   end
 
   # Revision de Jhan: Siesa no siempre manda el encabezado identico -- a veces
@@ -51,11 +97,14 @@ class Helic3::Cargas::ImportarFacturas
   # ';'/','. Se compara normalizado (sin tildes, minusculas) en vez de exigir
   # una grafia exacta.
   def self.verificar_encabezados!(contenido)
-    encabezados_convertidos = primer_encabezado(contenido).map { |columna| convertir_encabezado(columna) }
-    faltantes = COLUMNAS_REQUERIDAS - encabezados_convertidos
+    faltantes = columnas_faltantes(contenido)
     return if faltantes.empty?
 
     raise ColumnasFaltantes, "faltan las columnas: #{faltantes.join(', ')}"
+  end
+
+  def self.columnas_faltantes(contenido)
+    COLUMNAS_REQUERIDAS - primer_encabezado(contenido).map { |columna| convertir_encabezado(columna) }
   end
 
   def self.primer_encabezado(contenido)
@@ -68,6 +117,38 @@ class Helic3::Cargas::ImportarFacturas
     primera_linea = contenido.each_line.first.to_s
     conteos = { "\t" => primera_linea.count("\t"), ';' => primera_linea.count(';'), ',' => primera_linea.count(',') }
     conteos.max_by { |_separador, cantidad| cantidad }.first
+  end
+
+  # IND-27: publico porque la carga de devoluciones lee los valores igual.
+  #
+  # Formato colombiano: el punto SIEMPRE es separador de miles, nunca decimal
+  # (una factura redonda sin centavos llega como "1.200.000", no "1200000.00").
+  # Se descarta primero, y solo si queda una coma esa es la decimal ("1.234.567,89"
+  # -> "1234567,89" -> "1234567.89"). Sin coma, el numero ya es el valor final
+  # ("1.200.000" -> "1200000", "500000" -> "500000").
+  #
+  # BigDecimal, no Float (revision de Jhan): es plata, no se guarda con
+  # imprecision de punto flotante binario.
+  #
+  # Tercera revision de Jhan: con insert_all/upsert_all en lote, un valor que
+  # no cabe en decimal(14,2) ya no revienta solo esa fila -- revienta el lote
+  # completo (todo el archivo). Se valida el rango aqui mismo, antes de que
+  # llegue al lote: una fila fuera de rango se omite (queda en errores) en vez
+  # de tumbar las demas.
+  VALOR_MAXIMO = BigDecimal('999999999999.99')
+
+  def self.parsear_valor(valor)
+    texto = valor.to_s.strip
+    return nil if texto.blank?
+
+    sin_miles = texto.delete('.')
+    normalizado = sin_miles.include?(',') ? sin_miles.tr(',', '.') : sin_miles
+    numero = BigDecimal(normalizado)
+    return nil if numero.abs > VALOR_MAXIMO
+
+    numero
+  rescue ArgumentError, TypeError
+    nil
   end
 
   def self.call(carga:)
@@ -102,15 +183,9 @@ class Helic3::Cargas::ImportarFacturas
     carga.modo
   end
 
-  # archivo.download (ActiveStorage) llega en BINARY (ASCII-8BIT). Siesa
-  # exporta en UTF-8, pero si alguien abre el CSV en Excel y lo re-guarda
-  # (Karen, revision de Jhan) suele quedar en Windows-1252 -- se detecta por
-  # validez de encoding en vez de asumir siempre UTF-8.
+  # archivo.download (ActiveStorage) llega en BINARY (ASCII-8BIT).
   def leer_contenido
-    crudo = carga.archivo.download
-    utf8 = crudo.dup.force_encoding('UTF-8')
-    contenido = utf8.valid_encoding? ? utf8 : crudo.force_encoding('Windows-1252').encode('UTF-8')
-    contenido.delete_prefix("\xEF\xBB\xBF")
+    self.class.decodificar(carga.archivo.download)
   end
 
   def columna_separadora(contenido)
@@ -235,33 +310,7 @@ class Helic3::Cargas::ImportarFacturas
     nil
   end
 
-  # Formato colombiano: el punto SIEMPRE es separador de miles, nunca decimal
-  # (una factura redonda sin centavos llega como "1.200.000", no "1200000.00").
-  # Se descarta primero, y solo si queda una coma esa es la decimal ("1.234.567,89"
-  # -> "1234567,89" -> "1234567.89"). Sin coma, el numero ya es el valor final
-  # ("1.200.000" -> "1200000", "500000" -> "500000").
-  #
-  # BigDecimal, no Float (revision de Jhan): es plata, no se guarda con
-  # imprecision de punto flotante binario.
-  #
-  # Tercera revision de Jhan: con insert_all/upsert_all en lote, un valor que
-  # no cabe en decimal(14,2) ya no revienta solo esa fila -- revienta el lote
-  # completo (todo el archivo). Se valida el rango aqui mismo, antes de que
-  # llegue al lote: una fila fuera de rango se omite (queda en errores) en vez
-  # de tumbar las demas.
-  VALOR_MAXIMO = BigDecimal('999999999999.99')
-
   def parsear_valor(valor)
-    texto = valor.to_s.strip
-    return nil if texto.blank?
-
-    sin_miles = texto.delete('.')
-    normalizado = sin_miles.include?(',') ? sin_miles.tr(',', '.') : sin_miles
-    numero = BigDecimal(normalizado)
-    return nil if numero.abs > VALOR_MAXIMO
-
-    numero
-  rescue ArgumentError, TypeError
-    nil
+    self.class.parsear_valor(valor)
   end
 end

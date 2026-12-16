@@ -10,5 +10,6 @@ class Helic3::Normalizacion::Cambio < ApplicationRecord
                        foreign_key: :normalizacion_id, inverse_of: :cambios
   belongs_to :ticket_dato, class_name: 'Helic3::TicketDato'
   # El municipio ANTERIOR (para revertir). Opcional: casi siempre nil en fichas sin normalizar.
-  belongs_to :municipio, class_name: 'Helic3::Municipio', optional: true
+  belongs_to :municipio, class_name: 'Helic3::Municipio', foreign_key: :municipio_anterior_id,
+                         optional: true
 end

@@ -26,16 +26,20 @@ require 'tmpdir'
 #
 # Binario y timeout por ENV (infraestructura, no negocio):
 #   HELIC3_PDF_BIN (default 'soffice'), HELIC3_PDF_TIMEOUT (segundos, default 30:
-#   el primer arranque en frio de LibreOffice es lento).
+#   el primer arranque en frio de LibreOffice es lento), HELIC3_HOJA_TIMEOUT
+#   (segundos, default 120: el .xlsx de facturas trae ~35.000 filas).
 class Helic3::Formatos::Conversor
   class Error < StandardError; end
 
   BIN = ENV.fetch('HELIC3_PDF_BIN', 'soffice')
   TIMEOUT = ENV.fetch('HELIC3_PDF_TIMEOUT', '30').to_i
+  TIMEOUT_HOJA = ENV.fetch('HELIC3_HOJA_TIMEOUT', '120').to_i
   # tope del chequeo de version. Holgado a proposito: el primer arranque de
   # soffice en frio puede tardar varios segundos en un contenedor lento.
   TIMEOUT_VERSION = 20
   EXT_ENTRADA = %w[docx fodt].freeze
+  # IND-20: un .xlsx solo se convierte a hoja plana (.fods), nunca a PDF ni a Word.
+  EXT_HOJA = %w[xlsx].freeze
   # un .docx es un zip: empieza con la firma "PK\x03\x04". Sirve para validar la salida.
   FIRMA_ZIP = "PK\x03\x04".b.freeze
 
@@ -54,6 +58,13 @@ class Helic3::Formatos::Conversor
     new.convertir(bytes, extension: extension, destino: 'docx')
   end
 
+  # IND-20: CSV (tabulador) de la primera hoja de un .xlsx. LibreOffice lo pasa a
+  # .fods y Helic3::Formatos::HojaFods lee los valores crudos de cada celda.
+  def self.a_csv(xlsx_bytes)
+    fods = new.convertir(xlsx_bytes, extension: 'xlsx', destino: 'fods', timeout: TIMEOUT_HOJA)
+    Helic3::Formatos::HojaFods.a_csv(fods)
+  end
+
   # ¿esta el binario en el sistema? Memoizado por proceso (como AGT-09).
   def self.disponible?
     return @disponible unless @disponible.nil?
@@ -63,13 +74,14 @@ class Helic3::Formatos::Conversor
 
   # Convierte `bytes` (de tipo `extension`) al formato `a` y devuelve sus bytes.
   # tmpdir propio que se borra al salir del bloque, pase lo que pase.
-  def convertir(bytes, extension:, destino:)
-    raise Error, "extension de entrada no soportada: #{extension}" unless EXT_ENTRADA.include?(extension.to_s)
+  def convertir(bytes, extension:, destino:, timeout: TIMEOUT)
+    entradas = destino == 'fods' ? EXT_HOJA : EXT_ENTRADA
+    raise Error, "extension de entrada no soportada: #{extension}" unless entradas.include?(extension.to_s)
 
     Dir.mktmpdir('helic3-conversor') do |dir|
       entrada = File.join(dir, "entrada.#{extension}")
       File.binwrite(entrada, bytes)
-      ejecutar(comando(dir, entrada, destino))
+      ejecutar(comando(dir, entrada, destino), timeout: timeout)
       leer_salida(File.join(dir, "entrada.#{destino}"), destino)
     end
   end

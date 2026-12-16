@@ -61,4 +61,29 @@ RSpec.describe Helic3::Normalizacion::Aplicador do
 
     expect(corrida2.cambios.count).to eq(0)
   end
+
+  it 'cuenta en el resumen los valores asignados y los que quedaron sin asignar' do
+    ficha('BOGOTA')
+
+    corrida = described_class.aplicar(nueva_corrida, { 'BOGOTA' => bogota.id, 'Barrio xyz 123' => nil })
+
+    expect(corrida.conteos).to include('valores_asignados' => 1, 'valores_sin_asignar' => 1)
+  end
+
+  # Jhan (bloqueante 3): un cambio administrativo no debe mover updated_at, o MIG-02 creería que el
+  # caso se editó tras migrar y se negaría a revertirlo.
+  it 'no mueve el updated_at de la ficha al aplicar' do
+    f = ficha('BOGOTA')
+
+    expect { described_class.aplicar(nueva_corrida, { 'BOGOTA' => bogota.id }) }
+      .not_to(change { f.reload.updated_at })
+  end
+
+  # Jhan (bloqueante 2): borrar una ficha con un cambio registrado no debe fallar por la FK.
+  it 'deja destruir una ficha que ya tiene un cambio registrado (on_delete: cascade)' do
+    f = ficha('BOGOTA')
+    described_class.aplicar(nueva_corrida, { 'BOGOTA' => bogota.id })
+
+    expect { f.reload.destroy! }.not_to raise_error
+  end
 end

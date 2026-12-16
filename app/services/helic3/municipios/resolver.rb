@@ -10,6 +10,20 @@ module Helic3::Municipios::Resolver
   # Un emparejamiento: el municipio (o nil) y por que (automatico / ambiguo / sin_coincidencia).
   Resultado = Data.define(:municipio, :estado)
 
+  # Catalogo precomputado para emparejar muchos textos sin recargarlo cada vez:
+  #   aliases    => { alias_normalizado => MunicipioAlias } (con su municipio ya cargado)
+  #   por_nombre => { nombre_normalizado => [Municipio activos] }
+  Indice = Data.define(:aliases, :por_nombre)
+
+  # Arma el indice con solo dos consultas. Un analisis de muchas ciudades lo construye una vez
+  # (via Analizador) y lo reutiliza; sin el, cada emparejar arma el suyo (igual que antes).
+  def construir_indice
+    Indice.new(
+      aliases: Helic3::MunicipioAlias.includes(:municipio).index_by(&:alias_normalizado),
+      por_nombre: Helic3::Municipio.activos.group_by { |m| normalizar(m.nombre) }
+    )
+  end
+
   # "d c", "d t" y "distrito capital" (ya sin puntuacion): adornos que no distinguen municipio.
   ADORNOS = /\b(d\s*c|d\s*t|distrito\s+capital)\b/
 
@@ -32,15 +46,16 @@ module Helic3::Municipios::Resolver
 
   # CIU-04: un `departamento` (opcional) desambigua un nombre repetido cuando el agente lo
   # pregunta al cliente (CA#2). No afecta a un alias, que ya resuelve a un municipio único.
+  # @param indice [Indice] opcional (CIU-03); sin el se arma uno solo para esta llamada.
   # @return [Resultado]
-  def emparejar(texto, departamento: nil)
+  def emparejar(texto, indice = construir_indice, departamento: nil)
     norm = normalizar(texto)
     return Resultado.new(nil, :sin_coincidencia) if norm.blank?
 
-    alias_m = Helic3::MunicipioAlias.find_by(alias_normalizado: norm)
+    alias_m = indice.aliases[norm]
     return Resultado.new(alias_m.municipio, :automatico) if alias_m
 
-    candidatos = Helic3::Municipio.activos.select { |m| normalizar(m.nombre) == norm }
+    candidatos = indice.por_nombre.fetch(norm, [])
     candidatos = en_departamento(candidatos, departamento) if departamento.present?
     case candidatos.size
     when 1 then Resultado.new(candidatos.first, :automatico)

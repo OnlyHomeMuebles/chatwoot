@@ -16,14 +16,15 @@
     </p>
   <% end %>
 
-  <% if @corrida.estado == 'fallida' && @corrida.mensaje_error.present? %>
+  <% if @corrida.mensaje_error.present? %>
     <p class="mb-6 p-3 rounded-md bg-red-50 text-red-800"><%= @corrida.mensaje_error %></p>
   <% end %>
 
   <% if @corrida.conteos.present? %>
     <ul class="text-sm mb-6">
       <li>Fichas tocadas: <strong><%= @corrida.conteos['fichas_tocadas'] %></strong></li>
-      <li>Valores procesados: <strong><%= @corrida.conteos['valores'] %></strong></li>
+      <li>Valores asignados: <strong><%= @corrida.conteos['valores_asignados'] %></strong></li>
+      <li>Valores sin asignar: <strong><%= @corrida.conteos['valores_sin_asignar'] %></strong></li>
     </ul>
   <% end %>
 
