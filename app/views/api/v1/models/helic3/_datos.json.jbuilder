@@ -39,8 +39,3 @@ if detalle
 else
   json.detalle_tipificado nil
 end
-
-# CIU-05: el id del municipio del catalogo DANE (lo fija CIU-04 al guardar la ciudad).
-# El panel lo pasa al dialogo de garantia para precargar la cobertura por id, no por
-# nombre. Es un id derivado, sin procedencia propia (la lleva el campo `ciudad`).
-json.municipio_id resource&.municipio_id
