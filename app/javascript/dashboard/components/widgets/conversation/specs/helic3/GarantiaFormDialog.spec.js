@@ -7,6 +7,7 @@ const catalogosRef = ref({
     {
       id: 1,
       nombre: 'Armenia',
+      municipio_id: 501,
       tecnico_propio: true,
       proceso_inicial_nombre: 'Visita técnica',
     },
@@ -54,7 +55,7 @@ describe('GarantiaFormDialog (ERP-15)', () => {
         { nombre: 'Puerta Milano', referencia: 'MIL-200', fuente: 'erp' },
         { nombre: 'Cerradura Premium', referencia: 'CER-050', fuente: 'erp' },
       ],
-      ciudad_nombre: 'Armenia',
+      municipio_id: 501,
     });
 
     expect(vm.productos).toHaveLength(2);
@@ -108,7 +109,7 @@ describe('GarantiaFormDialog (GAR-07: detalle por producto)', () => {
     const wrapper = montar();
     wrapper.vm.open({ id: 5 }, 10, {
       producto_nombre: 'Mesa',
-      ciudad_nombre: 'Armenia',
+      municipio_id: 501,
     });
     wrapper.vm.productos[0].motivo_garantia_id = 7;
     wrapper.vm.productos[0].detalle_tipificado_id = 3;
@@ -138,7 +139,7 @@ describe('GarantiaFormDialog (GAR-07: detalle por producto)', () => {
     const wrapper = montar();
     wrapper.vm.open({ id: 1 }, 10, {
       producto_nombre: 'Mesa',
-      ciudad_nombre: 'Armenia',
+      municipio_id: 501,
       detalle_nombre: 'Producto mal pintado',
     });
     await nextTick();
@@ -180,7 +181,7 @@ describe('GarantiaFormDialog (GAR-07: detalle por producto)', () => {
     const wrapper = montar();
     wrapper.vm.open({ id: 1 }, 10, {
       producto_nombre: 'Mesa',
-      ciudad_nombre: 'Armenia',
+      municipio_id: 501,
     });
     wrapper.vm.productos[0].motivo_garantia_id = 7;
     await nextTick();
@@ -201,7 +202,7 @@ describe('GarantiaFormDialog (GAR-07: detalle por producto)', () => {
     const wrapper = montar();
     wrapper.vm.open({ id: 1 }, 10, {
       producto_nombre: 'Mesa',
-      ciudad_nombre: 'Armenia',
+      municipio_id: 501,
     });
     wrapper.vm.productos[0].motivo_garantia_id = 7;
     wrapper.vm.productos[0].detalle_tipificado_id = 3;
@@ -209,5 +210,23 @@ describe('GarantiaFormDialog (GAR-07: detalle por producto)', () => {
 
     expect(wrapper.vm.faltante).toBe('');
     expect(wrapper.vm.puedeConfirmar).toBe(true);
+  });
+
+  // CIU-05 (CA1): la ficha ya trae el id del municipio del catalogo DANE, asi que
+  // el precargado cruza id contra id (cobertura.municipio_id), no por nombre.
+  it('precarga la cobertura por municipio_id, no por nombre (CIU-05)', () => {
+    const vm = montar().vm;
+
+    vm.open({ id: 1 }, 10, { municipio_id: 501, producto_nombre: 'Mesa' });
+
+    expect(vm.ciudadId).toBe(1);
+  });
+
+  it('sin cobertura para ese municipio, la ciudad queda vacia (CIU-05)', () => {
+    const vm = montar().vm;
+
+    vm.open({ id: 1 }, 10, { municipio_id: 99999, producto_nombre: 'Mesa' });
+
+    expect(vm.ciudadId).toBe('');
   });
 });

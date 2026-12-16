@@ -24,7 +24,9 @@ end
 # (origen_ruta es su codigo). El modal lo muestra como ayuda; el nombre sale del catalogo.
 procesos_por_codigo = @procesos_garantia.index_by(&:codigo)
 json.coberturas_ciudad @coberturas_ciudad do |ciudad|
-  json.call(ciudad, :id, :codigo, :nombre, :tecnico_propio)
+  # CIU-05: municipio_id para que el modal precargue la cobertura cruzando id
+  # contra id con el municipio de la ficha (antes se comparaba por nombre).
+  json.call(ciudad, :id, :codigo, :nombre, :tecnico_propio, :municipio_id)
   json.proceso_inicial_nombre procesos_por_codigo[ciudad.origen_ruta]&.nombre
 end
 
