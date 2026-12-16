@@ -81,4 +81,17 @@ RSpec.describe Helic3::Normalizacion::Analizador do
     fila = described_class.analizar(account).find { |f| f.valor == 'Bogotá, D.C.' }
     expect(fila.num_casos).to eq(2)
   end
+
+  # Jhan (rendimiento): el analisis arma el catalogo UNA sola vez y lo reutiliza, aunque haya
+  # muchos valores distintos (antes recargaba los ~1.122 municipios por cada valor).
+  it 'carga el catalogo de municipios una sola vez aunque haya varios valores distintos' do
+    ficha('BOGOTA')
+    ficha('La Union')
+    ficha('Cali')
+    ficha('Barrio xyz 123')
+
+    expect(Helic3::Municipio).to receive(:activos).once.and_call_original
+
+    described_class.analizar(account)
+  end
 end

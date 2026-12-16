@@ -1,5 +1,4 @@
 <% content_for(:title) do %>Helic3 · Normalizar ciudades<% end %>
-<% opciones = @municipios.map { |m| ["#{m.nombre} (#{m.departamento.nombre})", m.id] } %>
 
 <header class="main-content__header" role="banner">
   <h1 class="main-content__page-title" id="page-title">Helic3 · Normalizar ciudades de las fichas</h1>
@@ -39,7 +38,11 @@
         <tbody>
           <% @filas.each_with_index do |fila, i| %>
             <tr class="border-b">
-              <td class="py-1"><%= fila.valor %></td>
+              <td class="py-1">
+                <%= fila.valor %>
+                <%# El valor va aqui (no en la celda destino) para que sobreviva al boton "Cambiar". %>
+                <%= hidden_field_tag "decisiones[#{i}][valor]", fila.valor %>
+              </td>
               <td><%= fila.num_casos %></td>
               <td>
                 <% case fila.estado %>
@@ -51,13 +54,18 @@
                   <span class="text-slate-500">Sin coincidencia · elige</span>
                 <% end %>
               </td>
-              <td>
-                <%= hidden_field_tag "decisiones[#{i}][valor]", fila.valor %>
-                <%= select_tag "decisiones[#{i}][municipio_id]",
-                               options_for_select(opciones, fila.municipio&.id),
-                               include_blank: '— sin asignar —',
-                               class: 'border border-slate-100 p-1 rounded-md w-72' %>
-              </td>
+              <% if fila.estado == :automatico %>
+                <td class="municipio-destino" data-fila="<%= i %>" data-municipio-id="<%= fila.municipio.id %>">
+                  <%= hidden_field_tag "decisiones[#{i}][municipio_id]", fila.municipio.id %>
+                  <%# El hash solo trae activos; un alias puede resolver a un municipio inactivo,
+                      asi que caemos a su nombre (ya cargado, sin N+1) para no mostrar vacio. %>
+                  <span><%= @etiqueta_municipio[fila.municipio.id] || fila.municipio.nombre %></span>
+                  <a href="#" class="cambiar-municipio text-blue-600 ml-2">Cambiar</a>
+                </td>
+              <% else %>
+                <%# Ambiguo / sin coincidencia: el JS clona aqui el catalogo (un solo <template>), sin preseleccion. %>
+                <td class="municipio-destino" data-fila="<%= i %>" data-elegir="true"></td>
+              <% end %>
             </tr>
           <% end %>
           <% if @filas.empty? %>
@@ -69,6 +77,48 @@
       <% unless @filas.empty? || @en_curso %>
         <%= submit_tag 'Aplicar normalización', class: 'button' %>
       <% end %>
+    <% end %>
+
+    <%# Catalogo de municipios UNA sola vez. El JS lo clona en las filas que piden eleccion y en
+        las automaticas al pulsar "Cambiar", en vez de repetir ~1.122 <option> en cada fila. %>
+    <% unless @filas.empty? %>
+      <template id="catalogo-municipios">
+        <select class="border border-slate-100 p-1 rounded-md w-72">
+          <option value="">— sin asignar —</option>
+          <% @municipios.each do |m| %>
+            <option value="<%= m.id %>"><%= @etiqueta_municipio[m.id] %></option>
+          <% end %>
+        </select>
+      </template>
+
+      <script>
+        (function () {
+          var tpl = document.getElementById('catalogo-municipios');
+          if (!tpl) { return; }
+
+          function selectPara(fila, municipioId) {
+            var sel = tpl.content.firstElementChild.cloneNode(true);
+            sel.name = 'decisiones[' + fila + '][municipio_id]';
+            if (municipioId) { sel.value = municipioId; }
+            return sel;
+          }
+
+          // Ambiguo / sin coincidencia: el select aparece desde el inicio, sin preseleccion.
+          document.querySelectorAll('.municipio-destino[data-elegir]').forEach(function (td) {
+            td.appendChild(selectPara(td.dataset.fila, null));
+          });
+
+          // Automatico: "Cambiar" reemplaza el texto propuesto por el select, ya preseleccionado.
+          document.querySelectorAll('.cambiar-municipio').forEach(function (a) {
+            a.addEventListener('click', function (e) {
+              e.preventDefault();
+              var td = a.closest('.municipio-destino');
+              td.innerHTML = '';
+              td.appendChild(selectPara(td.dataset.fila, td.dataset.municipioId));
+            });
+          });
+        })();
+      </script>
     <% end %>
 
     <h2 class="text-lg mt-8 mb-2">Historial</h2>
