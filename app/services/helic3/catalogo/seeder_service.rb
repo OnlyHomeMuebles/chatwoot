@@ -420,7 +420,11 @@ class Helic3::Catalogo::SeederService
   # CIU-05: liga cada cobertura sin municipio a su DANE. Idempotente (solo las vacías) y
   # no pisa una liga ya puesta (regla SIE-01: el seeder solo rellena huecos). Si el
   # municipio DANE no está sembrado aún, la cobertura queda sin ligar hasta la próxima.
+  # Guarda tabla_lista? como los demás seeders: si helic3_municipios aún no existe
+  # (arranque antes de CIU-01), no revienta el arranque.
   def ligar_coberturas_a_municipios
+    return unless tabla_lista?(Helic3::Municipio)
+
     Helic3::Catalogo::CoberturaCiudad.where(account: @account, municipio_id: nil).find_each do |cob|
       dane = COBERTURA_DANE[cob.nombre]
       municipio = dane && Helic3::Municipio.find_by(codigo_dane: dane)
