@@ -15,10 +15,26 @@ RSpec.describe Helic3::Agents::Tools::RegistrarDatosClienteTool do
     ))
   end
 
-  before { allow(chatwoot).to receive(:create_message) }
+  before do
+    allow(chatwoot).to receive(:create_message)
+    sembrar_catalogo_dane
+  end
 
   def guardar(**argumentos)
     tool.perform(tool_context, **argumentos)
+  end
+
+  # CIU-04: catálogo mínimo para que el agente resuelva la ciudad contra DANE. "La Unión"
+  # existe en dos departamentos (ambigua) para ejercitar la pregunta del departamento.
+  def sembrar_catalogo_dane
+    Helic3::Municipio.delete_all
+    Helic3::Departamento.delete_all
+    quindio = Helic3::Departamento.create!(codigo_dane: '63', nombre: 'Quindío')
+    valle = Helic3::Departamento.create!(codigo_dane: '76', nombre: 'Valle del Cauca')
+    narino = Helic3::Departamento.create!(codigo_dane: '52', nombre: 'Nariño')
+    Helic3::Municipio.create!(codigo_dane: '63001', nombre: 'Armenia', departamento: quindio)
+    Helic3::Municipio.create!(codigo_dane: '76400', nombre: 'La Unión', departamento: valle)
+    Helic3::Municipio.create!(codigo_dane: '52399', nombre: 'La Unión', departamento: narino)
   end
 
   describe 'con un expediente vigente en la conversacion' do
@@ -58,6 +74,39 @@ RSpec.describe Helic3::Agents::Tools::RegistrarDatosClienteTool do
       guardar(direccion: 'la del cliente')
 
       expect(ticket.reload.datos.direccion).to eq('la del operador')
+    end
+
+    # CIU-04 (CA#2): la ciudad que dice el cliente se empareja con el catálogo DANE; se guarda
+    # el municipio y la ciudad oficial, no el texto crudo.
+    it 'resuelve la ciudad a su municipio y guarda la ciudad oficial del catálogo' do
+      guardar(ciudad: 'armenia')
+
+      datos = ticket.reload.datos
+      expect(datos.ciudad).to eq('Armenia')
+      expect(datos.municipio.codigo_dane).to eq('63001')
+      expect(datos.fuentes['municipio_id']).to eq('confirmado')
+    end
+
+    it 'ante una ciudad ambigua no la guarda y le pide al modelo preguntar el departamento' do
+      salida = guardar(ciudad: 'La Unión')
+
+      expect(salida).to match(/departamento/i)
+      expect(ticket.reload.datos).to be_nil
+    end
+
+    it 'con el departamento resuelve la ciudad que estaba ambigua' do
+      guardar(ciudad: 'La Unión', departamento: 'Valle del Cauca')
+
+      expect(ticket.reload.datos.municipio.codigo_dane).to eq('76400')
+    end
+
+    it 'una ciudad que no existe en el catálogo no se guarda, pero sí los demás datos' do
+      salida = guardar(ciudad: 'Ciudad Inventada', direccion: 'Calle 5')
+
+      datos = ticket.reload.datos
+      expect(datos.ciudad).to be_nil
+      expect(datos.direccion).to eq('Calle 5')
+      expect(salida).to match(/no encontr|catálogo/i)
     end
 
     it 'deja una nota privada para el operador' do

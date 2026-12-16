@@ -1,4 +1,6 @@
 class Api::V1::Accounts::Helic3::TicketsController < Api::V1::Accounts::BaseController
+  include Helic3::CiudadDerivada
+
   before_action :fetch_ticket, only: [:show, :update, :destroy, :assign]
   before_action :check_authorization
 
@@ -300,11 +302,15 @@ class Api::V1::Accounts::Helic3::TicketsController < Api::V1::Accounts::BaseCont
   # MAN-01: el bloque `datos` del cliente y la compra que el panel escribe a mano.
   # factura_numero NO va aqui (entra por numero_orden y lo guarda Radicar);
   # detalle_tipificado_id tampoco (lo maneja registrar_detalle_al_crear).
+  # CIU-04: la ciudad no se teclea; llega el municipio_id del catálogo y la ciudad se deriva
+  # de él (CA#1), tanto en el camino manual como en el del ERP.
   def datos_cliente_params
-    @datos_cliente_params ||= params.require(:ticket).fetch(:datos, {}).permit(
-      :cedula, :ciudad, :direccion, :producto_nombre,
-      :cliente_nombre, :cliente_telefono, :cliente_email,
-      :producto_referencia, :factura_fecha, :centro_operacion_nombre
+    @datos_cliente_params ||= con_ciudad_del_municipio(
+      params.require(:ticket).fetch(:datos, {}).permit(
+        :cedula, :municipio_id, :direccion, :producto_nombre,
+        :cliente_nombre, :cliente_telefono, :cliente_email,
+        :producto_referencia, :factura_fecha, :centro_operacion_nombre
+      )
     )
   end
 

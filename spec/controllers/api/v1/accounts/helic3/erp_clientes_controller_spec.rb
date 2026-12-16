@@ -37,7 +37,9 @@ RSpec.describe 'ERP clientes API', type: :request do
       body = response.parsed_body
       expect(body['encontrado']).to be(true)
       expect(body['cliente']).to include('nombre' => 'Ana Ruiz', 'ciudad' => 'Armenia')
-      expect(body['cliente']).to include('cedula', 'telefono', 'email', 'direccion')
+      # CIU-04: el front elige la ciudad por municipio del catálogo, así que el endpoint
+      # expone municipio_id (nil en el simulado, que no lo puebla) para precargar el selector.
+      expect(body['cliente']).to include('cedula', 'telefono', 'email', 'direccion', 'municipio_id')
       # B1: la misma respuesta trae las facturas (antes era un 2do endpoint /facturas).
       lista = body['facturas']
       expect(lista.map { |f| f['numero'] }).to contain_exactly('FV-1001', 'FV-1002')

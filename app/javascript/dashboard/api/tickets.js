@@ -62,6 +62,12 @@ class TicketsAPI extends ApiClient {
     return axios.get(this.url.replace(/tickets$/, 'catalogos'));
   }
 
+  // CIU-04: catalogo DANE (departamentos + municipios activos) para el selector de
+  // ciudad del wizard. Endpoint propio (no va en /catalogos) por ser una lista grande.
+  municipios() {
+    return axios.get(this.url.replace(/tickets$/, 'municipios'));
+  }
+
   // ERP-08/11: consulta un cliente por cedula para autocompletar el wizard de PQR
   // manual. Acepta un AbortSignal para que una consulta nueva cancele la anterior
   // (useAbortableRequest). Cuelga del mismo namespace helic3.

@@ -43,6 +43,40 @@ RSpec.describe 'Datos API', type: :request do
       end
     end
 
+    # CIU-04: la ciudad se corrige eligiendo un municipio del catálogo, no tecleándola.
+    context 'when the operator picks a municipio from the catalog' do
+      it 'guarda municipio_id y deriva la ciudad oficial (fuente humano)' do
+        quindio = Helic3::Departamento.create!(codigo_dane: '63', nombre: 'Quindío')
+        armenia = Helic3::Municipio.create!(codigo_dane: '63001', nombre: 'Armenia', departamento: quindio)
+
+        patch "/api/v1/accounts/#{account.id}/helic3/tickets/#{ticket.id}/datos",
+              params: { datos: { municipio_id: armenia.id } },
+              headers: administrator.create_new_auth_token,
+              as: :json
+
+        expect(response).to have_http_status(:success)
+        ficha = ticket.reload.datos
+        expect(ficha.municipio).to eq(armenia)
+        expect(ficha.ciudad).to eq('Armenia')
+        expect(ficha.fuentes['municipio_id']).to eq('humano')
+        expect(ficha.fuentes['ciudad']).to eq('humano')
+      end
+    end
+
+    # CIU-04: mandar la ciudad en texto suelto no hace nada (no está permitida): el
+    # front debe elegir un municipio del catálogo. Blinda el bug que motivó la revisión.
+    context 'when the operator sends ciudad as free text' do
+      it 'la ignora: la ciudad no se guarda' do
+        patch "/api/v1/accounts/#{account.id}/helic3/tickets/#{ticket.id}/datos",
+              params: { datos: { ciudad: 'Bogotá' } },
+              headers: administrator.create_new_auth_token,
+              as: :json
+
+        expect(response).to have_http_status(:success)
+        expect(ticket.reload.datos&.ciudad).to be_nil
+      end
+    end
+
     context 'when the detalle_tipificado belongs to another account' do
       it 'responde 404 y no crea la ficha' do
         otra = create(:account)

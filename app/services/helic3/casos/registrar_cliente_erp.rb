@@ -7,10 +7,11 @@
 # no confia en que el frontend diga que un dato vino de Siesa; y si el ERP falla, deja todo
 # con esa fuente: el ERP nunca bloquea una radicacion.
 class Helic3::Casos::RegistrarClienteErp
-  # Customer (ERP) -> campos de la ficha (Helic3::TicketDato).
+  # Customer (ERP) -> campos de la ficha (Helic3::TicketDato). CIU-04: municipio_id (que CIU-02
+  # resuelve contra el catálogo DANE) se persiste junto a ciudad, con fuente erp.
   CAMPO_POR_ATRIBUTO = {
     cedula: :cedula, nombre: :cliente_nombre, telefono: :cliente_telefono,
-    email: :cliente_email, ciudad: :ciudad, direccion: :direccion
+    email: :cliente_email, ciudad: :ciudad, direccion: :direccion, municipio_id: :municipio_id
   }.freeze
 
   def initialize(ticket:, datos:, fuente: :humano)

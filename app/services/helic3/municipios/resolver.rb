@@ -34,9 +34,21 @@ module Helic3::Municipios::Resolver
     base.gsub(ADORNOS, ' ').squish                    # quita los adornos de capital
   end
 
-  # @param indice [Indice] opcional; sin el se arma uno solo para esta llamada.
+  # CIU-04: la ciudad oficial de un municipio del catálogo, para derivarla al capturar (el
+  # operador o el agente eligen municipio, no teclean la ciudad). nil si no se dio municipio;
+  # RecordNotFound si el id no existe o está inactivo: no se asigna un municipio fuera del
+  # catálogo vigente, igual que emparejar nunca empareja uno desactivado.
+  def ciudad_de(municipio_id)
+    return if municipio_id.blank?
+
+    Helic3::Municipio.activos.find(municipio_id).nombre
+  end
+
+  # CIU-04: un `departamento` (opcional) desambigua un nombre repetido cuando el agente lo
+  # pregunta al cliente (CA#2). No afecta a un alias, que ya resuelve a un municipio único.
+  # @param indice [Indice] opcional (CIU-03); sin el se arma uno solo para esta llamada.
   # @return [Resultado]
-  def emparejar(texto, indice = construir_indice)
+  def emparejar(texto, indice = construir_indice, departamento: nil)
     norm = normalizar(texto)
     return Resultado.new(nil, :sin_coincidencia) if norm.blank?
 
@@ -44,10 +56,18 @@ module Helic3::Municipios::Resolver
     return Resultado.new(alias_m.municipio, :automatico) if alias_m
 
     candidatos = indice.por_nombre.fetch(norm, [])
+    candidatos = en_departamento(candidatos, departamento) if departamento.present?
     case candidatos.size
     when 1 then Resultado.new(candidatos.first, :automatico)
     when 0 then Resultado.new(nil, :sin_coincidencia)
     else Resultado.new(nil, :ambiguo)
     end
+  end
+
+  # De los candidatos del mismo nombre, los que están en ese departamento (comparado en forma
+  # canónica, como los municipios). Vacío si el departamento no coincide: no se adivina.
+  def en_departamento(candidatos, departamento)
+    norm = normalizar(departamento)
+    candidatos.select { |m| normalizar(m.departamento.nombre) == norm }
   end
 end

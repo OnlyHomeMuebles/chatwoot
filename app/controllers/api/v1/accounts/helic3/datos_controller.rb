@@ -1,4 +1,6 @@
 class Api::V1::Accounts::Helic3::DatosController < Api::V1::Accounts::BaseController
+  include Helic3::CiudadDerivada
+
   before_action :fetch_ticket
   before_action :check_authorization
 
@@ -27,8 +29,9 @@ class Api::V1::Accounts::Helic3::DatosController < Api::V1::Accounts::BaseContro
 
   # solo los campos de la ficha; un detalle_tipificado de otra cuenta no existe
   # aqui: RecordNotFound (404), igual que con el resultado en resoluciones.
+  # CIU-04: la ciudad ya no se teclea; llega el municipio_id del catálogo y la ciudad se deriva.
   def campos_de_cuenta
-    permitidos = params.fetch(:datos, {}).permit(:cedula, :direccion, :ciudad, :factura_numero,
+    permitidos = params.fetch(:datos, {}).permit(:cedula, :direccion, :municipio_id, :factura_numero,
                                                  :producto_nombre, :detalle_tipificado_id,
                                                  :cliente_nombre, :cliente_telefono, :cliente_email,
                                                  :producto_referencia, :factura_fecha,
@@ -37,6 +40,6 @@ class Api::V1::Accounts::Helic3::DatosController < Api::V1::Accounts::BaseContro
       Helic3::Catalogo::DetalleTipificado.find_by!(account: Current.account,
                                                    id: permitidos[:detalle_tipificado_id])
     end
-    permitidos
+    con_ciudad_del_municipio(permitidos)
   end
 end

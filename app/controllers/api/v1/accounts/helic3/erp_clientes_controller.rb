@@ -47,7 +47,8 @@ class Api::V1::Accounts::Helic3::ErpClientesController < Api::V1::Accounts::Base
   def cliente_json(cliente)
     {
       cedula: cliente.cedula, nombre: cliente.nombre, telefono: cliente.telefono,
-      email: cliente.email, ciudad: cliente.ciudad, direccion: cliente.direccion
+      email: cliente.email, ciudad: cliente.ciudad, municipio_id: cliente.municipio_id,
+      direccion: cliente.direccion
     }
   end
 

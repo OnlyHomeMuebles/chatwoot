@@ -8,6 +8,7 @@ import Button from 'dashboard/components-next/button/Button.vue';
 import Icon from 'dashboard/components-next/icon/Icon.vue';
 import Input from 'dashboard/components-next/input/Input.vue';
 import Select from 'dashboard/components-next/select/Select.vue';
+import ComboBox from 'dashboard/components-next/combobox/ComboBox.vue';
 import Spinner from 'dashboard/components-next/spinner/Spinner.vue';
 import Helic3BudgetBar from 'dashboard/components-next/helic3/Helic3BudgetBar.vue';
 import Helic3SourceBadge from 'dashboard/components-next/helic3/Helic3SourceBadge.vue';
@@ -16,6 +17,7 @@ import GenerarFormatoModal from '../components/helic3/formatos/GenerarFormatoMod
 import NuevaActividadModal from '../components/helic3/NuevaActividadModal.vue';
 import AvisoVigenciaGarantia from '../components/helic3/AvisoVigenciaGarantia.vue';
 import { fechaDMY } from 'dashboard/helper/helic3/fecha';
+import { useMunicipios } from '../composables/helic3/useMunicipios';
 // MAN-03: mismo dialogo de garantia del panel del chat, reusado en el detalle.
 import GarantiaFormDialog from 'dashboard/components/widgets/conversation/GarantiaFormDialog.vue';
 import FinalizarGarantiaModal from 'dashboard/components/widgets/conversation/helic3/FinalizarGarantiaModal.vue';
@@ -66,6 +68,15 @@ const cargar = async () => {
   }
 };
 
+// CIU-04: catálogo DANE para editar la ciudad (composable compartido con el wizard).
+// Declarado antes de onMounted, que dispara su carga.
+const {
+  cargar: cargarMunicipios,
+  opciones: municipioOptions,
+  etiqueta: etiquetaMunicipio,
+  buscar: buscarMunicipio,
+} = useMunicipios();
+
 onMounted(() => {
   store.dispatch('agents/get');
   // MAN-03: el detalle no cargaba catalogos; se necesitan para resolver y abrir
@@ -75,6 +86,7 @@ onMounted(() => {
     .dispatch('tickets/getCatalogos')
     .catch(() => useAlert(t('TICKETS.RESOLVER.CATALOG_ERROR')));
   cargar();
+  cargarMunicipios(); // CIU-04: catálogo de ciudades para el selector de la ficha
 });
 watch(() => props.id, cargar);
 
@@ -421,7 +433,8 @@ const CAMPOS_FICHA = [
   },
   { key: 'cedula', label: 'TICKETS.DATA.FIELDS.CEDULA', type: 'text' },
   { key: 'direccion', label: 'TICKETS.DATA.FIELDS.DIRECCION', type: 'text' },
-  { key: 'ciudad', label: 'TICKETS.DATA.FIELDS.CIUDAD', type: 'text' },
+  // CIU-04: la ciudad ya no se teclea; se elige un municipio del catálogo (ComboBox
+  // aparte, abajo) y el backend deriva la ciudad. Por eso no está en este v-for.
   {
     key: 'factura_numero',
     label: 'TICKETS.DATA.FIELDS.FACTURA_NUMERO',
@@ -464,6 +477,14 @@ const editandoFicha = ref(false);
 const guardandoFicha = ref(false); // la accion vive en el store tickets, no en pqrInbox
 const fichaEdit = ref({});
 const fichaOriginal = ref({}); // snapshot al abrir, para mandar SOLO lo que cambió
+// Label del selector de ciudad: el municipio elegido o, si es un municipio inactivo de
+// un caso viejo que ya no está en el catálogo, la ciudad en texto que la ficha ya trae.
+const municipioLabelFicha = computed(
+  () =>
+    etiquetaMunicipio(fichaEdit.value.municipio_id) ||
+    expediente.value?.datos?.ciudad?.valor ||
+    ''
+);
 const abrirEdicionFicha = () => {
   const d = expediente.value?.datos || {};
   const snapshot = {
@@ -471,6 +492,8 @@ const abrirEdicionFicha = () => {
       CAMPOS_FICHA.map(c => [c.key, d[c.key]?.valor || ''])
     ),
     detalle_tipificado_id: d.detalle_tipificado?.valor?.id || '',
+    // CIU-04: el municipio que respalda la ciudad (plano, no { valor, fuente }).
+    municipio_id: d.municipio_id || '',
     // DET-02: la observacion es ticket.description (no un campo de la ficha).
     observacion: expediente.value?.description || '',
   };
@@ -494,6 +517,11 @@ const guardarFicha = async () => {
   const detalleId = fichaEdit.value.detalle_tipificado_id;
   if (detalleId && detalleId !== fichaOriginal.value.detalle_tipificado_id) {
     datos.detalle_tipificado_id = detalleId;
+  }
+  // CIU-04: la ciudad es catalogo (municipio_id, no texto): se manda solo si cambió.
+  const municipioId = fichaEdit.value.municipio_id;
+  if (municipioId && municipioId !== fichaOriginal.value.municipio_id) {
+    datos.municipio_id = municipioId;
   }
   // DET-02: la observacion es ticket.description; se guarda por tickets/update
   // (otro endpoint), solo si cambió, igual que los campos de la ficha.
@@ -1553,6 +1581,24 @@ const formatFechaHora = valor =>
                 :max="campo.type === 'date' ? hoyISO : ''"
                 size="sm"
               />
+              <!-- CIU-04: la ciudad se elige del catálogo DANE (manda municipio_id). Un
+                   municipio inactivo de un caso viejo conserva su ciudad vía display-label. -->
+              <label class="flex flex-col gap-1">
+                <span class="text-sm font-medium text-n-slate-12">
+                  {{ t('TICKETS.DATA.FIELDS.CIUDAD') }}
+                </span>
+                <ComboBox
+                  v-model="fichaEdit.municipio_id"
+                  data-testid="combo-ciudad-ficha"
+                  :options="municipioOptions"
+                  :display-label="municipioLabelFicha"
+                  :placeholder="t('TICKETS.DATA.FIELDS.CIUDAD')"
+                  use-api-results
+                  class="!w-full [&>div]:w-full [&>div>button]:w-full"
+                  @open="buscarMunicipio('')"
+                  @search="buscarMunicipio"
+                />
+              </label>
               <label class="flex flex-col gap-1">
                 <span class="text-sm font-medium text-n-slate-12">
                   {{ t('TICKETS.DATA.FIELDS.DETALLE') }}

@@ -17,6 +17,11 @@ fuentes = resource&.fuentes || {}
   end
 end
 
+# CIU-04: el municipio_id que respalda a la ciudad (catálogo DANE). Va plano, no como
+# { valor, fuente }: la ciudad se deriva de él, y el panel lo usa para preseleccionar el
+# municipio en el selector al editar la ficha. nil si la ficha aún no tiene municipio.
+json.municipio_id resource&.municipio_id
+
 # ERP-15 (B3): los productos de la compra (uno o varios), cada uno con su procedencia. El
 # panel los usa para precargar el dialogo de garantia con una fila por producto.
 json.productos(resource&.productos || [])
