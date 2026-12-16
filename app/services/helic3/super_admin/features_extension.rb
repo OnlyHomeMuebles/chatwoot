@@ -17,7 +17,10 @@ module Helic3::SuperAdmin::FeaturesExtension
                                            'icon-upload-2-line'),
       paginas::PAGINA_CATALOGO_DANE => tarjeta(paginas::PAGINA_CATALOGO_DANE, 'Helic3 · Catálogo de ciudades (DANE)',
                                                'Departamentos y municipios de Colombia (DIVIPOLA) para la ciudad de los clientes.',
-                                               'icon-map-pin-line')
+                                               'icon-map-pin-line'),
+      paginas::PAGINA_NORMALIZACION => tarjeta(paginas::PAGINA_NORMALIZACION, 'Helic3 · Normalizar ciudades',
+                                               'Unificar las ciudades ya guardadas en las fichas al nombre oficial del catálogo.',
+                                               'icon-magic-line')
     )
   end
 

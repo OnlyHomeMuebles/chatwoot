@@ -15,6 +15,8 @@ module Helic3::SuperAdmin::AppConfigsExtension
   PAGINA_MIGRACION = 'helic3_migracion'
   # CIU-01: catálogo DANE de ciudades, también con su propia pantalla (no config).
   PAGINA_CATALOGO_DANE = 'helic3_catalogo_dane'
+  # CIU-03: normalización de las ciudades ya guardadas en las fichas, pantalla con acciones.
+  PAGINA_NORMALIZACION = 'helic3_normalizacion_ciudades'
 
   # Metadatos que pinta app/views/super_admin/app_configs/show.html.erb.
   CAMPOS_IA = {
@@ -78,6 +80,7 @@ module Helic3::SuperAdmin::AppConfigsExtension
   def show
     return redirect_to(helic3_admin_migraciones_path) if params[:config] == PAGINA_MIGRACION
     return redirect_to(helic3_admin_municipios_path) if params[:config] == PAGINA_CATALOGO_DANE
+    return redirect_to(helic3_admin_normalizaciones_path) if params[:config] == PAGINA_NORMALIZACION
 
     super
     @installation_configs.merge!(PAGINAS[@config]) if PAGINAS.key?(@config)

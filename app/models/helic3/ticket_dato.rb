@@ -61,6 +61,9 @@ class Helic3::TicketDato < ApplicationRecord
   belongs_to :account
   belongs_to :ticket, class_name: 'Helic3::Ticket', inverse_of: :datos
   belongs_to :detalle_tipificado, class_name: 'Helic3::Catalogo::DetalleTipificado', optional: true
+  # CIU-03: el municipio del catalogo DANE que respalda a `ciudad` (texto). Opcional: las fichas
+  # viejas nacen sin el, la normalizacion lo llena.
+  belongs_to :municipio, class_name: 'Helic3::Municipio', optional: true
 
   # MAN-01: la fecha de compra no puede ser futura. Va en el modelo (no solo en el
   # create del controlador) para que tambien aplique al editar la ficha por
