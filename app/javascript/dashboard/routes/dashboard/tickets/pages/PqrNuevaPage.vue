@@ -714,6 +714,7 @@ defineExpose({
                     :placeholder="t('TICKETS.NUEVA.DIRECCION.CIUDAD_PH')"
                     use-api-results
                     class="w-full [&>div]:w-full [&>div>button]:w-full"
+                    @open="buscarMunicipio('')"
                     @search="buscarMunicipio"
                     @update:model-value="erp.alEditar('municipio_id')"
                   />

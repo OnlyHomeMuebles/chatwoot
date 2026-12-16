@@ -74,5 +74,5 @@ export function useMunicipios() {
     busqueda.value = texto ?? '';
   };
 
-  return { municipios, departamentos, cargar, opciones, etiqueta, buscar };
+  return { cargar, opciones, etiqueta, buscar };
 }

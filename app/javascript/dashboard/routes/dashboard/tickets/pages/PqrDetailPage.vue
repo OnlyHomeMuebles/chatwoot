@@ -1595,6 +1595,7 @@ const formatFechaHora = valor =>
                   :placeholder="t('TICKETS.DATA.FIELDS.CIUDAD')"
                   use-api-results
                   class="!w-full [&>div]:w-full [&>div>button]:w-full"
+                  @open="buscarMunicipio('')"
                   @search="buscarMunicipio"
                 />
               </label>
