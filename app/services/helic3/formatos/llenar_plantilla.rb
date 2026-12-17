@@ -9,8 +9,11 @@ class Helic3::Formatos::LlenarPlantilla
   PATRON = /\{\{\s*([A-Z_]+)\s*\}\}/
   NS_TEXT = 'urn:oasis:names:tc:opendocument:xmlns:text:1.0'
 
-  def self.call(fodt_xml, valores)
-    new(fodt_xml).llenar(valores)
+  # filas es POSICIONAL opcional (no keyword) a propósito: con un keyword, un llamador
+  # que pase el hash de valores como literal bare (foo(xml, 'K' => 'v')) haría que Ruby 3
+  # lo desvíe a keywords y falle. Posicional evita esa trampa sin tocar a los llamadores.
+  def self.call(fodt_xml, valores, filas = [])
+    new(fodt_xml).llenar(valores, filas)
   end
 
   def self.marcadores_de(fodt_xml)
@@ -25,14 +28,47 @@ class Helic3::Formatos::LlenarPlantilla
     parrafos.flat_map { |parrafo| texto_de(parrafo).scan(PATRON).flatten }.uniq
   end
 
-  def llenar(valores)
-    parrafos.each { |parrafo| reemplazar_en(parrafo, valores) }
+  def llenar(valores, filas = [])
+    # FMT-08: con 2+ filas, cada párrafo de solo-marcador-de-producto se clona una vez
+    # por fila; hechos trae sus pointer_id para que la pasada general NO los relea.
+    hechos = filas.size > 1 ? repetir_por_producto(valores, filas) : Set.new
+    parrafos.each { |parrafo| reemplazar_en(parrafo, valores) unless hechos.include?(parrafo.pointer_id) }
     # AS_XML sin FORMAT: no reindenta. Reformatear metería espacios entre los
     # text:span que LibreOffice podría pintar como espacios de más.
     @doc.to_xml(save_with: Nokogiri::XML::Node::SaveOptions::AS_XML)
   end
 
   private
+
+  # FMT-08: un párrafo que SOLO tiene marcadores (sin texto propio) y usa al menos uno
+  # de producto se clona una vez por fila, debajo del original, y cada copia se llena
+  # con su fila. Devuelve los pointer_id ya llenos para que la pasada general no los
+  # vuelva a tocar. Las copias se crean ANTES de llenar (parrafo.dup del original intacto),
+  # así ninguna hereda el valor de la fila 1.
+  def repetir_por_producto(valores, filas)
+    hechos = Set.new
+    parrafos.to_a.each do |parrafo|
+      next unless solo_marcadores_de_producto?(parrafo)
+
+      anterior = parrafo
+      copias = [parrafo] + filas.drop(1).map { anterior = anterior.add_next_sibling(parrafo.dup) }
+      copias.zip(filas).each do |copia, fila|
+        reemplazar_en(copia, valores.merge(fila))
+        hechos << copia.pointer_id
+      end
+    end
+    hechos
+  end
+
+  # el párrafo usa algún marcador editable y, quitados todos los marcadores, no queda
+  # texto propio: entonces cada valor merece su propia línea (regla 6). Si hay texto
+  # («PRODUCTO: {{PRODUCTO}}») no se clona y los valores salen por coma (regla 7).
+  def solo_marcadores_de_producto?(parrafo)
+    texto = texto_de(parrafo)
+    usados = texto.scan(PATRON).flatten
+    usados.any? { |marcador| Helic3::Formatos::Marcadores.editable?(marcador) } &&
+      texto.gsub(PATRON, '').strip.empty?
+  end
 
   # parrafos y encabezados (incluye los de tablas, pies y cabeceras: todo en el mismo .fodt).
   def parrafos
