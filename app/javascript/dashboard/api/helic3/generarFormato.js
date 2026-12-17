@@ -20,26 +20,26 @@ class GenerarFormatoAPI extends ApiClient {
   }
 
   // vista previa en PDF (blob): la auth va en headers, por eso no se abre la URL
-  // directa; el componente arma el objectURL desde el blob. valores_producto es lo
-  // que el operador escribio en el modal (FMT-07), solo para ese documento.
-  vistaPrevia(ticketId, { formatoId, itemId, valoresProducto = {} }) {
+  // directa; el componente arma el objectURL desde el blob. productos son las filas
+  // (elementos del set) que el operador armo en el modal (FMT-08), solo para ese doc.
+  vistaPrevia(ticketId, { formatoId, itemId, productos = [] }) {
     return axios.post(
       `${this.rutaFormatos(ticketId)}/vista_previa`,
       {
         formato_id: formatoId,
         item_id: itemId,
-        valores_producto: valoresProducto,
+        productos,
       },
       { responseType: 'blob' }
     );
   }
 
   // genera y deja el documento en el expediente; devuelve el documento creado.
-  generar(ticketId, { formatoId, itemId, valoresProducto = {} }) {
+  generar(ticketId, { formatoId, itemId, productos = [] }) {
     return axios.post(this.rutaFormatos(ticketId), {
       formato_id: formatoId,
       item_id: itemId,
-      valores_producto: valoresProducto,
+      productos,
     });
   }
 }

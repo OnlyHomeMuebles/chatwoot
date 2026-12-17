@@ -1,5 +1,6 @@
 import { shallowMount, flushPromises } from '@vue/test-utils';
 import GenerarFormatoModal from '../GenerarFormatoModal.vue';
+import ProductosDelFormato from '../ProductosDelFormato.vue';
 import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
 import GenerarFormatoAPI from 'dashboard/api/helic3/generarFormato';
 
@@ -72,7 +73,7 @@ const respuestaListar = {
         proceso_codigo: 'visita_tecnica',
         formato_sugerido_id: 1,
         marcadores_vacios: ['CEDULA'],
-        ultimos_valores: {},
+        ultimos_productos: {},
       },
     ],
   },
@@ -124,7 +125,7 @@ describe('GenerarFormatoModal.vue (FMT-04)', () => {
     expect(faltantes.text()).not.toContain('CLIENTE');
   });
 
-  it('al confirmar genera y refresca los documentos del caso', async () => {
+  it('al confirmar genera (sin filas si el formato no usa marcadores) y refresca', async () => {
     const wrapper = await montarYAbrir();
 
     await wrapper.findComponent(Dialog).vm.$emit('confirm');
@@ -133,44 +134,46 @@ describe('GenerarFormatoModal.vue (FMT-04)', () => {
     expect(GenerarFormatoAPI.generar).toHaveBeenCalledWith(7, {
       formatoId: 1,
       itemId: 9,
-      valoresProducto: {},
+      productos: [],
     });
     expect(dispatch).toHaveBeenCalledWith('pqrInbox/fetchDocumentos', 7);
   });
 
-  it('pinta una casilla por cada marcador editable que usa la plantilla [FMT-07]', async () => {
+  it('pasa al componente de elementos los campos que usa la plantilla [FMT-08]', async () => {
     const wrapper = await montarYAbrir();
     await wrapper.find('[data-testid="formato-3"]').trigger('click');
     await flushPromises();
 
-    expect(wrapper.find('[data-testid="campo-PRODUCTO"]').exists()).toBe(true);
-    expect(wrapper.find('[data-testid="campo-PRODUCTO_NUEVO"]').exists()).toBe(
-      true
-    );
-    // la plantilla de cambio no usa descripción, así que esa casilla no aparece
-    expect(
-      wrapper.find('[data-testid="campo-PRODUCTO_DESCRIPCION"]').exists()
-    ).toBe(false);
+    const claves = wrapper
+      .findComponent(ProductosDelFormato)
+      .props('campos')
+      .map(campo => campo.clave);
+    // la plantilla de cambio usa PRODUCTO + PRODUCTO_NUEVO, no la descripción
+    expect(claves).toEqual(['PRODUCTO', 'PRODUCTO_NUEVO']);
   });
 
-  it('prellena el producto original con el nombre del ítem [FMT-07]', async () => {
+  it('prellena la primera fila con el nombre del ítem [FMT-08]', async () => {
     const wrapper = await montarYAbrir();
     await wrapper.find('[data-testid="formato-3"]').trigger('click');
     await flushPromises();
 
-    expect(wrapper.find('[data-testid="campo-PRODUCTO"]').element.value).toBe(
-      'Sofá'
-    );
+    const filas = wrapper
+      .findComponent(ProductosDelFormato)
+      .props('modelValue');
+    expect(filas).toEqual([{ PRODUCTO: 'Sofá', PRODUCTO_NUEVO: '' }]);
   });
 
-  it('prellena con los últimos valores de una generación previa [FMT-07]', async () => {
+  it('prellena las filas con la última generación [FMT-08]', async () => {
     const wrapper = await montarYAbrir({
       ...respuestaListar.data,
       items: [
         {
           ...respuestaListar.data.items[0],
-          ultimos_valores: {
-            cambio_producto: { PRODUCTO: 'Mesa', PRODUCTO_NUEVO: 'Mesa XL' },
+          ultimos_productos: {
+            cambio_producto: [
+              { PRODUCTO: 'Mesa', PRODUCTO_NUEVO: 'Mesa XL' },
+              { PRODUCTO: 'Silla', PRODUCTO_NUEVO: 'Silla XL' },
+            ],
           },
         },
       ],
@@ -178,15 +181,16 @@ describe('GenerarFormatoModal.vue (FMT-04)', () => {
     await wrapper.find('[data-testid="formato-3"]').trigger('click');
     await flushPromises();
 
-    expect(wrapper.find('[data-testid="campo-PRODUCTO"]').element.value).toBe(
-      'Mesa'
-    );
-    expect(
-      wrapper.find('[data-testid="campo-PRODUCTO_NUEVO"]').element.value
-    ).toBe('Mesa XL');
+    const filas = wrapper
+      .findComponent(ProductosDelFormato)
+      .props('modelValue');
+    expect(filas).toEqual([
+      { PRODUCTO: 'Mesa', PRODUCTO_NUEVO: 'Mesa XL' },
+      { PRODUCTO: 'Silla', PRODUCTO_NUEVO: 'Silla XL' },
+    ]);
   });
 
-  it('deshabilita generar mientras una casilla obligatoria esté vacía [FMT-07]', async () => {
+  it('deshabilita generar mientras una fila tenga una casilla vacía [FMT-08]', async () => {
     const wrapper = await montarYAbrir();
     await wrapper.find('[data-testid="formato-3"]').trigger('click');
     await flushPromises();
@@ -197,14 +201,17 @@ describe('GenerarFormatoModal.vue (FMT-04)', () => {
     );
 
     await wrapper
-      .find('[data-testid="campo-PRODUCTO_NUEVO"]')
-      .setValue('Sofá Turín');
+      .findComponent(ProductosDelFormato)
+      .vm.$emit('update:modelValue', [
+        { PRODUCTO: 'Sofá', PRODUCTO_NUEVO: 'Sofá Turín' },
+      ]);
+    await flushPromises();
     expect(wrapper.findComponent(Dialog).props('disableConfirmButton')).toBe(
       false
     );
   });
 
-  it('deja previsualizar aunque falte una casilla obligatoria [FMT-07]', async () => {
+  it('deja previsualizar aunque falte una casilla obligatoria [FMT-08]', async () => {
     const wrapper = await montarYAbrir();
     await wrapper.find('[data-testid="formato-3"]').trigger('click');
     await flushPromises();
@@ -219,13 +226,16 @@ describe('GenerarFormatoModal.vue (FMT-04)', () => {
     expect(btnPrevia.attributes('type')).toBe('button');
   });
 
-  it('envía lo escrito en las casillas al generar [FMT-07]', async () => {
+  it('envía las filas al generar [FMT-08]', async () => {
     const wrapper = await montarYAbrir();
     await wrapper.find('[data-testid="formato-3"]').trigger('click');
     await flushPromises();
     await wrapper
-      .find('[data-testid="campo-PRODUCTO_NUEVO"]')
-      .setValue('Sofá Turín');
+      .findComponent(ProductosDelFormato)
+      .vm.$emit('update:modelValue', [
+        { PRODUCTO: 'Sofá', PRODUCTO_NUEVO: 'Sofá Turín' },
+      ]);
+    await flushPromises();
 
     await wrapper.findComponent(Dialog).vm.$emit('confirm');
     await flushPromises();
@@ -233,7 +243,7 @@ describe('GenerarFormatoModal.vue (FMT-04)', () => {
     expect(GenerarFormatoAPI.generar).toHaveBeenCalledWith(7, {
       formatoId: 3,
       itemId: 9,
-      valoresProducto: { PRODUCTO: 'Sofá', PRODUCTO_NUEVO: 'Sofá Turín' },
+      productos: [{ PRODUCTO: 'Sofá', PRODUCTO_NUEVO: 'Sofá Turín' }],
     });
   });
 
