@@ -31,6 +31,7 @@ json.items @items do |fila|
   # el formato sugerido vive en el proceso del item (parte D); el modal lo marca.
   json.formato_sugerido_id item.proceso&.formato_sugerido_id
   json.marcadores_vacios fila[:vacios]
-  # ultimos valores editables por codigo de formato (para prellenar el modal).
-  json.ultimos_valores fila[:ultimos]
+  # FMT-08: ultimas filas por codigo de formato (para prellenar el modal); producto_nombre
+  # ya viene por item (la cabecera del set).
+  json.ultimos_productos fila[:ultimos]
 end

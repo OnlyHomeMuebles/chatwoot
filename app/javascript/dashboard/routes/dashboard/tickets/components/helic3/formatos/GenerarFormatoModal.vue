@@ -6,6 +6,7 @@ import { useAlert } from 'dashboard/composables';
 import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
 import Spinner from 'dashboard/components-next/spinner/Spinner.vue';
 import Button from 'dashboard/components-next/button/Button.vue';
+import ProductosDelFormato from './ProductosDelFormato.vue';
 import GenerarFormatoAPI from 'dashboard/api/helic3/generarFormato';
 
 // FMT-04: modal para generar un formato desde el expediente. Carga los formatos
@@ -15,6 +16,9 @@ import GenerarFormatoAPI from 'dashboard/api/helic3/generarFormato';
 const props = defineProps({
   ticketId: { type: [Number, String], required: true },
 });
+
+// FMT-08: tope de elementos por formato (igual que Helic3::Formatos::Productos::MAXIMO).
+const MAXIMO_ELEMENTOS = 20;
 
 const { t } = useI18n();
 const store = useStore();
@@ -27,10 +31,11 @@ const items = ref([]);
 const formatoId = ref(null);
 const itemId = ref(null);
 const urlPrevia = ref(null);
-// FMT-07: catalogo de marcadores que el operador puede llenar (del backend) y los
-// valores que escribe en el modal para ESTE documento (no tocan la base).
+// FMT-07: catalogo de marcadores que el operador puede llenar (del backend) y, desde
+// FMT-08, las FILAS (elementos del set) que arma en el modal para ESTE documento (no
+// tocan la base). Cada fila es un objeto { MARCADOR: valor }.
 const marcadoresEditables = ref({});
-const valores = ref({});
+const productos = ref([]);
 
 const itemActual = computed(
   () => items.value.find(it => it.id === itemId.value) || null
@@ -39,18 +44,19 @@ const formatoActual = computed(
   () => formatos.value.find(f => f.id === formatoId.value) || null
 );
 
-// etiqueta del campo: PRODUCTO se llama "producto original" cuando la plantilla
-// tambien pide el producto nuevo (cambio de producto).
+// etiqueta de la casilla dentro de una fila (FMT-08): PRODUCTO es «Elemento original»
+// cuando la plantilla tambien pide el nuevo (cambio), y «Nombre» si no (visita,
+// recoleccion); PRODUCTO_NUEVO es «Elemento nuevo».
 const etiquetaDe = (clave, usaNuevo) => {
   if (clave === 'PRODUCTO') {
     return usaNuevo
-      ? t('TICKETS.GENERAR_FORMATO.PRODUCTO_ORIGINAL_LABEL')
+      ? t('TICKETS.GENERAR_FORMATO.ELEMENTO_ORIGINAL_LABEL')
       : t('TICKETS.GENERAR_FORMATO.PRODUCTO_LABEL');
   }
   if (clave === 'PRODUCTO_DESCRIPCION')
     return t('TICKETS.GENERAR_FORMATO.DESCRIPCION_LABEL');
   if (clave === 'PRODUCTO_NUEVO')
-    return t('TICKETS.GENERAR_FORMATO.PRODUCTO_NUEVO_LABEL');
+    return t('TICKETS.GENERAR_FORMATO.ELEMENTO_NUEVO_LABEL');
   // marcador editable nuevo que el front aun no traduce: usa la etiqueta del backend.
   return marcadoresEditables.value[clave]?.etiqueta || clave;
 };
@@ -70,12 +76,19 @@ const camposEditables = computed(() => {
     }));
 });
 
-// todas las casillas editables de la plantilla deben estar llenas para generar.
-const camposCompletos = computed(() =>
-  camposEditables.value.every(
-    ({ clave }) => (valores.value[clave] || '').trim() !== ''
-  )
-);
+// para generar, TODAS las filas deben tener TODAS sus casillas llenas. Un formato
+// sin marcadores de producto no pide filas: se genera igual que hoy.
+const camposCompletos = computed(() => {
+  if (camposEditables.value.length === 0) return true;
+  return (
+    productos.value.length > 0 &&
+    productos.value.every(fila =>
+      camposEditables.value.every(
+        ({ clave }) => (fila[clave] || '').trim() !== ''
+      )
+    )
+  );
+});
 
 // previsualizar solo necesita plantilla activa y un item: la vista previa SI
 // permite casillas vacias (es solo para mirar), como define el backend.
@@ -97,22 +110,31 @@ const faltantes = computed(() => {
   );
 });
 
-// prellena las casillas: si ya se genero este mismo formato antes, con los valores
-// de esa ultima vez; si no, PRODUCTO con el producto del item y el resto vacio.
-const sembrarCampos = () => {
-  const ultimos =
-    itemActual.value?.ultimos_valores?.[formatoActual.value?.codigo] || {};
-  const nuevos = {};
+// una fila con solo las casillas que la plantilla usa, tomando lo que traiga origen.
+const filaDesde = origen => {
+  const fila = {};
   camposEditables.value.forEach(({ clave }) => {
-    if (ultimos[clave]) {
-      nuevos[clave] = ultimos[clave];
-    } else if (clave === 'PRODUCTO') {
-      nuevos[clave] = itemActual.value?.producto_nombre || '';
-    } else {
-      nuevos[clave] = '';
-    }
+    fila[clave] = origen?.[clave] || '';
   });
-  valores.value = nuevos;
+  return fila;
+};
+
+// la primera fila arranca con el producto del item en PRODUCTO (como hoy), el resto
+// vacio. Si es un set, el asesor la reemplaza por el elemento y agrega los demas.
+const filaInicial = () =>
+  filaDesde({ PRODUCTO: itemActual.value?.producto_nombre || '' });
+
+// prellena las filas: con las de la ultima generacion de este formato+item si las
+// hay; si no, una sola fila inicial. Un formato sin casillas no pide filas.
+const sembrarCampos = () => {
+  if (camposEditables.value.length === 0) {
+    productos.value = [];
+    return;
+  }
+  const ultimas =
+    itemActual.value?.ultimos_productos?.[formatoActual.value?.codigo];
+  productos.value =
+    ultimas && ultimas.length ? ultimas.map(filaDesde) : [filaInicial()];
 };
 
 const esSugerido = formato =>
@@ -172,7 +194,7 @@ const previsualizar = async () => {
     const { data } = await GenerarFormatoAPI.vistaPrevia(props.ticketId, {
       formatoId: formatoId.value,
       itemId: itemId.value,
-      valoresProducto: valores.value,
+      productos: productos.value,
     });
     limpiarPrevia();
     urlPrevia.value = URL.createObjectURL(data);
@@ -185,7 +207,7 @@ const cerrar = () => {
   limpiarPrevia();
   formatoId.value = null;
   itemId.value = items.value.length === 1 ? items.value[0].id : null;
-  valores.value = {};
+  productos.value = [];
   dialogRef.value?.close?.();
 };
 
@@ -196,7 +218,7 @@ const confirmar = async () => {
     await GenerarFormatoAPI.generar(props.ticketId, {
       formatoId: formatoId.value,
       itemId: itemId.value,
-      valoresProducto: valores.value,
+      productos: productos.value,
     });
     // refresca «Documentos del caso» para que aparezca el formato (.docx) recien generado.
     await store.dispatch('pqrInbox/fetchDocumentos', props.ticketId);
@@ -302,44 +324,20 @@ defineExpose({ open });
         </button>
       </div>
 
-      <!-- Casillas del producto que pide este formato (FMT-07): se editan aqui y
-           valen SOLO para este documento; el producto de la PQR no cambia. -->
+      <!-- Elementos del set que pide este formato (FMT-08): se editan aqui y valen
+           SOLO para este documento; el producto de la PQR no cambia. -->
       <div
         v-if="camposEditables.length"
         data-testid="campos-producto"
-        class="flex flex-col gap-3 pt-3 border-t border-n-weak"
+        class="pt-3 border-t border-n-weak"
       >
-        <span
-          class="text-xs font-medium tracking-wide uppercase text-n-slate-11"
-        >
-          {{ t('TICKETS.GENERAR_FORMATO.PRODUCTO_SECCION') }}
-        </span>
-        <label
-          v-for="campo in camposEditables"
-          :key="campo.clave"
-          class="flex flex-col gap-1 text-sm"
-        >
-          <span class="font-medium text-n-slate-12">{{ campo.etiqueta }}</span>
-          <textarea
-            v-if="campo.tipo === 'area'"
-            v-model="valores[campo.clave]"
-            :data-testid="`campo-${campo.clave}`"
-            rows="2"
-            class="p-2 text-sm border rounded border-n-weak bg-n-alpha-black1"
-            @input="limpiarPrevia"
-          />
-          <input
-            v-else
-            v-model="valores[campo.clave]"
-            :data-testid="`campo-${campo.clave}`"
-            type="text"
-            class="p-2 text-sm border rounded border-n-weak bg-n-alpha-black1"
-            @input="limpiarPrevia"
-          />
-        </label>
-        <p class="text-xs text-n-slate-10">
-          {{ t('TICKETS.GENERAR_FORMATO.SOLO_ESTE_DOC') }}
-        </p>
+        <ProductosDelFormato
+          v-model="productos"
+          :campos="camposEditables"
+          :nombre-set="itemActual?.producto_nombre || ''"
+          :maximo="MAXIMO_ELEMENTOS"
+          @update:model-value="limpiarPrevia"
+        />
       </div>
 
       <!-- Datos que faltan para el formato elegido -->

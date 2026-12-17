@@ -100,34 +100,66 @@ RSpec.describe Helic3::Formatos::Generar do
     end.to raise_error(described_class::Error, /desactivado/)
   end
 
-  # FMT-07: lo que el operador escribe en el modal viaja al documento y a la metadata,
-  # pero no toca la base; y faltan los editables obligatorios bloquea la generacion.
-  describe 'valores_producto (FMT-07)' do
-    it 'lleva lo escrito en el modal al documento, a la metadata y al título' do
+  # FMT-08: el operador arma uno o varios elementos del set; viajan al documento y a la
+  # metadata, no tocan la base, y Generar exige todas las casillas de todas las filas.
+  describe 'productos (FMT-08)' do
+    def productos(*filas)
+      Helic3::Formatos::Productos.new(filas)
+    end
+
+    it 'tres filas completas: genera; metadata trae las filas y valores los une por coma' do
+      formato.plantillas.create!(account: account, version: 1, estado: 'activa', marcadores: %w[PRODUCTO_NUEVO])
+      filas = [{ 'PRODUCTO_NUEVO' => 'Silla' }, { 'PRODUCTO_NUEVO' => 'Mesa' }, { 'PRODUCTO_NUEVO' => 'Sofá' }]
+
+      documento = described_class.call(ticket: ticket, item: item, formato: formato, user: user,
+                                       productos: productos(*filas))
+
+      expect(documento.metadata['productos']).to eq(filas)
+      expect(documento.metadata['valores']['PRODUCTO_NUEVO']).to eq('Silla, Mesa, Sofá')
+    end
+
+    it 'lleva lo escrito (una fila) al documento, a la metadata y al título' do
       formato.plantillas.create!(account: account, version: 1, estado: 'activa', marcadores: %w[PRODUCTO])
 
       documento = described_class.call(ticket: ticket, item: item, formato: formato, user: user,
-                                       valores_producto: { 'PRODUCTO' => 'Mueble' })
+                                       productos: productos({ 'PRODUCTO' => 'Mueble' }))
 
-      expect(Helic3::Formatos::VistaPrevia).to have_received(:call)
-        .with(hash_including(valores_producto: { 'PRODUCTO' => 'Mueble' }))
       expect(documento.metadata['valores']['PRODUCTO']).to eq('Mueble')
-      expect(documento.metadata['valores_editados']).to eq({ 'PRODUCTO' => 'Mueble' })
+      expect(documento.metadata['productos']).to eq([{ 'PRODUCTO' => 'Mueble' }])
       expect(documento.titulo).to include('Mueble')
       expect(item.reload.producto_nombre).to eq('Sofá') # la base NO cambia
     end
 
-    it 'responde 422 si la plantilla usa un marcador editable y queda vacío' do
+    it 'una fila con el producto nuevo vacío: Error nombrando la casilla y el elemento' do
       formato.plantillas.create!(account: account, version: 1, estado: 'activa',
                                  marcadores: %w[PRODUCTO PRODUCTO_NUEVO])
+      filas = [{ 'PRODUCTO' => 'Silla', 'PRODUCTO_NUEVO' => 'Silla nueva' },
+               { 'PRODUCTO' => 'Mesa', 'PRODUCTO_NUEVO' => '' }]
+
+      expect do
+        described_class.call(ticket: ticket, item: item, formato: formato, user: user, productos: productos(*filas))
+      end.to raise_error(described_class::Error, /Producto nuevo \(elemento 2\)/)
+    end
+
+    it 'lista vacía con una plantilla que usa marcadores de producto: Error' do
+      formato.plantillas.create!(account: account, version: 1, estado: 'activa', marcadores: %w[PRODUCTO_NUEVO])
 
       expect do
         described_class.call(ticket: ticket, item: item, formato: formato, user: user)
-      end.to raise_error(described_class::Error, /Producto nuevo/)
+      end.to raise_error(described_class::Error, /al menos un elemento/)
     end
 
-    it 'genera si la plantilla NO usa el marcador editable vacío' do
-      formato.plantillas.create!(account: account, version: 1, estado: 'activa', marcadores: %w[PRODUCTO])
+    it '21 filas: Error de máximo' do
+      formato.plantillas.create!(account: account, version: 1, estado: 'activa', marcadores: %w[PRODUCTO_NUEVO])
+      filas = Array.new(21) { |i| { 'PRODUCTO_NUEVO' => "elemento #{i}" } }
+
+      expect do
+        described_class.call(ticket: ticket, item: item, formato: formato, user: user, productos: productos(*filas))
+      end.to raise_error(described_class::Error, /máximo/)
+    end
+
+    it 'plantilla sin marcadores de producto: genera sin filas' do
+      plantilla_activa # marcadores: %w[CLIENTE]
 
       documento = described_class.call(ticket: ticket, item: item, formato: formato, user: user)
 

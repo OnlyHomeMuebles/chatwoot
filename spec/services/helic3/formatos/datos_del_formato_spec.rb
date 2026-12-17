@@ -96,9 +96,10 @@ RSpec.describe Helic3::Formatos::DatosDelFormato do
     end
   end
 
-  # FMT-07: el operador puede escribir valores de producto en el modal; se mezclan
-  # ENCIMA de lo resuelto, solo para ese documento (no tocan la base).
-  describe 'valores_producto (FMT-07)' do
+  # FMT-08: el operador escribe uno o varios elementos en el modal; DatosDelFormato
+  # recibe un Productos y mezcla sus valores UNIDOS (por coma) ENCIMA de lo resuelto,
+  # solo para ese documento (no tocan la base). Con una sola fila es el caso de FMT-07.
+  describe 'productos (FMT-08)' do
     def item_simple(producto: 'Silla')
       ticket = instance_double(Helic3::Ticket, display_id: 1, datos: nil, conversation: nil)
       garantia = instance_double(Helic3::Garantia, numero_radicado: 'G', ticket: ticket)
@@ -107,21 +108,32 @@ RSpec.describe Helic3::Formatos::DatosDelFormato do
                                             detalle_tipificado: nil, decision: nil)
     end
 
-    it 'sin valores_producto, PRODUCTO sale del item (como hoy)' do
+    def productos(*filas)
+      Helic3::Formatos::Productos.new(filas)
+    end
+
+    it 'sin productos, PRODUCTO sale del item (como hoy)' do
       datos = described_class.call(item: item_simple(producto: 'Silla'), user: nil)
       expect(datos['PRODUCTO']).to eq('Silla')
     end
 
-    it 'un valor editable pisa el resuelto (solo para el documento)' do
+    it 'un valor editable de una sola fila pisa el resuelto (solo para el documento)' do
       datos = described_class.call(item: item_simple(producto: 'Silla'), user: nil,
-                                   valores_producto: { 'PRODUCTO' => 'Mueble' })
+                                   productos: productos({ 'PRODUCTO' => 'Mueble' }))
       expect(datos['PRODUCTO']).to eq('Mueble')
+    end
+
+    it 'con varias filas, los valores salen unidos por coma' do
+      datos = described_class.call(item: item_simple, user: nil,
+                                   productos: productos({ 'PRODUCTO_NUEVO' => 'Silla Turín' },
+                                                        { 'PRODUCTO_NUEVO' => 'Mesa Turín' }))
+      expect(datos['PRODUCTO_NUEVO']).to eq('Silla Turín, Mesa Turín')
     end
 
     it 'llena los marcadores nuevos que no tienen fuente en la base' do
       datos = described_class.call(item: item_simple, user: nil,
-                                   valores_producto: { 'PRODUCTO_DESCRIPCION' => 'Tela gris',
-                                                       'PRODUCTO_NUEVO' => 'Sofá Turín' })
+                                   productos: productos({ 'PRODUCTO_DESCRIPCION' => 'Tela gris',
+                                                          'PRODUCTO_NUEVO' => 'Sofá Turín' }))
       expect(datos['PRODUCTO_DESCRIPCION']).to eq('Tela gris')
       expect(datos['PRODUCTO_NUEVO']).to eq('Sofá Turín')
     end
@@ -134,7 +146,7 @@ RSpec.describe Helic3::Formatos::DatosDelFormato do
 
     it 'ignora una clave que no es editable (no pisa CLIENTE)' do
       datos = described_class.call(item: item_simple, user: nil,
-                                   valores_producto: { 'CLIENTE' => 'HACKER' })
+                                   productos: productos({ 'CLIENTE' => 'HACKER' }))
       expect(datos['CLIENTE']).to eq('')
     end
   end

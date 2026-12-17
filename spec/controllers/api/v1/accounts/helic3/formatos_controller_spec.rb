@@ -77,28 +77,53 @@ RSpec.describe 'Helic3 formatos desde el expediente (FMT-04)', type: :request do
       expect(editables['PRODUCTO_NUEVO']['etiqueta']).to eq('Producto nuevo')
     end
 
-    it 'entrega los últimos valores editados por ítem y formato [FMT-07 4.3]' do
+    it 'entrega las últimas filas por ítem y formato [FMT-08 §5.6]' do
       formato.plantillas.create!(account: account, version: 1, estado: 'activa', marcadores: %w[PRODUCTO])
-      post url, params: { formato_id: formato.id, item_id: item.id, valores_producto: { PRODUCTO: 'Mueble' } },
+      post url, params: { formato_id: formato.id, item_id: item.id, productos: [{ PRODUCTO: 'Mueble' }] },
                 headers: admin.create_new_auth_token, as: :json
 
       get url, headers: admin.create_new_auth_token, as: :json
       item_json = response.parsed_body['items'].find { |i| i['id'] == item.id }
-      expect(item_json['ultimos_valores']['visita_tecnica']['PRODUCTO']).to eq('Mueble')
+      expect(item_json['ultimos_productos']['visita_tecnica']).to eq([{ 'PRODUCTO' => 'Mueble' }])
+    end
+
+    it 'prellena una sola fila con un documento anterior a FMT-08 (metadata sin productos) [FMT-08 §5.6]' do
+      formato.plantillas.create!(account: account, version: 1, estado: 'activa', marcadores: %w[PRODUCTO])
+      post url, params: { formato_id: formato.id, item_id: item.id, productos: [{ PRODUCTO: 'Antiguo' }] },
+                headers: admin.create_new_auth_token, as: :json
+      doc = ticket.documentos.where(clase: 'formato').last
+      doc.update!(metadata: doc.metadata.except('productos')) # simula un documento FMT-07
+
+      get url, headers: admin.create_new_auth_token, as: :json
+      item_json = response.parsed_body['items'].find { |i| i['id'] == item.id }
+      filas = item_json['ultimos_productos']['visita_tecnica']
+      expect(filas.size).to eq(1)
+      expect(filas.first).to include('PRODUCTO' => 'Antiguo')
     end
   end
 
   describe 'POST create' do
-    it 'guarda lo escrito en el modal y descarta claves no permitidas [FMT-07 4.2]' do
+    it 'guarda las filas del modal y descarta claves no permitidas [FMT-08]' do
       formato.plantillas.create!(account: account, version: 1, estado: 'activa', marcadores: %w[PRODUCTO])
       post url, params: { formato_id: formato.id, item_id: item.id,
-                          valores_producto: { PRODUCTO: 'Mueble', CLIENTE: 'HACKER' } },
+                          productos: [{ PRODUCTO: 'Mueble', CLIENTE: 'HACKER' }] },
                 headers: admin.create_new_auth_token, as: :json
 
       expect(response).to have_http_status(:created)
       doc = ticket.documentos.where(clase: 'formato').last
-      expect(doc.metadata['valores_editados']).to eq({ 'PRODUCTO' => 'Mueble' })
+      expect(doc.metadata['productos']).to eq([{ 'PRODUCTO' => 'Mueble' }])
       expect(doc.metadata['valores']['PRODUCTO']).to eq('Mueble')
+    end
+
+    it 'con una fila incompleta devuelve 422 nombrando la casilla y el elemento [FMT-08 CA4]' do
+      formato.plantillas.create!(account: account, version: 1, estado: 'activa',
+                                 marcadores: %w[PRODUCTO PRODUCTO_NUEVO])
+      post url, params: { formato_id: formato.id, item_id: item.id,
+                          productos: [{ PRODUCTO: 'Silla', PRODUCTO_NUEVO: '' }] },
+                headers: admin.create_new_auth_token, as: :json
+
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(response.parsed_body['error']).to match(/Producto nuevo \(elemento 1\)/)
     end
 
     it 'genera el formato y devuelve 201 con el documento [CA1]' do
