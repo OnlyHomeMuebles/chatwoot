@@ -602,9 +602,10 @@ defineExpose({
 
           <!-- PASO 2: Cliente y compra -->
           <div v-show="paso === 2" class="flex flex-col gap-5">
-            <section
-              class="overflow-hidden border rounded-lg border-n-weak bg-n-solid-1"
-            >
+            <!-- CIU-04: sin overflow-hidden aqui; el campo Ciudad es el ultimo de la
+                 tarjeta y su desplegable (ComboBox, absolute) se sale del borde; con
+                 overflow-hidden la tarjeta lo recortaba y la lista no se veia. -->
+            <section class="border rounded-lg border-n-weak bg-n-solid-1">
               <div class="px-5 py-4 border-b border-n-weak">
                 <h2 class="mb-0 text-sm font-semibold text-n-slate-12">
                   {{ t('TICKETS.NUEVA.CLIENTE.TITLE') }}
