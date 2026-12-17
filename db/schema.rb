@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.2].define(version: 2026_12_11_140100) do
+ActiveRecord::Schema[7.2].define(version: 2026_12_16_120100) do
   # These extensions should be enabled to support this database
   enable_extension "pg_stat_statements"
   enable_extension "pg_trgm"
@@ -1202,8 +1202,10 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_11_140100) do
     t.string "origen_ruta"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.bigint "municipio_id"
     t.index ["account_id", "codigo"], name: "idx_h3cat_coberturas_ciudad_account_codigo", unique: true
     t.index ["account_id"], name: "idx_h3cat_coberturas_ciudad_account"
+    t.index ["municipio_id"], name: "idx_h3cat_coberturas_municipio"
     t.check_constraint "codigo::text ~ '^[a-z0-9_]+$'::text", name: "helic3_catalogo_coberturas_ciudad_codigo_slug"
   end
 
@@ -2316,6 +2318,7 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_11_140100) do
   add_foreign_key "helic3_agentes_bandejas", "helic3_agentes", column: "agente_id", on_delete: :cascade
   add_foreign_key "helic3_agentes_bandejas", "inboxes", on_delete: :cascade
   add_foreign_key "helic3_cargas", "users", column: "usuario_id", on_delete: :nullify
+  add_foreign_key "helic3_catalogo_coberturas_ciudad", "helic3_municipios", column: "municipio_id"
   add_foreign_key "helic3_catalogo_detalles_tipificados", "helic3_catalogo_motivos_garantia", column: "motivo_garantia_id"
   add_foreign_key "helic3_catalogo_formatos", "accounts"
   add_foreign_key "helic3_catalogo_motivos_pqr", "helic3_catalogo_categorias", column: "categoria_id"

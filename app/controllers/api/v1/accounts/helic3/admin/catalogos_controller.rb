@@ -51,7 +51,9 @@ class Api::V1::Accounts::Helic3::Admin::CatalogosController < Api::V1::Accounts:
     },
     'coberturas_ciudad' => {
       modelo: Helic3::Catalogo::CoberturaCiudad,
-      campos: %i[nombre codigo activo posicion origen_ruta tecnico_propio]
+      # CIU-05: municipio_id liga la cobertura a una ciudad del catalogo DANE; el admin
+      # la elige de ese catalogo (no por nombre). El jbuilder la expone via @campos.
+      campos: %i[nombre codigo activo posicion origen_ruta tecnico_propio municipio_id]
     },
     # FMT-06 (idea Jhan): Karen crea/renombra/desactiva formatos sin devs. Formato
     # hereda Comun, asi que encaja en el CRUD generico. Las plantillas de cada
