@@ -34,4 +34,17 @@ RSpec.describe Helic3::Formatos::VistaPrevia do
   it 'rechaza un formato no soportado' do
     expect { described_class.call(plantilla: plantilla, formato: :xlsx) }.to raise_error(ArgumentError)
   end
+
+  # FMT-08: en Parametros (sin item) la previa muestra cómo un set se repite, así que
+  # pasa dos elementos de ejemplo al motor; no una sola casilla como en FMT-07.
+  it 'sin item, la previa del admin pasa dos filas de ejemplo al motor [CA6]' do
+    allow(Helic3::Formatos::Conversor).to receive(:a_pdf).and_return('%PDF ok')
+
+    described_class.call(plantilla: plantilla)
+
+    expect(Helic3::Formatos::LlenarPlantilla).to have_received(:call) do |_fodt, _valores, filas|
+      expect(filas.size).to eq(2)
+      expect(filas.map { |f| f['PRODUCTO_NUEVO'] }).to eq(['Silla Turín', 'Mesa Turín'])
+    end
+  end
 end

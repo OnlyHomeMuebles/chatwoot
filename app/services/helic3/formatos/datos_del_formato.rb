@@ -12,16 +12,17 @@ class Helic3::Formatos::DatosDelFormato
 
   CLAVES_ITEM = %w[PRODUCTO PRODUCTO_REFERENCIA PRODUCTO_DESCRIPCION PRODUCTO_NUEVO MOTIVO_GARANTIA DETALLE DECISION].freeze
 
-  # valores_producto (FMT-07): lo que el operador escribio en el modal. Se mezcla
-  # ENCIMA de lo resuelto, solo para este documento; nunca toca la base.
-  def self.call(item:, user:, valores_producto: {})
-    new(item, user, valores_producto).call
+  # productos (FMT-08): los elementos que el operador escribio en el modal (uno o
+  # varios). Sus valores UNIDOS por coma se mezclan ENCIMA de lo resuelto, solo para
+  # este documento; nunca tocan la base. Con una sola fila es el caso de FMT-07.
+  def self.call(item:, user:, productos: Helic3::Formatos::Productos.new([]))
+    new(item, user, productos).call
   end
 
   # COR-06: el correo de cierre ("Finalizamos tu PQR") no tiene producto: salen
   # los datos del expediente y los del producto quedan vacios.
   def self.del_expediente(ticket:, user:)
-    new(nil, user, {}, ticket).call
+    new(nil, user, Helic3::Formatos::Productos.new([]), ticket).call
   end
 
   # marcadores de la plantilla cuyo valor resuelto quedo vacio (para avisar al generar).
@@ -30,10 +31,10 @@ class Helic3::Formatos::DatosDelFormato
     Array(plantilla.marcadores).select { |marcador| datos[marcador].to_s.strip.empty? }
   end
 
-  def initialize(item, user, valores_producto = {}, ticket = nil)
+  def initialize(item, user, productos = Helic3::Formatos::Productos.new([]), ticket = nil)
     @item = item
     @user = user
-    @valores_producto = valores_producto || {}
+    @productos = productos
     @ticket = ticket || item.garantia.ticket
     @garantia = item&.garantia || @ticket.garantia
     @ficha = @ticket.datos
@@ -43,7 +44,7 @@ class Helic3::Formatos::DatosDelFormato
   # se arma por grupos (expediente, contacto, ficha, item) para mantener cada metodo
   # simple; al final se mezclan los valores del modal ENCIMA (solo para el documento).
   def call
-    datos_generales.merge(datos_contacto, datos_ficha, datos_item, valores_producto_validos)
+    datos_generales.merge(datos_contacto, datos_ficha, datos_item, @productos.unidos)
   end
 
   private
@@ -83,21 +84,13 @@ class Helic3::Formatos::DatosDelFormato
       'PRODUCTO' => @item.producto_nombre.to_s,
       'PRODUCTO_REFERENCIA' => @item.producto_referencia.to_s,
       # PRODUCTO_DESCRIPCION y PRODUCTO_NUEVO no tienen fuente en la base: nacen
-      # vacios y solo los llena el operador en el modal (valores_producto).
+      # vacios y solo los llena el operador en el modal (productos, FMT-08).
       'PRODUCTO_DESCRIPCION' => '',
       'PRODUCTO_NUEVO' => '',
       'MOTIVO_GARANTIA' => @item.motivo_garantia&.nombre.to_s,
       'DETALLE' => @item.detalle_tipificado&.nombre.to_s,
       'DECISION' => @item.decision.to_s
     }
-  end
-
-  # solo las claves que son marcadores editables; cualquier otra se descarta (para
-  # que un valor colado no pise un dato del expediente). Todo sale como texto.
-  def valores_producto_validos
-    @valores_producto.to_h.transform_keys(&:to_s)
-                     .select { |clave, _valor| Helic3::Formatos::Marcadores.editable?(clave) }
-                     .transform_values(&:to_s)
   end
 
   # MAN-01: la fecha de compra sale de la ficha (factura_fecha), en dd/mm/aaaa.
