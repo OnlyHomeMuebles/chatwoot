@@ -163,7 +163,10 @@ const cargar = async () => {
     formatos.value = data.formatos || [];
     items.value = data.items || [];
     marcadoresEditables.value = data.marcadores_editables || {};
-    if (items.value.length === 1) itemId.value = items.value[0].id;
+    // FMT-12: siempre abre con un producto elegido (el primero), para que el modal no
+    // se vea vacio en garantias de varios; si ya habia uno valido elegido, se respeta.
+    if (!items.value.some(it => it.id === itemId.value))
+      itemId.value = items.value[0]?.id ?? null;
     preseleccionarSugerido();
     sembrarCampos();
   } catch (error) {
@@ -206,7 +209,7 @@ const previsualizar = async () => {
 const cerrar = () => {
   limpiarPrevia();
   formatoId.value = null;
-  itemId.value = items.value.length === 1 ? items.value[0].id : null;
+  itemId.value = items.value[0]?.id ?? null;
   productos.value = [];
   dialogRef.value?.close?.();
 };
