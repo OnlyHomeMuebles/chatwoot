@@ -48,15 +48,18 @@ RSpec.describe 'Helic3 admin plantillas (FMT-02)', type: :request do
     expect(response).to have_http_status(:not_found)
   end
 
-  it 'activar retira la anterior y nunca hay dos activas [CA5]' do
+  # FMT-11: la anterior sin documentos se elimina (antes quedaba retirada); el detalle
+  # de la regla vive en spec/services/helic3/formatos/activar_plantilla_spec.rb.
+  it 'activar deja una sola activa y limpia la anterior sin uso [CA5, FMT-11]' do
     v1 = formato.plantillas.create!(account: account, version: 1, estado: 'activa')
     v2 = formato.plantillas.create!(account: account, version: 2, estado: 'borrador')
 
     post url("plantillas/#{v2.id}/activar"), headers: admin.create_new_auth_token
 
     expect(response).to have_http_status(:ok)
-    expect(v1.reload.estado).to eq('retirada')
+    expect(Helic3::PlantillaFormato.exists?(v1.id)).to be(false)
     expect(v2.reload.estado).to eq('activa')
+    expect(formato.plantillas.activa.count).to eq(1)
   end
 
   it 'borrar una activa devuelve 422 [CA6]' do

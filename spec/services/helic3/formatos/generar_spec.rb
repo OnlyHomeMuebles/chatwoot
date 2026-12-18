@@ -64,6 +64,21 @@ RSpec.describe Helic3::Formatos::Generar do
     expect(documento.reload.metadata['plantilla_version']).to eq(1)
   end
 
+  # FMT-11: activar puede borrar la version anterior sin uso. Si eso pasa mientras
+  # LibreOffice convierte, no se guarda un documento que apunte a una version borrada.
+  it 'si la versión se borra mientras se genera, no guarda un documento huérfano [FMT-11]' do
+    plantilla = plantilla_activa
+    allow(Helic3::Formatos::VistaPrevia).to receive(:call) do
+      Helic3::PlantillaFormato.where(id: plantilla.id).delete_all
+      { bytes: 'PK demo', extension: 'docx',
+        tipo_mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }
+    end
+
+    expect { described_class.call(ticket: ticket, item: item, formato: formato, user: user) }
+      .to raise_error(described_class::Error, /cambió/)
+    expect(Helic3::Documento.count).to eq(0)
+  end
+
   it 'registra formato_generado en la bitácora con el nombre del actor [CA4]' do
     plantilla_activa
     expect do
