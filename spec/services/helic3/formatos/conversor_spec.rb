@@ -129,6 +129,14 @@ RSpec.describe Helic3::Formatos::Conversor do
       expect(Process).to have_received(:kill).with('KILL', -7777)
     end
 
+    it 'el timeout levanta TiempoAgotado, que sigue siendo un Error [FMT-10]' do
+      stub_soffice(cuelga: true)
+
+      expect { described_class.a_pdf('docx', extension: 'docx') }
+        .to raise_error(described_class::TiempoAgotado)
+      expect(described_class::TiempoAgotado.ancestors).to include(described_class::Error)
+    end
+
     it 'levanta Error si soffice sale con codigo != 0' do
       stub_soffice(exito: false)
 

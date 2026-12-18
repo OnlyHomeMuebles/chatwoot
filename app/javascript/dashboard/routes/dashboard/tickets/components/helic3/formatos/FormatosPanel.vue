@@ -16,7 +16,9 @@ const marcadores = useMapGetter('helic3Formatos/getMarcadores');
 const currentRole = useMapGetter('getCurrentRole');
 const esAdmin = computed(() => currentRole.value === 'administrator');
 
-const desconocidosPorFormato = ref({});
+// FMT-10: rechazo de la ultima subida ({ errores, motivo }) y subidas en curso, por formato.
+const rechazoPorFormato = ref({});
+const subiendoPorFormato = ref({});
 const urlPrevia = ref(null);
 
 // FMT-06: alta de formato nuevo (Karen, sin devs).
@@ -49,9 +51,10 @@ const conAviso = async accion => {
 const subir = async ({ formato, archivo }) => {
   const formData = new FormData();
   formData.append('archivo', archivo);
-  desconocidosPorFormato.value = {
-    ...desconocidosPorFormato.value,
-    [formato.id]: [],
+  rechazoPorFormato.value = { ...rechazoPorFormato.value, [formato.id]: null };
+  subiendoPorFormato.value = {
+    ...subiendoPorFormato.value,
+    [formato.id]: true,
   };
   try {
     await store.dispatch('helic3Formatos/subirPlantilla', {
@@ -61,13 +64,19 @@ const subir = async ({ formato, archivo }) => {
     useAlert(t('TICKETS.FORMATOS.GUARDADO'));
   } catch (error) {
     if (error?.response?.status === 422) {
-      desconocidosPorFormato.value = {
-        ...desconocidosPorFormato.value,
-        [formato.id]: error.response.data?.errores || [],
+      const { errores = [], motivo } = error.response.data || {};
+      rechazoPorFormato.value = {
+        ...rechazoPorFormato.value,
+        [formato.id]: { errores, motivo },
       };
     } else {
       useAlert(t('TICKETS.FORMATOS.ERROR'));
     }
+  } finally {
+    subiendoPorFormato.value = {
+      ...subiendoPorFormato.value,
+      [formato.id]: false,
+    };
   }
 };
 
@@ -174,7 +183,9 @@ const reactivar = formatoId =>
       :key="formato.id"
       :formato="formato"
       :es-admin="esAdmin"
-      :desconocidos="desconocidosPorFormato[formato.id] || []"
+      :errores="rechazoPorFormato[formato.id]?.errores || []"
+      :motivo="rechazoPorFormato[formato.id]?.motivo || null"
+      :subiendo="!!subiendoPorFormato[formato.id]"
       @subir="subir"
       @activar="activar"
       @descartar="descartar"
