@@ -264,3 +264,57 @@ describe('GenerarFormatoModal.vue (FMT-04)', () => {
     );
   });
 });
+
+describe('GenerarFormatoModal.vue con varios productos (FMT-12)', () => {
+  const dosProductos = {
+    ...respuestaListar.data,
+    items: [
+      respuestaListar.data.items[0],
+      {
+        id: 12,
+        producto_nombre: 'Comedor',
+        proceso_codigo: 'cambio_producto',
+        formato_sugerido_id: 3,
+        marcadores_vacios: [],
+        ultimos_productos: {},
+      },
+    ],
+  };
+
+  it('abre con el primer producto elegido y su formato sugerido', async () => {
+    const wrapper = await montarYAbrir(dosProductos);
+
+    expect(wrapper.find('[data-testid="select-item"]').element.value).toBe('9');
+    expect(wrapper.find('[data-testid="formato-1"]').classes()).toContain(
+      'border-n-blue-9'
+    );
+  });
+
+  it('cambiar de producto cambia el sugerido y las filas del set', async () => {
+    const wrapper = await montarYAbrir(dosProductos);
+
+    await wrapper.find('[data-testid="select-item"]').setValue(12);
+    await flushPromises();
+
+    // el sugerido del Comedor es el de cambio (id 3), que pide filas
+    expect(wrapper.find('[data-testid="formato-3"]').classes()).toContain(
+      'border-n-blue-9'
+    );
+    expect(
+      wrapper.findComponent(ProductosDelFormato).props('modelValue')
+    ).toEqual([{ PRODUCTO: 'Comedor', PRODUCTO_NUEVO: '' }]);
+  });
+
+  it('al confirmar genera con el producto elegido', async () => {
+    const wrapper = await montarYAbrir(dosProductos);
+
+    await wrapper.findComponent(Dialog).vm.$emit('confirm');
+    await flushPromises();
+
+    expect(GenerarFormatoAPI.generar).toHaveBeenCalledWith(7, {
+      formatoId: 1,
+      itemId: 9,
+      productos: [],
+    });
+  });
+});
