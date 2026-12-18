@@ -68,9 +68,20 @@ class Helic3::Formatos::SubirPlantilla
     )
     plantilla.original.attach(io: StringIO.new(bytes), filename: @archivo.original_filename, content_type: TIPO_DOCX)
     plantilla.fodt.attach(io: StringIO.new(fodt), filename: 'plantilla.fodt', content_type: 'text/xml')
-    plantilla.save!
+    guardar_reemplazando_borrador(plantilla)
     Resultado.new(exito: true, plantilla: plantilla, errores: [],
                   advertencias: marcadores.empty? ? ['la plantilla no tiene marcadores'] : [])
+  end
+
+  # FMT-11: la version nueva reemplaza al borrador anterior (antes quedaba uno oculto
+  # que la pantalla no dejaba descartar). Solo se llega aqui si la conversion salio
+  # bien, asi que un fallo conserva el borrador anterior. El lock sobre el formato
+  # serializa dos subidas a la vez: sin el, cada una borraria el borrador de la otra.
+  def guardar_reemplazando_borrador(plantilla)
+    @formato.with_lock do
+      plantilla.save!
+      @formato.plantillas.where(estado: 'borrador').where.not(id: plantilla.id).find_each(&:destroy!)
+    end
   end
 
   def siguiente_version

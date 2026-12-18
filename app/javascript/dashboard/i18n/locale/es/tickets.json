@@ -504,7 +504,7 @@
       "SUBIR": "Subir nueva versión",
       "DESCARGAR": "Descargar .docx",
       "ACTIVAR": "Activar esta versión",
-      "ACTIVAR_CONFIRMACION": "Desde ahora todos los casos usan esta versión del formato. ¿Activar?",
+      "ACTIVAR_CONFIRMACION": "Desde ahora todos los casos usan esta versión del formato. La versión activa de hoy queda retirada si ya generó documentos (se conserva como constancia) y se elimina si nunca se usó. Si quieres guardar su .docx, descárgalo antes con «Descargar .docx». ¿Activar?",
       "DESCARTAR": "Descartar borrador",
       "VISTA_PREVIA": "Vista previa",
       "ABRIR_NUEVA_PESTANA": "Abrir en pestaña nueva",
