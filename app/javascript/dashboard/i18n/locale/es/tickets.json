@@ -502,6 +502,7 @@
       "SIN_PLANTILLA": "Aún no tiene plantilla; no se puede generar.",
       "VERSION_ACTIVA": "Versión %{version} (activa)",
       "SUBIR": "Subir nueva versión",
+      "SUBIENDO": "Subiendo y revisando…",
       "DESCARGAR": "Descargar .docx",
       "ACTIVAR": "Activar esta versión",
       "ACTIVAR_CONFIRMACION": "Desde ahora todos los casos usan esta versión del formato. ¿Activar?",

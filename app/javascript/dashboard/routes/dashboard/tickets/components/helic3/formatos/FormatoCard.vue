@@ -9,7 +9,12 @@ import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
 const props = defineProps({
   formato: { type: Object, required: true },
   esAdmin: { type: Boolean, default: false },
-  desconocidos: { type: Array, default: () => [] },
+  // FMT-10: errores del ultimo rechazo y su motivo (archivo, ilegible, tiempo_agotado,
+  // marcadores); solo 'marcadores' lleva el titulo «Marcadores no reconocidos».
+  errores: { type: Array, default: () => [] },
+  // sin motivo (p. ej. el 422 de choque de versiones) no se pone titulo.
+  motivo: { type: String, default: null },
+  subiendo: { type: Boolean, default: false },
 });
 const emit = defineEmits([
   'subir',
@@ -78,12 +83,14 @@ const confirmarDesactivar = () => {
     </p>
 
     <ul
-      v-if="desconocidos.length"
+      v-if="errores.length"
       data-testid="desconocidos"
       class="text-sm text-n-ruby-11"
     >
-      <li>{{ t('TICKETS.FORMATOS.DESCONOCIDOS') }}</li>
-      <li v-for="marcador in desconocidos" :key="marcador">{{ marcador }}</li>
+      <li v-if="motivo === 'marcadores'">
+        {{ t('TICKETS.FORMATOS.DESCONOCIDOS') }}
+      </li>
+      <li v-for="error in errores" :key="error">{{ error }}</li>
     </ul>
 
     <div class="flex flex-wrap gap-2">
@@ -107,7 +114,13 @@ const confirmarDesactivar = () => {
         <Button
           sm
           data-testid="btn-subir"
-          :label="t('TICKETS.FORMATOS.SUBIR')"
+          :label="
+            subiendo
+              ? t('TICKETS.FORMATOS.SUBIENDO')
+              : t('TICKETS.FORMATOS.SUBIR')
+          "
+          :is-loading="subiendo"
+          :disabled="subiendo"
           @click="abrirSelector"
         />
         <Button

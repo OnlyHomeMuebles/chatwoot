@@ -49,11 +49,52 @@ describe('FormatoCard', () => {
   it('muestra los marcadores desconocidos del 422', () => {
     const wrapper = montar({
       formato: formatoConActiva,
-      desconocidos: ['CLEINTE'],
+      errores: ['CLEINTE'],
     });
     expect(wrapper.find('[data-testid="desconocidos"]').text()).toContain(
       'CLEINTE'
     );
+  });
+
+  it('un error que no es de marcadores sale sin el titulo de marcadores [FMT-10]', () => {
+    const wrapper = montar({
+      formato: formatoConActiva,
+      errores: ['no se pudo leer el archivo'],
+      motivo: 'ilegible',
+    });
+    const lista = wrapper.find('[data-testid="desconocidos"]');
+    expect(lista.text()).toContain('no se pudo leer el archivo');
+    expect(lista.text()).not.toContain('TICKETS.FORMATOS.DESCONOCIDOS');
+  });
+
+  it('el titulo de marcadores solo sale con motivo marcadores, no por defecto [FMT-10]', () => {
+    const sinMotivo = montar({
+      formato: formatoConActiva,
+      errores: [
+        'otra operacion modifico esta plantilla al mismo tiempo; reintenta',
+      ],
+    });
+    expect(sinMotivo.find('[data-testid="desconocidos"]').text()).not.toContain(
+      'TICKETS.FORMATOS.DESCONOCIDOS'
+    );
+    const conMotivo = montar({
+      formato: formatoConActiva,
+      errores: ['{{CLEINTE}} no existe'],
+      motivo: 'marcadores',
+    });
+    expect(conMotivo.find('[data-testid="desconocidos"]').text()).toContain(
+      'TICKETS.FORMATOS.DESCONOCIDOS'
+    );
+  });
+
+  it('mientras sube, el boton muestra que trabaja y no se puede pulsar [FMT-10]', () => {
+    const wrapper = montar({ formato: formatoConActiva, subiendo: true });
+    const boton = wrapper
+      .findAllComponents(Button)
+      .find(b => b.attributes('data-testid') === 'btn-subir');
+    expect(boton.props('isLoading')).toBe(true);
+    expect(boton.attributes('disabled')).toBeDefined();
+    expect(boton.props('label')).toBe('TICKETS.FORMATOS.SUBIENDO');
   });
 
   it('emite subir cuando el admin elige un archivo', async () => {

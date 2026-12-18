@@ -2,10 +2,11 @@
 
 # FMT-02: valida un .docx subido, lo convierte a .fodt, verifica sus marcadores contra
 # el diccionario y crea la plantilla en 'borrador' con la version siguiente. Devuelve un
-# Resultado que el controlador traduce a 201 o 422.
+# Resultado que el controlador traduce a 201 o 422. FMT-10: un rechazo trae su motivo
+# (archivo, ilegible, tiempo_agotado, marcadores) para que la pantalla diga la causa real.
 class Helic3::Formatos::SubirPlantilla
   # :exito (no :ok?): un miembro de Struct no puede terminar en '?'. El metodo ok? lo expone.
-  Resultado = Struct.new(:exito, :plantilla, :errores, :advertencias, keyword_init: true) do
+  Resultado = Struct.new(:exito, :plantilla, :errores, :advertencias, :motivo, keyword_init: true) do
     def ok? = exito
   end
 
@@ -24,17 +25,19 @@ class Helic3::Formatos::SubirPlantilla
 
   def call
     error = validar_archivo
-    return fallo([error]) if error
+    return fallo([error], 'archivo') if error
 
     bytes = @archivo.read
     fodt = Helic3::Formatos::Conversor.a_fodt(bytes)
     marcadores = Helic3::Formatos::LlenarPlantilla.marcadores_de(fodt)
     desconocidos = marcadores.reject { |marcador| Helic3::Formatos::Marcadores.conocido?(marcador) }
-    return fallo(mensajes_desconocidos(desconocidos)) if desconocidos.any?
+    return fallo(mensajes_desconocidos(desconocidos), 'marcadores') if desconocidos.any?
 
     crear(bytes, fodt, marcadores)
+  rescue Helic3::Formatos::Conversor::TiempoAgotado
+    fallo(['la conversión del archivo tardó demasiado; vuelve a intentarlo en un momento'], 'tiempo_agotado')
   rescue Helic3::Formatos::Conversor::Error
-    fallo(['no se pudo leer el archivo'])
+    fallo(['no se pudo leer el archivo'], 'ilegible')
   end
 
   private
@@ -86,7 +89,7 @@ class Helic3::Formatos::SubirPlantilla
     end
   end
 
-  def fallo(errores)
-    Resultado.new(exito: false, plantilla: nil, errores: errores, advertencias: [])
+  def fallo(errores, motivo)
+    Resultado.new(exito: false, plantilla: nil, errores: errores, advertencias: [], motivo: motivo)
   end
 end

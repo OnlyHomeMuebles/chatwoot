@@ -30,6 +30,9 @@ require 'tmpdir'
 #   (segundos, default 120: el .xlsx de facturas trae ~35.000 filas).
 class Helic3::Formatos::Conversor
   class Error < StandardError; end
+  # FMT-10: el timeout es su propia clase para que quien sube sepa que fue tiempo,
+  # no un archivo danado. Hereda de Error: quien ya rescata Error no cambia.
+  class TiempoAgotado < Error; end
 
   BIN = ENV.fetch('HELIC3_PDF_BIN', 'soffice')
   TIMEOUT = ENV.fetch('HELIC3_PDF_TIMEOUT', '30').to_i
@@ -121,7 +124,7 @@ class Helic3::Formatos::Conversor
       else
         Process.kill('KILL', -hilo.pid)
         drenaje.kill
-        raise Error, "soffice excedió el límite de #{timeout}s"
+        raise TiempoAgotado, "soffice excedió el límite de #{timeout}s"
       end
     end
   end
