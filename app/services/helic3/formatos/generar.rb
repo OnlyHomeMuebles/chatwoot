@@ -36,6 +36,7 @@ class Helic3::Formatos::Generar
     # (load_attributes_created_by_db_triggers); si no, with_lock lo rechaza.
     garantia.reload
     garantia.with_lock do
+      plantilla_sigue_vigente!
       numero = generacion
       documento = crear_documento(salida, numero)
       registrar_evento(documento, numero)
@@ -53,6 +54,16 @@ class Helic3::Formatos::Generar
 
   def plantilla
     @plantilla ||= @formato.plantillas.activa.first
+  end
+
+  # FMT-11: activar borra la version anterior si nunca se uso. Si eso paso mientras
+  # LibreOffice convertia, no se guarda un documento que apunte a una version borrada.
+  # FOR SHARE mantiene la fila hasta el commit: ActivarPlantilla espera y al recontar
+  # ve este documento, asi que la conserva como retirada.
+  def plantilla_sigue_vigente!
+    return if Helic3::PlantillaFormato.lock('FOR SHARE').exists?(id: plantilla.id)
+
+    raise Error, 'la plantilla del formato cambió mientras se generaba; vuelve a intentarlo'
   end
 
   def validar!

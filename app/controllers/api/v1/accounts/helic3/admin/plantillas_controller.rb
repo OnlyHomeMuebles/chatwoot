@@ -42,15 +42,9 @@ class Api::V1::Accounts::Helic3::Admin::PlantillasController < Api::V1::Accounts
     send_data adjunto.download, filename: adjunto.filename.to_s, type: adjunto.content_type, disposition: 'attachment'
   end
 
+  # FMT-11: activar tambien limpia las versiones sin uso (ver ActivarPlantilla).
   def activar
-    plantilla = plantilla_de_la_cuenta
-    Helic3::PlantillaFormato.transaction do
-      # update_all a proposito: retiro en bloque la activa anterior (cambio de estado
-      # directo, sin callbacks) antes de activar esta; asi nunca hay dos activas.
-      plantilla.formato.plantillas.activa.where.not(id: plantilla.id)
-               .update_all(estado: 'retirada') # rubocop:disable Rails/SkipsModelValidations
-      plantilla.update!(estado: 'activa', activada_at: Time.current, activada_por_id: current_user.id)
-    end
+    plantilla = Helic3::Formatos::ActivarPlantilla.call(plantilla: plantilla_de_la_cuenta, user: current_user)
     render json: carga(plantilla)
   end
 
