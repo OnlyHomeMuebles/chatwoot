@@ -42,6 +42,12 @@ RSpec.describe 'Helic3 admin plantillas (FMT-02)', type: :request do
     expect(response).to have_http_status(:unprocessable_entity)
   end
 
+  it 'el 422 dice el motivo del rechazo para que la pantalla elija el mensaje [FMT-10]' do
+    allow(Helic3::Formatos::Conversor).to receive(:a_fodt).and_raise(Helic3::Formatos::Conversor::Error)
+    post url("formatos/#{formato.id}/plantillas"), params: { archivo: docx }, headers: admin.create_new_auth_token
+    expect(response.parsed_body).to include('motivo' => 'ilegible', 'errores' => ['no se pudo leer el archivo'])
+  end
+
   it 'una plantilla de otra cuenta devuelve 404 [CA9]' do
     otra = Helic3::PlantillaFormato.create!(account: create(:account), formato: formato, version: 1, estado: 'borrador')
     delete url("plantillas/#{otra.id}"), headers: admin.create_new_auth_token

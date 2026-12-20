@@ -79,6 +79,54 @@ describe('FormatosPanel', () => {
     );
   });
 
+  describe('subida de una version [FMT-10]', () => {
+    const subirEn = wrapper =>
+      wrapper.findComponent(FormatoCard).vm.$emit('subir', {
+        formato: formatosRef.value[0],
+        archivo: new File(['x'], 'p.docx'),
+      });
+
+    it('marca la tarjeta como subiendo hasta que el servidor responde', async () => {
+      let responder;
+      dispatch.mockImplementation(accion =>
+        accion === 'helic3Formatos/subirPlantilla'
+          ? new Promise(resolve => {
+              responder = resolve;
+            })
+          : Promise.resolve()
+      );
+      const wrapper = montar();
+      subirEn(wrapper);
+      await flushPromises();
+      expect(wrapper.findComponent(FormatoCard).props('subiendo')).toBe(true);
+
+      responder();
+      await flushPromises();
+      expect(wrapper.findComponent(FormatoCard).props('subiendo')).toBe(false);
+    });
+
+    it('pasa a la tarjeta los errores y el motivo del 422', async () => {
+      const error = new Error('422');
+      error.response = {
+        status: 422,
+        data: { errores: ['no se pudo leer el archivo'], motivo: 'ilegible' },
+      };
+      dispatch.mockImplementation(accion =>
+        accion === 'helic3Formatos/subirPlantilla'
+          ? Promise.reject(error)
+          : Promise.resolve()
+      );
+      const wrapper = montar();
+      subirEn(wrapper);
+      await flushPromises();
+
+      const tarjeta = wrapper.findComponent(FormatoCard);
+      expect(tarjeta.props('errores')).toEqual(['no se pudo leer el archivo']);
+      expect(tarjeta.props('motivo')).toBe('ilegible');
+      expect(tarjeta.props('subiendo')).toBe(false);
+    });
+  });
+
   it('crear un formato despacha crearFormato con el código derivado del nombre [FMT-06]', async () => {
     const wrapper = shallowMount(FormatosPanel, {
       global: { renderStubDefaultSlot: true },

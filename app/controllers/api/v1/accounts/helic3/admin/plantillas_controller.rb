@@ -22,7 +22,7 @@ class Api::V1::Accounts::Helic3::Admin::PlantillasController < Api::V1::Accounts
     if resultado.ok?
       render json: carga(resultado.plantilla).merge(advertencias: resultado.advertencias), status: :created
     else
-      render json: { errores: resultado.errores }, status: :unprocessable_entity
+      render json: { errores: resultado.errores, motivo: resultado.motivo }, status: :unprocessable_entity
     end
   end
 

@@ -502,6 +502,7 @@
       "SIN_PLANTILLA": "No template yet; it cannot be generated.",
       "VERSION_ACTIVA": "Version %{version} (active)",
       "SUBIR": "Upload new version",
+      "SUBIENDO": "Uploading and checking…",
       "DESCARGAR": "Download .docx",
       "ACTIVAR": "Activate this version",
       "ACTIVAR_CONFIRMACION": "From now on all cases use this version of the format. The current active version is retired if it already generated documents (kept as a record) and deleted if it was never used. To keep its .docx, download it first with «Download .docx». Activate?",
