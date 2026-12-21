@@ -172,6 +172,7 @@ describe('FormatoCard', () => {
       props: { esAdmin: true, formato: formatoConBorrador },
       global: {
         stubs: {
+          VersionesFormato: { template: '<div />', methods: { close() {} } },
           Dialog: {
             name: 'Dialog',
             template: '<div />',
@@ -180,9 +181,74 @@ describe('FormatoCard', () => {
         },
       },
     });
+    wrapper
+      .findAllComponents(Button)
+      .find(b => b.attributes('data-testid') === 'btn-activar')
+      .vm.$emit('click');
     wrapper.findComponent({ name: 'Dialog' }).vm.$emit('confirm');
     expect(wrapper.emitted('activar')[0]).toEqual([20]);
     expect(close).toHaveBeenCalled();
+  });
+});
+
+describe('FormatoCard: versiones [FMT-13]', () => {
+  const retirada = { id: 9, version: 2, estado: 'retirada', documentos: 4 };
+  const activa = { id: 10, version: 3, estado: 'activa', documentos: 0 };
+  const con = versiones => ({ ...formatoConActiva, versiones });
+  const DialogStub = {
+    name: 'Dialog',
+    props: ['title', 'description'],
+    template: '<div />',
+    methods: { open: vi.fn(), close: vi.fn() },
+  };
+  const cerrarVentana = vi.fn();
+  const VersionesStub = {
+    name: 'VersionesFormato',
+    template: '<div />',
+    methods: { open: vi.fn(), close: cerrarVentana },
+  };
+  const montarCon = versiones =>
+    shallowMount(FormatoCard, {
+      props: { esAdmin: true, formato: con(versiones) },
+      global: {
+        stubs: { Dialog: DialogStub, VersionesFormato: VersionesStub },
+      },
+    });
+  const volverA = async (wrapper, version) => {
+    await wrapper
+      .findComponent({ name: 'VersionesFormato' })
+      .vm.$emit('activar', version);
+    return wrapper
+      .findAllComponents({ name: 'Dialog' })
+      .find(d => d.props('title') === 'TICKETS.FORMATOS.ACTIVAR');
+  };
+
+  it('la ventana se ofrece solo cuando hay mas de una version', () => {
+    const boton = '[data-testid="btn-versiones"]';
+    expect(montarCon([activa]).find(boton).exists()).toBe(false);
+    expect(montarCon([activa, retirada]).find(boton).exists()).toBe(true);
+  });
+
+  it.each([
+    [0, 'TICKETS.FORMATOS.ACTIVAR_ELIMINA:2,3'],
+    [5, 'TICKETS.FORMATOS.ACTIVAR_RETIRA:2,3,5'],
+  ])(
+    'si la activa genero %i documentos, la confirmación dice qué pasa con ella',
+    async (documentos, aviso) => {
+      const wrapper = montarCon([{ ...activa, documentos }, retirada]);
+      const dialogo = await volverA(wrapper, retirada);
+      expect(dialogo.props('description')).toBe(aviso);
+      expect(wrapper.emitted('activar')).toBeUndefined();
+    }
+  );
+
+  it('al confirmar activa la version elegida (no el borrador) y cierra la ventana', async () => {
+    const borrador = { id: 11, version: 4, estado: 'borrador', documentos: 0 };
+    const wrapper = montarCon([borrador, activa, retirada]);
+    const dialogo = await volverA(wrapper, retirada);
+    await dialogo.vm.$emit('confirm');
+    expect(wrapper.emitted('activar')).toEqual([[9]]);
+    expect(cerrarVentana).toHaveBeenCalled();
   });
 });
 

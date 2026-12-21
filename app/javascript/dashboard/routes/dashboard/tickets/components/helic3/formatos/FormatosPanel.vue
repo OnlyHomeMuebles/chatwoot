@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, onMounted, onBeforeUnmount } from 'vue';
+import { ref, computed, nextTick, onMounted, onBeforeUnmount } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useStore, useMapGetter } from 'dashboard/composables/store';
 import { useAlert } from 'dashboard/composables';
@@ -23,6 +23,7 @@ const desactivados = computed(() => formatos.value.filter(f => !f.activo));
 const rechazoPorFormato = ref({});
 const subiendoPorFormato = ref({});
 const urlPrevia = ref(null);
+const previaRef = ref(null);
 
 // FMT-06: alta de formato nuevo (Karen, sin devs).
 const dialogoNuevo = ref(null);
@@ -103,6 +104,9 @@ const previsualizar = plantillaId =>
     );
     if (urlPrevia.value) URL.revokeObjectURL(urlPrevia.value);
     urlPrevia.value = URL.createObjectURL(blob);
+    // FMT-13: queda debajo de las tarjetas; sin esto no se nota que ya cargo.
+    await nextTick();
+    previaRef.value?.scrollIntoView({ behavior: 'smooth' });
   });
 
 const descargar = plantillaId =>
@@ -234,7 +238,7 @@ const accionesTarjeta = {
       </div>
     </details>
 
-    <div v-if="urlPrevia" class="flex flex-col gap-2">
+    <div v-if="urlPrevia" ref="previaRef" class="flex flex-col gap-2">
       <div class="flex items-center justify-between">
         <h3 class="text-base font-medium text-n-slate-12">
           {{ t('TICKETS.FORMATOS.VISTA_PREVIA') }}
