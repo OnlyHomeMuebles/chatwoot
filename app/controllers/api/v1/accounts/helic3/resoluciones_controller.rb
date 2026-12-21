@@ -71,14 +71,23 @@ class Api::V1::Accounts::Helic3::ResolucionesController < Api::V1::Accounts::Bas
     modelo.find_by!(account: Current.account, id: id)
   end
 
+  # GAR-10: cada causa viaja con su codigo para que la pantalla ponga el texto de
+  # sus archivos de idioma; error queda como respaldo legible.
+  CODIGOS_ARGUMENTO = {
+    Helic3::Casos::AbrirGarantia::SinCobertura => 'falta_ciudad',
+    Helic3::Casos::Resolver::SinDatosGarantia => 'faltan_datos_garantia'
+  }.freeze
+
   def render_argument_error(error)
-    render json: { error: error.message }, status: :unprocessable_entity
+    render json: { error: error.message, codigo: CODIGOS_ARGUMENTO[error.class] }, status: :unprocessable_entity
   end
 
-  # mensaje para la operadora: el caso no deberia abrir garantia por su motivo.
-  def render_motivo_no_abre(_error)
-    render json: { error: 'El motivo de la PQR no abre garantía (por ejemplo «Retracto de compra»). ' \
-                          'Revisa el motivo del caso o elige un resultado que no abra garantía.' },
+  # mensaje para la operadora con el motivo REAL del caso (GAR-10), no un ejemplo fijo.
+  def render_motivo_no_abre(error)
+    nombre = error.motivo.nombre
+    render json: { error: "El motivo de la PQR «#{nombre}» no abre garantía. " \
+                          'Revisa el motivo del caso o elige un resultado que no abra garantía.',
+                   codigo: 'motivo_no_abre', motivo_nombre: nombre },
            status: :unprocessable_entity
   end
 

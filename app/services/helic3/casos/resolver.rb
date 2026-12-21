@@ -6,6 +6,9 @@
 # consumidores: lo llama el panel (humano) y la tool del agente (AGT-03).
 # Hermano de Radicar: alli nace el expediente, aqui se resuelve.
 class Helic3::Casos::Resolver
+  # GAR-10: causa propia (sigue siendo ArgumentError: quien ya la rescataba no cambia).
+  class SinDatosGarantia < ArgumentError; end
+
   # actor: quien resuelve (el User; nulo si es el agente). Se persiste en la
   # bitacora de eventos (EVT-01), no en el ticket.
   # garantia: datos opcionales { cobertura_ciudad:, items: [...] } que solo se
@@ -93,7 +96,7 @@ class Helic3::Casos::Resolver
   # que abre garantia SIN datos (ciudad + productos) es un 422: no se puede abrir
   # un radicado vacio. La contradiccion motivo 'nunca' la valida AbrirGarantia.
   def abrir_garantia
-    raise ArgumentError, 'un resultado que abre garantia requiere ciudad y productos' if @garantia.blank?
+    raise SinDatosGarantia, 'un resultado que abre garantía requiere ciudad y productos' if @garantia.blank?
 
     Helic3::Casos::AbrirGarantia.new(
       ticket: @ticket,

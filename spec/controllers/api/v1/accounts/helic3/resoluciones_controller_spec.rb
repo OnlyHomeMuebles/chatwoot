@@ -98,6 +98,7 @@ RSpec.describe 'Resoluciones API', type: :request do
              as: :json
 
         expect(response).to have_http_status(:unprocessable_entity)
+        expect(response.parsed_body['codigo']).to eq('faltan_datos_garantia') # GAR-10
         expect(ticket.reload.garantia).to be_nil
         expect(ticket.respondida_at).to be_nil
       end
@@ -122,6 +123,7 @@ RSpec.describe 'Resoluciones API', type: :request do
              as: :json
 
         expect(response).to have_http_status(:unprocessable_entity)
+        expect(response.parsed_body).to include('codigo' => 'falta_ciudad', 'error' => /ciudad de cobertura/) # GAR-10
         expect(ticket.reload.garantia).to be_nil
       end
 
@@ -141,7 +143,27 @@ RSpec.describe 'Resoluciones API', type: :request do
              as: :json
 
         expect(response).to have_http_status(:unprocessable_entity)
+        expect(response.parsed_body).to include('codigo' => 'motivo_no_abre', 'motivo_nombre' => 'Retracto de compra')
         expect(ticket.reload.garantia).to be_nil
+      end
+
+      it 'el aviso nombra el motivo REAL del caso, no un ejemplo fijo [GAR-10]' do
+        categoria = Helic3::Catalogo::Categoria.create!(account: account, nombre: 'Servicio', codigo: 'servicio')
+        otro = Helic3::Catalogo::MotivoPqr.create!(account: account, categoria: categoria,
+                                                   nombre: 'Demora en entrega',
+                                                   codigo: 'demora_entrega', abre_garantia: :nunca)
+        ticket.update!(motivo_pqr: otro)
+
+        post "/api/v1/accounts/#{account.id}/helic3/tickets/#{ticket.id}/resolucion",
+             params: { resultado_id: procede.id,
+                       garantia: { cobertura_ciudad_id: manizales.id,
+                                   items: [{ producto_nombre: 'Sofá' }] } },
+             headers: administrator.create_new_auth_token,
+             as: :json
+
+        expect(response.parsed_body['motivo_nombre']).to eq('Demora en entrega')
+        expect(response.parsed_body['error']).to include('Demora en entrega')
+        expect(response.parsed_body['error']).not_to include('Retracto')
       end
     end
 

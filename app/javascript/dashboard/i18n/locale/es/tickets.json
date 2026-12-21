@@ -730,6 +730,10 @@
         "MISSING_CITY": "Falta la ciudad de cobertura",
         "MISSING_NAME": "Falta el nombre en el producto {n}",
         "MISSING_MOTIVE": "Falta el motivo en el producto {n}",
+        "REASON_NEVER_OPENS": "El motivo de esta PQR, «{motivo}», no abre garantía. Cambia el motivo del caso o elige un resultado que no abra garantía.",
+        "MISSING_DATA": "Para abrir la garantía faltan la ciudad de cobertura y los productos.",
+        "EMPTY_MOTIVES": "No hay motivos de garantía activos. Actívalos en Parámetros → Garantías → Motivos de garantía.",
+        "EMPTY_DETAILS": "No hay detalles tipificados activos. Actívalos en Parámetros → PQR → Detalle tipificado.",
         "ERROR": "No se pudo abrir la garantía"
       }
     },

@@ -730,6 +730,10 @@
         "MISSING_CITY": "The coverage city is missing",
         "MISSING_NAME": "The name is missing in product {n}",
         "MISSING_MOTIVE": "The reason is missing in product {n}",
+        "REASON_NEVER_OPENS": "This PQR reason, “{motivo}”, does not open a warranty. Change the case reason or pick a result that does not open a warranty.",
+        "MISSING_DATA": "To open the warranty, the coverage city and the products are missing.",
+        "EMPTY_MOTIVES": "There are no active warranty reasons. Enable them in Parameters → Warranties → Warranty reasons.",
+        "EMPTY_DETAILS": "There are no active typified details. Enable them in Parameters → PQR → Typified detail.",
         "ERROR": "The warranty could not be opened"
       }
     },
