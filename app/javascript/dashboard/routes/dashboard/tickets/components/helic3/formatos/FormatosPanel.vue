@@ -15,6 +15,9 @@ const formatos = useMapGetter('helic3Formatos/getFormatos');
 const marcadores = useMapGetter('helic3Formatos/getMarcadores');
 const currentRole = useMapGetter('getCurrentRole');
 const esAdmin = computed(() => currentRole.value === 'administrator');
+// FMT-09: los desactivados no estorban en la lista; van plegados al final.
+const activos = computed(() => formatos.value.filter(f => f.activo));
+const desactivados = computed(() => formatos.value.filter(f => !f.activo));
 
 // FMT-10: rechazo de la ultima subida ({ errores, motivo }) y subidas en curso, por formato.
 const rechazoPorFormato = ref({});
@@ -34,15 +37,18 @@ onBeforeUnmount(() => {
   if (urlPrevia.value) URL.revokeObjectURL(urlPrevia.value);
 });
 
-// corre `accion`; si falla, muestra un aviso (401 = sin permiso) y lo traga.
+// corre `accion`; si falla, muestra un aviso (401 = sin permiso; 422 = la causa que
+// dice el servidor, si la trae) y lo traga.
 const conAviso = async accion => {
   try {
     return await accion();
   } catch (error) {
+    const { status, data } = error?.response || {};
+    const causa = status === 422 && data?.error;
     useAlert(
-      error?.response?.status === 401
+      status === 401
         ? t('TICKETS.FORMATOS.FORBIDDEN')
-        : t('TICKETS.FORMATOS.ERROR')
+        : causa || t('TICKETS.FORMATOS.ERROR')
     );
     return undefined;
   }
@@ -165,6 +171,31 @@ const reactivar = formatoId =>
     await store.dispatch('helic3Formatos/reactivarFormato', formatoId);
     useAlert(t('TICKETS.FORMATOS.REACTIVADO'));
   });
+
+const eliminar = formatoId =>
+  conAviso(async () => {
+    await store.dispatch('helic3Formatos/eliminarFormato', formatoId);
+    useAlert(t('TICKETS.FORMATOS.ELIMINADO'));
+  });
+
+// las dos listas (activos y desactivados) pintan la misma tarjeta.
+const datosTarjeta = formato => ({
+  formato,
+  esAdmin: esAdmin.value,
+  errores: rechazoPorFormato.value[formato.id]?.errores || [],
+  motivo: rechazoPorFormato.value[formato.id]?.motivo || null,
+  subiendo: !!subiendoPorFormato.value[formato.id],
+});
+const accionesTarjeta = {
+  subir,
+  activar,
+  descartar,
+  descargar,
+  previsualizar,
+  desactivar,
+  reactivar,
+  eliminar,
+};
 </script>
 
 <template>
@@ -179,21 +210,29 @@ const reactivar = formatoId =>
     </div>
 
     <FormatoCard
-      v-for="formato in formatos"
+      v-for="formato in activos"
       :key="formato.id"
-      :formato="formato"
-      :es-admin="esAdmin"
-      :errores="rechazoPorFormato[formato.id]?.errores || []"
-      :motivo="rechazoPorFormato[formato.id]?.motivo || null"
-      :subiendo="!!subiendoPorFormato[formato.id]"
-      @subir="subir"
-      @activar="activar"
-      @descartar="descartar"
-      @descargar="descargar"
-      @previsualizar="previsualizar"
-      @desactivar="desactivar"
-      @reactivar="reactivar"
+      v-bind="datosTarjeta(formato)"
+      v-on="accionesTarjeta"
     />
+
+    <details
+      v-if="desactivados.length"
+      data-testid="desactivados"
+      class="p-3 border border-n-weak rounded-lg"
+    >
+      <summary class="font-medium cursor-pointer text-n-slate-12">
+        {{ t('TICKETS.FORMATOS.DESACTIVADOS', { n: desactivados.length }) }}
+      </summary>
+      <div class="flex flex-col gap-4 mt-3">
+        <FormatoCard
+          v-for="formato in desactivados"
+          :key="formato.id"
+          v-bind="datosTarjeta(formato)"
+          v-on="accionesTarjeta"
+        />
+      </div>
+    </details>
 
     <div v-if="urlPrevia" class="flex flex-col gap-2">
       <div class="flex items-center justify-between">

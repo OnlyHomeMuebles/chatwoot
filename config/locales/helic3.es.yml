@@ -3,6 +3,12 @@ es:
     catalogos:
       referenciado: 'Este registro lo usan expedientes existentes y no se puede borrar. Desactívalo en su lugar.'
       tipo_desconocido: 'Catálogo desconocido.'
+    formatos:
+      sigue_activo: 'Desactiva el formato antes de eliminarlo.'
+      de_fabrica: 'Este formato viene con el sistema: se puede desactivar, pero no eliminar.'
+      con_documentos:
+        one: 'Este formato ya generó %{count} documento y no se puede eliminar: se conserva como constancia.'
+        other: 'Este formato ya generó %{count} documentos y no se puede eliminar: se conserva como constancia.'
     correos:
       bandeja_no_configurada: 'La bandeja de envío no está conectada. Revisa que la bandeja Email - CRM (parámetro bandeja_correo) esté conectada con Google.'
       smtp_error: 'Gmail rechazó el correo: %{detalle}'

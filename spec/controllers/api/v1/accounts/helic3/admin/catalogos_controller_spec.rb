@@ -235,13 +235,33 @@ RSpec.describe 'Helic3 administracion de catalogos (ADM-01)', type: :request do
       expect(response).to have_http_status(:unauthorized)
     end
 
-    it 'borrar un formato con plantillas devuelve 422, no 500' do
+    it 'un formato activo no se elimina: 422 con la causa propia [FMT-09]' do
       formato = Helic3::Catalogo::Formato.create!(account: account, nombre: 'Con plantilla', codigo: 'con_plantilla')
       formato.plantillas.create!(account: account, version: 1, estado: 'activa')
 
       delete "#{formatos_base}/#{formato.id}", headers: admin.create_new_auth_token, as: :json
 
       expect(response).to have_http_status(:unprocessable_entity)
+      expect(response.parsed_body['error']).to eq(I18n.t('helic3.formatos.sigue_activo'))
+    end
+
+    it 'un administrador elimina un formato desactivado con plantilla y sin documentos [FMT-09]' do
+      formato = Helic3::Catalogo::Formato.create!(account: account, nombre: 'Viejo', codigo: 'viejo', activo: false)
+      formato.plantillas.create!(account: account, version: 1, estado: 'activa')
+
+      delete "#{formatos_base}/#{formato.id}", headers: admin.create_new_auth_token, as: :json
+
+      expect(response).to have_http_status(:ok)
+      expect(Helic3::Catalogo::Formato.exists?(formato.id)).to be(false)
+    end
+
+    it 'un agente NO puede eliminar un formato [FMT-09]' do
+      formato = Helic3::Catalogo::Formato.create!(account: account, nombre: 'Viejo', codigo: 'viejo', activo: false)
+
+      delete "#{formatos_base}/#{formato.id}", headers: agent.create_new_auth_token, as: :json
+
+      expect(response).to have_http_status(:unauthorized)
+      expect(Helic3::Catalogo::Formato.exists?(formato.id)).to be(true)
     end
   end
 end
