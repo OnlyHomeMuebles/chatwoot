@@ -531,7 +531,14 @@
       "DESACTIVADO": "Formato desactivado",
       "REACTIVAR": "Reactivar",
       "REACTIVADO": "Formato reactivado",
-      "DESACTIVADO_BADGE": "Desactivado"
+      "DESACTIVADO_BADGE": "Desactivado",
+      "DESACTIVADOS": "Formatos desactivados ({n})",
+      "ELIMINAR": "Eliminar",
+      "ELIMINAR_CONFIRMACION": "Se elimina «{nombre}» con todas sus versiones y archivos. No se puede deshacer.",
+      "ELIMINAR_PROCESOS": "Estos procesos lo tienen como formato sugerido y quedarán sin sugerencia: {procesos}.",
+      "ELIMINADO": "Formato eliminado",
+      "DE_FABRICA": "Viene con el sistema: se puede desactivar, pero no eliminar.",
+      "CON_DOCUMENTOS": "No se puede eliminar: documentos ya generados con este formato: {n}. Se conserva como constancia."
     },
     "ACTIVIDAD": {
       "NEW_TITLE": "Nueva actividad",

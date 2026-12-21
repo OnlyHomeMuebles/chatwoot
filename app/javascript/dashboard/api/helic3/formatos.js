@@ -59,6 +59,11 @@ class Helic3FormatosAPI extends ApiClient {
       catalogo: payload,
     });
   }
+
+  // FMT-09: solo desactivado y sin documentos; si no, el servidor responde 422 con la causa.
+  eliminarFormato(id) {
+    return axios.delete(`${this.url}/catalogos/formatos/${id}`);
+  }
 }
 
 export default new Helic3FormatosAPI();

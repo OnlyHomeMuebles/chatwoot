@@ -24,12 +24,14 @@ const emit = defineEmits([
   'previsualizar',
   'desactivar',
   'reactivar',
+  'eliminar',
 ]);
 const { t } = useI18n();
 
 const archivoRef = ref(null);
 const dialogoActivar = ref(null);
 const dialogoDesactivar = ref(null);
+const dialogoEliminar = ref(null);
 
 const activa = computed(() =>
   props.formato.versiones.find(
@@ -39,6 +41,25 @@ const activa = computed(() =>
 const borrador = computed(() =>
   props.formato.versiones.find(version => version.estado === 'borrador')
 );
+
+// FMT-09: por que un formato desactivado no se puede eliminar ('' si se puede).
+const noEliminable = computed(() => {
+  if (props.formato.de_fabrica) return t('TICKETS.FORMATOS.DE_FABRICA');
+  const n = props.formato.documentos_generados;
+  return n ? t('TICKETS.FORMATOS.CON_DOCUMENTOS', { n }) : '';
+});
+
+// avisa que procesos se quedan sin formato sugerido.
+const avisoEliminar = computed(() => {
+  const procesos = props.formato.procesos_sugeridos || [];
+  const aviso = t('TICKETS.FORMATOS.ELIMINAR_CONFIRMACION', {
+    nombre: props.formato.nombre,
+  });
+  if (!procesos.length) return aviso;
+  return `${aviso} ${t('TICKETS.FORMATOS.ELIMINAR_PROCESOS', {
+    procesos: procesos.join(', '),
+  })}`;
+});
 
 const abrirSelector = () => archivoRef.value.click();
 
@@ -56,6 +77,11 @@ const confirmarActivar = () => {
 const confirmarDesactivar = () => {
   emit('desactivar', props.formato.id);
   dialogoDesactivar.value?.close();
+};
+
+const confirmarEliminar = () => {
+  emit('eliminar', props.formato.id);
+  dialogoEliminar.value?.close();
 };
 </script>
 
@@ -155,8 +181,25 @@ const confirmarDesactivar = () => {
           :label="t('TICKETS.FORMATOS.REACTIVAR')"
           @click="emit('reactivar', formato.id)"
         />
+        <Button
+          v-if="!formato.activo && !noEliminable"
+          sm
+          ghost
+          ruby
+          data-testid="btn-eliminar"
+          :label="t('TICKETS.FORMATOS.ELIMINAR')"
+          @click="dialogoEliminar.open()"
+        />
       </template>
     </div>
+
+    <p
+      v-if="esAdmin && !formato.activo && noEliminable"
+      data-testid="no-eliminable"
+      class="mb-0 text-sm text-n-slate-11"
+    >
+      {{ noEliminable }}
+    </p>
 
     <input
       ref="archivoRef"
@@ -183,6 +226,15 @@ const confirmarDesactivar = () => {
       :description="t('TICKETS.FORMATOS.DESACTIVAR_CONFIRMACION')"
       :confirm-button-label="t('TICKETS.FORMATOS.DESACTIVAR')"
       @confirm="confirmarDesactivar"
+    />
+
+    <Dialog
+      ref="dialogoEliminar"
+      type="alert"
+      :title="t('TICKETS.FORMATOS.ELIMINAR')"
+      :description="avisoEliminar"
+      :confirm-button-label="t('TICKETS.FORMATOS.ELIMINAR')"
+      @confirm="confirmarEliminar"
     />
   </div>
 </template>

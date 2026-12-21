@@ -1,8 +1,15 @@
 import { shallowMount } from '@vue/test-utils';
 import FormatoCard from '../FormatoCard.vue';
 import Button from 'dashboard/components-next/button/Button.vue';
+import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
 
-vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: clave => clave }) }));
+// FMT-09: pega los parametros al texto para poder comprobarlos.
+vi.mock('vue-i18n', () => ({
+  useI18n: () => ({
+    t: (clave, datos) =>
+      datos ? `${clave}:${Object.values(datos).join()}` : clave,
+  }),
+}));
 
 const formatoConActiva = {
   id: 1,
@@ -120,6 +127,7 @@ describe('FormatoCard', () => {
         stubs: {
           Dialog: {
             name: 'Dialog',
+            props: ['title'],
             template: '<div />',
             methods: { open: vi.fn(), close },
           },
@@ -128,9 +136,10 @@ describe('FormatoCard', () => {
     });
 
     expect(wrapper.find('[data-testid="btn-desactivar"]').exists()).toBe(true);
-    // hay dos Dialog (activar y desactivar); el de desactivar es el ultimo.
     const dialogos = wrapper.findAllComponents({ name: 'Dialog' });
-    dialogos[dialogos.length - 1].vm.$emit('confirm');
+    dialogos
+      .find(d => d.props('title') === 'TICKETS.FORMATOS.DESACTIVAR')
+      .vm.$emit('confirm');
     expect(wrapper.emitted('desactivar')[0]).toEqual([1]);
     expect(close).toHaveBeenCalled();
   });
@@ -173,6 +182,73 @@ describe('FormatoCard', () => {
     });
     wrapper.findComponent({ name: 'Dialog' }).vm.$emit('confirm');
     expect(wrapper.emitted('activar')[0]).toEqual([20]);
+    expect(close).toHaveBeenCalled();
+  });
+});
+
+describe('FormatoCard: eliminar [FMT-09]', () => {
+  const desactivado = {
+    ...formatoSinActiva,
+    activo: false,
+    de_fabrica: false,
+    documentos_generados: 0,
+    procesos_sugeridos: [],
+  };
+  const boton = wrapper => wrapper.find('[data-testid="btn-eliminar"]');
+  const dialogo = wrapper =>
+    wrapper
+      .findAllComponents(Dialog)
+      .find(d => d.props('title') === 'TICKETS.FORMATOS.ELIMINAR');
+
+  it('un formato activo no muestra Eliminar; uno desactivado sí', () => {
+    const activo = { ...desactivado, activo: true };
+    expect(boton(montar({ formato: activo })).exists()).toBe(false);
+    expect(boton(montar({ formato: desactivado })).exists()).toBe(true);
+  });
+
+  it('un agente no ve Eliminar', () => {
+    const wrapper = montar({ formato: desactivado, esAdmin: false });
+    expect(boton(wrapper).exists()).toBe(false);
+  });
+
+  it.each([
+    [{ documentos_generados: 3 }, 'TICKETS.FORMATOS.CON_DOCUMENTOS:3'],
+    [{ de_fabrica: true }, 'TICKETS.FORMATOS.DE_FABRICA'],
+  ])('con %o no ofrece Eliminar y dice por qué', (extra, texto) => {
+    const wrapper = montar({ formato: { ...desactivado, ...extra } });
+    expect(boton(wrapper).exists()).toBe(false);
+    expect(wrapper.find('[data-testid="no-eliminable"]').text()).toBe(texto);
+  });
+
+  it('la confirmación avisa qué procesos quedan sin sugerencia', () => {
+    const wrapper = montar({
+      formato: { ...desactivado, procesos_sugeridos: ['Visita', 'Cambio'] },
+    });
+    expect(dialogo(wrapper).props('description')).toContain(
+      'TICKETS.FORMATOS.ELIMINAR_PROCESOS:Visita, Cambio'
+    );
+  });
+
+  it('confirmar emite eliminar con el id', async () => {
+    const close = vi.fn();
+    const wrapper = shallowMount(FormatoCard, {
+      props: { esAdmin: true, formato: desactivado },
+      global: {
+        stubs: {
+          Dialog: {
+            name: 'Dialog',
+            props: ['title', 'description'],
+            template: '<div />',
+            methods: { open() {}, close },
+          },
+        },
+      },
+    });
+    await wrapper
+      .findAllComponents({ name: 'Dialog' })
+      .find(d => d.props('title') === 'TICKETS.FORMATOS.ELIMINAR')
+      .vm.$emit('confirm');
+    expect(wrapper.emitted('eliminar')).toEqual([[2]]);
     expect(close).toHaveBeenCalled();
   });
 });

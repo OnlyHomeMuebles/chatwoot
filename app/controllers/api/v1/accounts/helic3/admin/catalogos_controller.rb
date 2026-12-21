@@ -98,10 +98,11 @@ class Api::V1::Accounts::Helic3::Admin::CatalogosController < Api::V1::Accounts:
     @registro.destroy!
     head :ok
   # InvalidForeignKey: lo referencia un expediente (FK). RecordNotDestroyed: lo
-  # frena un dependent: :restrict_with_error (p. ej. un formato con plantillas,
-  # FMT-06). En ambos casos se pide desactivar en vez de borrar.
+  # frena un dependent: :restrict_with_error. En ambos casos se pide desactivar en vez
+  # de borrar. FMT-09: un formato dice su causa propia (activo, de fabrica, documentos).
   rescue ActiveRecord::InvalidForeignKey, ActiveRecord::RecordNotDestroyed
-    render json: { error: I18n.t('helic3.catalogos.referenciado') }, status: :unprocessable_entity
+    render json: { error: @registro.try(:motivo_no_eliminable) || I18n.t('helic3.catalogos.referenciado') },
+           status: :unprocessable_entity
   end
 
   private

@@ -47,9 +47,9 @@ class Helic3::PlantillaFormato < ApplicationRecord
   private
 
   # throw(:abort) cancela el destroy (devuelve false). La activa nunca: dejaria al
-  # formato sin plantilla para generar.
+  # formato sin plantilla para generar; salvo que se elimine el formato entero (FMT-09).
   def solo_se_borra_sin_uso
-    if estado == 'activa'
+    if estado == 'activa' && destroyed_by_association.nil?
       errors.add(:base, 'la plantilla activa no se puede borrar')
       throw(:abort)
     end
