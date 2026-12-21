@@ -100,6 +100,14 @@ RSpec.describe 'Tickets API', type: :request do
       expect(body['plazo_respuesta_vence_at']).to be_present
     end
 
+    it 'expone si el motivo abre garantia, solo en motivo_pqr (GAR-10)' do
+      radicar(tipo_id: tipo.id, motivo_pqr_id: motivo_garantia.id)
+
+      body = response.parsed_body
+      expect(body['motivo_pqr']['abre_garantia']).to eq(motivo_garantia.abre_garantia)
+      expect(body['categoria']).not_to have_key('abre_garantia')
+    end
+
     it 'guarda el detalle tipificado del dialogo en la ficha con fuente humano (VIS-04)' do
       detalle = Helic3::Catalogo::DetalleTipificado.where(account: account).activos.first
 

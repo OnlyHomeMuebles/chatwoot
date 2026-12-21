@@ -10,7 +10,18 @@
 class Helic3::Casos::AbrirGarantia
   # contradiccion del catalogo: el resultado abre garantia pero el motivo del
   # expediente dice que NUNCA la abre. Error ruidoso, no apertura silenciosa.
-  class MotivoNoAbreGarantia < StandardError; end
+  # GAR-10: guarda el motivo para que el aviso diga el nombre real del caso.
+  class MotivoNoAbreGarantia < StandardError
+    attr_reader :motivo
+
+    def initialize(motivo)
+      @motivo = motivo
+      super("el motivo '#{motivo.codigo}' tiene abre_garantia: nunca, pero el resultado abre garantia")
+    end
+  end
+
+  # GAR-10: causa propia (sigue siendo ArgumentError: quien ya la rescataba no cambia).
+  class SinCobertura < ArgumentError; end
 
   def initialize(ticket:, cobertura_ciudad:, items:)
     @ticket = ticket
@@ -54,7 +65,7 @@ class Helic3::Casos::AbrirGarantia
   def validar_cobertura!
     return if @cobertura_ciudad.present?
 
-    raise ArgumentError, 'la garantia requiere una ciudad de cobertura'
+    raise SinCobertura, 'la garantía requiere una ciudad de cobertura'
   end
 
   # el motivo del expediente (MotivoPqr) tiene el enum abre_garantia; si es
@@ -63,8 +74,7 @@ class Helic3::Casos::AbrirGarantia
     motivo = @ticket.motivo_pqr
     return unless motivo&.abre_garantia_nunca?
 
-    raise MotivoNoAbreGarantia,
-          "el motivo '#{motivo.codigo}' tiene abre_garantia: nunca, pero el resultado abre garantia"
+    raise MotivoNoAbreGarantia, motivo
   end
 
   # GAR-06: el detalle tipificado se pide una sola vez, al radicar (queda en la ficha). Si el

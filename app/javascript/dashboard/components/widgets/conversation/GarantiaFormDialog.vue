@@ -90,8 +90,20 @@ const subtitulo = computed(() => {
     .join(' · ');
 });
 
+// GAR-10: si el motivo de la PQR nunca abre garantia se avisa AL ABRIR, con su
+// nombre, y no se deja confirmar (antes solo se sabia tras llenar todo).
+const motivoNoAbre = computed(() => {
+  const motivo = ticket.value?.motivo_pqr;
+  return motivo?.abre_garantia === 'nunca' ? motivo.nombre : '';
+});
+
 // Lo primero que falta, para deshabilitar el boton y decirlo debajo.
 const faltante = computed(() => {
+  // GAR-10: un catalogo vacio no se arregla llenando el form: dice donde activarlo.
+  if (!motivoOptions.value.length)
+    return t('TICKETS.WARRANTY.FORM.EMPTY_MOTIVES');
+  if (!detalleOptions.value.length)
+    return t('TICKETS.WARRANTY.FORM.EMPTY_DETAILS');
   if (!ciudadId.value) return t('TICKETS.WARRANTY.FORM.MISSING_CITY');
   const idxNombre = productos.value.findIndex(p => !p.producto_nombre.trim());
   if (idxNombre >= 0) {
@@ -111,8 +123,25 @@ const faltante = computed(() => {
 });
 
 const puedeConfirmar = computed(
-  () => productos.value.length > 0 && !faltante.value
+  () => productos.value.length > 0 && !faltante.value && !motivoNoAbre.value
 );
+
+// GAR-10: el 422 trae un codigo por causa; el texto sale de los archivos de idioma.
+// Sin codigo (o uno desconocido) se muestra el error del servidor como respaldo.
+const textoDelRechazo = data => {
+  if (data?.codigo === 'motivo_no_abre') {
+    return t('TICKETS.WARRANTY.FORM.REASON_NEVER_OPENS', {
+      motivo: data.motivo_nombre,
+    });
+  }
+  if (data?.codigo === 'falta_ciudad') {
+    return t('TICKETS.WARRANTY.FORM.MISSING_CITY');
+  }
+  if (data?.codigo === 'faltan_datos_garantia') {
+    return t('TICKETS.WARRANTY.FORM.MISSING_DATA');
+  }
+  return data?.error || t('TICKETS.WARRANTY.FORM.ERROR');
+};
 
 const resumen = computed(() =>
   productos.value.length === 1
@@ -197,7 +226,7 @@ const abrirGarantia = async () => {
     error.value =
       e?.response?.status === 401
         ? t('TICKETS.UPDATE.FORBIDDEN')
-        : e?.response?.data?.error || t('TICKETS.WARRANTY.FORM.ERROR');
+        : textoDelRechazo(e?.response?.data);
   }
 };
 
@@ -226,7 +255,19 @@ defineExpose({
   >
     <div class="flex flex-col gap-6">
       <p
-        v-if="error"
+        v-if="motivoNoAbre"
+        data-testid="aviso-motivo"
+        class="p-2 mb-0 text-sm rounded-lg text-n-ruby-11 bg-n-ruby-3"
+      >
+        {{
+          t('TICKETS.WARRANTY.FORM.REASON_NEVER_OPENS', {
+            motivo: motivoNoAbre,
+          })
+        }}
+      </p>
+      <p
+        v-else-if="error"
+        data-testid="error-garantia"
         class="p-2 mb-0 text-sm rounded-lg text-n-ruby-11 bg-n-ruby-3"
       >
         {{ error }}

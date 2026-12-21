@@ -1,4 +1,4 @@
-import { shallowMount } from '@vue/test-utils';
+import { shallowMount, flushPromises } from '@vue/test-utils';
 import { nextTick, ref } from 'vue';
 import GarantiaFormDialog from '../../GarantiaFormDialog.vue';
 
@@ -28,7 +28,10 @@ vi.mock('dashboard/composables/store', () => ({
     getter === 'tickets/getUIFlags' ? uiFlagsRef : catalogosRef,
 }));
 vi.mock('dashboard/composables', () => ({ useAlert: vi.fn() }));
-vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: k => k }) }));
+// GAR-10: si el texto lleva {motivo}, el mock lo pega para poder comprobar el nombre.
+vi.mock('vue-i18n', () => ({
+  useI18n: () => ({ t: (k, p) => (p?.motivo ? `${k}:${p.motivo}` : k) }),
+}));
 
 // Dialog stub con open/close para que `dialogRef.value.open()` no falle en shallowMount.
 const DialogStub = {
@@ -229,4 +232,113 @@ describe('GarantiaFormDialog (GAR-07: detalle por producto)', () => {
 
     expect(vm.ciudadId).toBe('');
   });
+});
+
+describe('GarantiaFormDialog (GAR-10: el aviso dice la causa real)', () => {
+  const llenar = async wrapper => {
+    wrapper.vm.productos[0].motivo_garantia_id = 7;
+    wrapper.vm.productos[0].detalle_tipificado_id = 3;
+    await nextTick();
+  };
+  const ticketCon = (nombre, abreGarantia) => ({
+    id: 1,
+    motivo_pqr: { id: 2, nombre, abre_garantia: abreGarantia },
+  });
+
+  it('si el motivo nunca abre garantia, lo avisa AL ABRIR con su nombre y bloquea confirmar', async () => {
+    const wrapper = montar();
+    wrapper.vm.open(ticketCon('Retracto de compra', 'nunca'), 10, {
+      producto_nombre: 'Mesa',
+      municipio_id: 501,
+    });
+    await llenar(wrapper);
+
+    expect(wrapper.find('[data-testid="aviso-motivo"]').text()).toBe(
+      'TICKETS.WARRANTY.FORM.REASON_NEVER_OPENS:Retracto de compra'
+    );
+    expect(wrapper.vm.puedeConfirmar).toBe(false);
+  });
+
+  it('dos casos con motivos distintos muestran dos nombres distintos', async () => {
+    const wrapper = montar();
+    wrapper.vm.open(ticketCon('Demora en entrega', 'nunca'), 10, {
+      producto_nombre: 'Mesa',
+    });
+    await nextTick();
+
+    expect(wrapper.find('[data-testid="aviso-motivo"]').text()).toContain(
+      'Demora en entrega'
+    );
+  });
+
+  it('si el motivo si abre garantia, el modal funciona igual que hoy', async () => {
+    const wrapper = montar();
+    wrapper.vm.open(ticketCon('Garantía de producto', 'siempre'), 10, {
+      producto_nombre: 'Mesa',
+      municipio_id: 501,
+    });
+    await llenar(wrapper);
+
+    expect(wrapper.find('[data-testid="aviso-motivo"]').exists()).toBe(false);
+    expect(wrapper.vm.puedeConfirmar).toBe(true);
+  });
+
+  it('sin motivos de garantia activos en el catalogo, dice donde activarlos', async () => {
+    const original = catalogosRef.value.motivos_garantia;
+    catalogosRef.value = { ...catalogosRef.value, motivos_garantia: [] };
+    const wrapper = montar();
+    wrapper.vm.open({ id: 1 }, 10, {
+      producto_nombre: 'Mesa',
+      municipio_id: 501,
+    });
+    await nextTick();
+
+    expect(wrapper.vm.faltante).toBe('TICKETS.WARRANTY.FORM.EMPTY_MOTIVES');
+    catalogosRef.value = { ...catalogosRef.value, motivos_garantia: original };
+  });
+
+  it('sin detalles activos en el catalogo, dice donde activarlos', async () => {
+    const original = catalogosRef.value.detalles_tipificados;
+    catalogosRef.value = { ...catalogosRef.value, detalles_tipificados: [] };
+    const wrapper = montar();
+    wrapper.vm.open({ id: 1 }, 10, {
+      producto_nombre: 'Mesa',
+      municipio_id: 501,
+    });
+    wrapper.vm.productos[0].motivo_garantia_id = 7;
+    await nextTick();
+
+    expect(wrapper.vm.faltante).toBe('TICKETS.WARRANTY.FORM.EMPTY_DETAILS');
+    catalogosRef.value = {
+      ...catalogosRef.value,
+      detalles_tipificados: original,
+    };
+  });
+
+  it.each([
+    [{ codigo: 'falta_ciudad' }, 'TICKETS.WARRANTY.FORM.MISSING_CITY'],
+    [{ codigo: 'faltan_datos_garantia' }, 'TICKETS.WARRANTY.FORM.MISSING_DATA'],
+    [
+      { codigo: 'motivo_no_abre', motivo_nombre: 'Retracto de compra' },
+      'TICKETS.WARRANTY.FORM.REASON_NEVER_OPENS:Retracto de compra',
+    ],
+  ])(
+    'un rechazo %o del servidor muestra su propia causa',
+    async (data, texto) => {
+      dispatch.mockRejectedValueOnce({
+        response: { status: 422, data: { error: 'crudo', ...data } },
+      });
+      const wrapper = montar();
+      wrapper.vm.open({ id: 1 }, 10, {
+        producto_nombre: 'Mesa',
+        municipio_id: 501,
+      });
+      await llenar(wrapper);
+
+      await wrapper.findComponent(DialogStub).vm.$emit('confirm');
+      await flushPromises();
+
+      expect(wrapper.find('[data-testid="error-garantia"]').text()).toBe(texto);
+    }
+  );
 });

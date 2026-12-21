@@ -20,6 +20,8 @@ json.updated_at resource.updated_at
   if registro
     json.set! llave do
       json.call(registro, :id, :codigo, :nombre)
+      # GAR-10: el modal de garantia avisa al abrir si el motivo nunca la abre.
+      json.abre_garantia registro.abre_garantia if llave == :motivo_pqr
     end
   else
     json.set! llave, nil
