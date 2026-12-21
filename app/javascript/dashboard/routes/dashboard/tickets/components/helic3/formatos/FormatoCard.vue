@@ -3,6 +3,7 @@ import { ref, computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import Button from 'dashboard/components-next/button/Button.vue';
 import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
+import VersionesFormato from './VersionesFormato.vue';
 
 // FMT-03: tarjeta de un formato. Es de PRESENTACION: no habla con el store, solo
 // emite eventos (subir/activar/descartar/descargar/previsualizar) al panel.
@@ -30,6 +31,8 @@ const { t } = useI18n();
 
 const archivoRef = ref(null);
 const dialogoActivar = ref(null);
+const ventanaVersiones = ref(null);
+const versionPorActivar = ref(null);
 const dialogoDesactivar = ref(null);
 const dialogoEliminar = ref(null);
 
@@ -69,9 +72,25 @@ const alElegirArchivo = event => {
   if (archivo) emit('subir', { formato: props.formato, archivo });
 };
 
+// FMT-13: dice que pasara con la version que hoy esta activa (regla de FMT-11).
+const avisoActivar = computed(() => {
+  const n = versionPorActivar.value?.version;
+  if (!activa.value) return t('TICKETS.FORMATOS.ACTIVAR_PRIMERA', { n });
+  const { version: actual, documentos } = activa.value;
+  return documentos
+    ? t('TICKETS.FORMATOS.ACTIVAR_RETIRA', { n, actual, documentos })
+    : t('TICKETS.FORMATOS.ACTIVAR_ELIMINA', { n, actual });
+});
+
+const pedirActivar = version => {
+  versionPorActivar.value = version;
+  dialogoActivar.value?.open();
+};
+
 const confirmarActivar = () => {
-  if (borrador.value) emit('activar', borrador.value.id);
+  emit('activar', versionPorActivar.value.id);
   dialogoActivar.value?.close();
+  ventanaVersiones.value?.close();
 };
 
 const confirmarDesactivar = () => {
@@ -136,6 +155,16 @@ const confirmarEliminar = () => {
         :label="t('TICKETS.FORMATOS.DESCARGAR')"
         @click="emit('descargar', activa.id)"
       />
+      <Button
+        v-if="formato.versiones.length > 1"
+        sm
+        faded
+        data-testid="btn-versiones"
+        :label="
+          t('TICKETS.FORMATOS.VERSIONES.VER', { n: formato.versiones.length })
+        "
+        @click="ventanaVersiones.open()"
+      />
       <template v-if="esAdmin">
         <Button
           sm
@@ -155,7 +184,7 @@ const confirmarEliminar = () => {
           ruby
           data-testid="btn-activar"
           :label="t('TICKETS.FORMATOS.ACTIVAR')"
-          @click="dialogoActivar.open()"
+          @click="pedirActivar(borrador)"
         />
         <Button
           v-if="borrador"
@@ -210,11 +239,22 @@ const confirmarEliminar = () => {
       @change="alElegirArchivo"
     />
 
+    <!-- antes de dialogoActivar: su confirmacion se abre encima de esta ventana. -->
+    <VersionesFormato
+      ref="ventanaVersiones"
+      :formato="formato"
+      :es-admin="esAdmin"
+      @activar="pedirActivar"
+      @descartar="emit('descartar', $event)"
+      @descargar="emit('descargar', $event)"
+      @previsualizar="emit('previsualizar', $event)"
+    />
+
     <Dialog
       ref="dialogoActivar"
       type="alert"
       :title="t('TICKETS.FORMATOS.ACTIVAR')"
-      :description="t('TICKETS.FORMATOS.ACTIVAR_CONFIRMACION')"
+      :description="avisoActivar"
       :confirm-button-label="t('TICKETS.FORMATOS.ACTIVAR')"
       @confirm="confirmarActivar"
     />

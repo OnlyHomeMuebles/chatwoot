@@ -13,5 +13,9 @@ json.array! @formatos do |formato|
     json.version plantilla.version
     json.estado plantilla.estado
     json.marcadores plantilla.marcadores
+    # FMT-13: quien la subio, cuando y cuantos documentos genero (por que sigue guardada).
+    json.subido_por plantilla.subido_por_nombre
+    json.subida_at plantilla.created_at
+    json.documentos plantilla.documentos_generados
   end
 end

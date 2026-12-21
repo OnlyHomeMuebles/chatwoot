@@ -68,6 +68,27 @@ RSpec.describe 'Helic3 admin plantillas (FMT-02)', type: :request do
     expect(formato.plantillas.activa.count).to eq(1)
   end
 
+  it 'un agente no puede volver a una version ni descartarla [FMT-13]' do
+    retirada = formato.plantillas.create!(account: account, version: 1, estado: 'retirada')
+
+    post url("plantillas/#{retirada.id}/activar"), headers: agente.create_new_auth_token
+    expect(response).to have_http_status(:unauthorized)
+    delete url("plantillas/#{retirada.id}"), headers: agente.create_new_auth_token
+    expect(response).to have_http_status(:unauthorized)
+    expect(retirada.reload.estado).to eq('retirada')
+  end
+
+  it 'un agente descarga el .docx de una version retirada [FMT-13]' do
+    retirada = formato.plantillas.new(account: account, version: 1, estado: 'retirada')
+    retirada.original.attach(io: StringIO.new('contenido'), filename: 'v1.docx')
+    retirada.save!
+
+    get url("plantillas/#{retirada.id}/original"), headers: agente.create_new_auth_token
+
+    expect(response).to have_http_status(:ok)
+    expect(response.body).to eq('contenido')
+  end
+
   it 'borrar una activa devuelve 422 [CA6]' do
     v1 = formato.plantillas.create!(account: account, version: 1, estado: 'activa')
     delete url("plantillas/#{v1.id}"), headers: admin.create_new_auth_token
