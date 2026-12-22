@@ -551,7 +551,7 @@
       "ELIMINAR_CONFIRMACION": "“{nombre}” will be deleted with all its versions and files. This cannot be undone.",
       "ELIMINAR_PROCESOS": "These processes suggest it and will be left without a suggested format: {procesos}.",
       "ELIMINADO": "Format deleted",
-      "DE_FABRICA": "It comes with the system: it can be deactivated, but not deleted.",
+      "ELIMINAR_ESCRIBE_CODIGO": "To confirm, type the format code: {codigo}",
       "CON_DOCUMENTOS": "It cannot be deleted: documents already generated with this format: {n}. It is kept as evidence."
     },
     "ACTIVIDAD": {

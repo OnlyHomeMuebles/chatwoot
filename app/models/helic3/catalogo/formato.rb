@@ -22,21 +22,17 @@ class Helic3::Catalogo::Formato < ApplicationRecord
   has_many :procesos_sugeridos, class_name: 'Helic3::Catalogo::ProcesoGarantia', foreign_key: :formato_sugerido_id,
                                 inverse_of: :formato_sugerido, dependent: :nullify
 
-  # los siembra SeederService: si se borraran, la siguiente siembra los recrearia.
-  def de_fabrica?
-    Helic3::Catalogo::SeederService::FORMATOS.pluck(:codigo).include?(codigo)
-  end
-
   # el documento no tiene FK al formato, solo codigo_formato en su metadata (Generar).
   def documentos_generados
     Helic3::Documento.where(account_id: account_id, clase: 'formato')
                      .where("metadata->>'codigo_formato' = ?", codigo).count
   end
 
-  # por que no se puede eliminar, o nil si se puede.
+  # por que no se puede eliminar, o nil si se puede. FMT-14: un formato de fabrica
+  # SIN uso si se elimina (el sembrador ya no lo recrea, ver SeederService#sembrar_formatos);
+  # solo lo frena seguir activo o haber generado documentos.
   def motivo_no_eliminable
     return I18n.t('helic3.formatos.sigue_activo') if activo
-    return I18n.t('helic3.formatos.de_fabrica') if de_fabrica?
 
     generados = documentos_generados
     I18n.t('helic3.formatos.con_documentos', count: generados) if generados.positive?

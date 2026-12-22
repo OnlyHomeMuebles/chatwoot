@@ -176,9 +176,12 @@ const reactivar = formatoId =>
     useAlert(t('TICKETS.FORMATOS.REACTIVADO'));
   });
 
-const eliminar = formatoId =>
+const eliminar = ({ id, confirmacion }) =>
   conAviso(async () => {
-    await store.dispatch('helic3Formatos/eliminarFormato', formatoId);
+    await store.dispatch('helic3Formatos/eliminarFormato', {
+      id,
+      confirmacion,
+    });
     useAlert(t('TICKETS.FORMATOS.ELIMINADO'));
   });
 

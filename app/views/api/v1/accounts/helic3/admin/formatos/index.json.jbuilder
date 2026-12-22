@@ -4,7 +4,6 @@ json.array! @formatos do |formato|
   json.nombre formato.nombre
   json.activo formato.activo
   # FMT-09: lo que la pantalla necesita para ofrecer (o no) eliminarlo y que avisar.
-  json.de_fabrica formato.de_fabrica?
   json.documentos_generados formato.documentos_generados
   json.procesos_sugeridos formato.procesos_sugeridos.order(:posicion).pluck(:nombre)
   json.activa_id formato.plantillas.activa.first&.id

@@ -432,6 +432,21 @@ RSpec.describe Helic3::Catalogo::SeederService do
     expect(plantilla.reload.proceso_garantia).to eq(negada)
   end
 
+  # FMT-14: desde FMT-14 un admin elimina un formato sin uso (incluidos los 4 de
+  # fabrica). sembrar! corre en cada migracion de siembra y no debe recrearlo;
+  # mismo criterio que COR-08 con las plantillas de correo.
+  it 'no vuelve a sembrar un formato que se elimino (FMT-14)' do
+    service.sembrar!
+    formato = Helic3::Catalogo::Formato.find_by!(account: account, codigo: 'cumplimiento_mercancia_reparada')
+    formato.update!(activo: false) # solo un formato desactivado se elimina (FMT-09)
+    formato.destroy!
+
+    resumen = described_class.new(account).sembrar!
+
+    expect(resumen[:formatos]).to eq(3)
+    expect(Helic3::Catalogo::Formato.where(account: account, codigo: 'cumplimiento_mercancia_reparada')).to be_none
+  end
+
   # mismo criterio que "completa lo que falta" para categorias: si el proceso de
   # un codigo no existe en la cuenta, la plantilla de correo se omite (con
   # advertencia) en vez de reventar la migracion.
