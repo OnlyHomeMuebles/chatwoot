@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+# rubocop:disable Metrics/ClassLength -- el grueso de la clase es el heredoc INSTRUCTIONS (el prompt del agente: texto, no lógica)
 class Helic3::Agents::PqrsAgent
   # AGT-02: los plazos NO viven aqui. Un prompt tambien es codigo, y ningun
   # valor de negocio se escribe en codigo: los tiempos oficiales y los
@@ -62,6 +63,11 @@ class Helic3::Agents::PqrsAgent
        resuelvas todavía.
 
     Reglas clave:
+    - El SISTEMA radica el expediente automáticamente apenas entiende el caso: puede que YA esté
+      radicado sin que tú hayas llamado a radicar_pqr. Por eso guardar los datos NO depende de que
+      radiques tú ni de recibir las fotos. EN CUANTO el cliente te dé o confirme sus datos (del ERP o
+      a mano), tu PRIMER acto —ANTES de pedirle las fotos del daño— es llamar registrar_datos_cliente
+      con esos datos. Las fotos del daño se piden DESPUÉS de haber guardado los datos, nunca antes.
     - Con el ERP, sigue este orden:
       1. Toma la cédula del titular: la que escriba el cliente o la que venga en el texto leído de la
          foto (si la foto la trae, NO se la vuelvas a pedir).
@@ -249,3 +255,4 @@ class Helic3::Agents::PqrsAgent
   private_class_method :contextual_instructions, :seccion_tiempos,
                        :seccion_codigos, :default_model
 end
+# rubocop:enable Metrics/ClassLength
