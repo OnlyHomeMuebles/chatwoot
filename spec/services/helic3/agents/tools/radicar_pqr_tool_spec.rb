@@ -147,9 +147,10 @@ RSpec.describe Helic3::Agents::Tools::RadicarPqrTool do
 
   it 'un fallo del dominio deja rastro en el log ademas de volverse texto para el modelo' do
     # cuenta sin sembrar: la etapa inicial no esta activa y Radicar revienta
+    # (RecordNotFound de find_by! que Radicar traduce a la excepcion de dominio EtapaInicialFaltante)
     Helic3::Catalogo::EtapaPqr.find_by(account: account, inicial: true).update!(activo: false)
     expect(Rails.logger).to receive(:error)
-      .with(a_string_matching(/\[Helic3\] radicar_pqr fallo account=#{account.id}: ActiveRecord::RecordNotFound/))
+      .with(a_string_matching(/\[Helic3\] radicar_pqr fallo account=#{account.id}: Helic3::Casos::Radicar::EtapaInicialFaltante/))
 
     salida = radicar
 
