@@ -5,6 +5,12 @@ en:
     catalogos:
       referenciado: 'This entry is used by existing cases and cannot be deleted. Deactivate it instead.'
       tipo_desconocido: 'Unknown catalog.'
+    formatos:
+      sigue_activo: 'Deactivate the format before deleting it.'
+      con_documentos:
+        one: 'This format already generated %{count} document and cannot be deleted: it is kept as evidence.'
+        other: 'This format already generated %{count} documents and cannot be deleted: it is kept as evidence.'
+      confirmacion_no_coincide: 'Type the exact format code to confirm deletion.'
     correos:
       bandeja_no_configurada: 'The sending inbox is not connected. Check that the Email - CRM inbox (bandeja_correo parameter) is connected to Google.'
       smtp_error: 'Gmail rejected the email: %{detalle}'

@@ -349,7 +349,7 @@ class Helic3::Catalogo::SeederService
     sembrar_con_atributos(Helic3::Catalogo::MotivoGarantia, MOTIVOS_GARANTIA)
     sembrar_simple(Helic3::Catalogo::DetalleTipificado, DETALLES_TIPIFICADOS)
     sembrar_con_atributos(Helic3::Catalogo::ProcesoGarantia, PROCESOS_GARANTIA)
-    sembrar_con_atributos(Helic3::Catalogo::Formato, FORMATOS)
+    sembrar_formatos
     sembrar_sugerencia_formato
     sembrar_coberturas
     sembrar_parametros
@@ -385,6 +385,18 @@ class Helic3::Catalogo::SeederService
       atributos = fila.except(:codigo, :categoria).merge(posicion: indice, categoria: categoria)
       sembrar_fila(Helic3::Catalogo::MotivoPqr, fila[:codigo], atributos)
     end
+  end
+
+  # FMT-14: los 4 formatos de fabrica solo se siembran cuando la cuenta no tiene
+  # NINGUNO (primera siembra). Desde FMT-14 un admin puede eliminar un formato sin
+  # uso (incluidos los de fabrica); como sembrar! corre en cada migracion de siembra,
+  # sin esta guarda el formato eliminado reapareceria en el siguiente deploy. Mismo
+  # criterio que COR-08 con las plantillas de correo. Un formato de fabrica nuevo se
+  # agrega desde el panel (FMT-06), no re-sembrando a cuentas que ya tienen formatos.
+  def sembrar_formatos
+    return if Helic3::Catalogo::Formato.table_exists? && Helic3::Catalogo::Formato.exists?(account: @account)
+
+    sembrar_con_atributos(Helic3::Catalogo::Formato, FORMATOS)
   end
 
   # FMT-04 (parte D): precarga formato_sugerido en cada proceso SOLO si esta vacio,

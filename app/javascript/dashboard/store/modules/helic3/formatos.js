@@ -102,6 +102,17 @@ export const actions = {
       commit(types.SET_HELIC3_FORMATOS_UI_FLAG, { isSaving: false });
     }
   },
+  // FMT-09/FMT-14: borra el formato con sus versiones. La confirmacion es el codigo
+  // que el admin escribio (estilo GitHub); el servidor lo revalida. Relanza el 422.
+  eliminarFormato: async ({ commit, dispatch }, { id, confirmacion }) => {
+    commit(types.SET_HELIC3_FORMATOS_UI_FLAG, { isSaving: true });
+    try {
+      await Helic3FormatosAPI.eliminarFormato(id, confirmacion);
+      await dispatch('fetchFormatos');
+    } finally {
+      commit(types.SET_HELIC3_FORMATOS_UI_FLAG, { isSaving: false });
+    }
+  },
   // devuelven el blob (el panel arma la URL); el componente NO llama la API directo.
   vistaPrevia: (_store, plantillaId) =>
     Helic3FormatosAPI.vistaPrevia(plantillaId).then(

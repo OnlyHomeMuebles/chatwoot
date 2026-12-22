@@ -9,6 +9,7 @@ const formatosRef = ref([
     id: 1,
     codigo: 'visita_tecnica',
     nombre: 'Visita',
+    activo: true,
     activa_id: 10,
     versiones: [
       { id: 10, version: 1, estado: 'activa', marcadores: ['CLIENTE'] },
@@ -79,6 +80,54 @@ describe('FormatosPanel', () => {
     );
   });
 
+  describe('subida de una version [FMT-10]', () => {
+    const subirEn = wrapper =>
+      wrapper.findComponent(FormatoCard).vm.$emit('subir', {
+        formato: formatosRef.value[0],
+        archivo: new File(['x'], 'p.docx'),
+      });
+
+    it('marca la tarjeta como subiendo hasta que el servidor responde', async () => {
+      let responder;
+      dispatch.mockImplementation(accion =>
+        accion === 'helic3Formatos/subirPlantilla'
+          ? new Promise(resolve => {
+              responder = resolve;
+            })
+          : Promise.resolve()
+      );
+      const wrapper = montar();
+      subirEn(wrapper);
+      await flushPromises();
+      expect(wrapper.findComponent(FormatoCard).props('subiendo')).toBe(true);
+
+      responder();
+      await flushPromises();
+      expect(wrapper.findComponent(FormatoCard).props('subiendo')).toBe(false);
+    });
+
+    it('pasa a la tarjeta los errores y el motivo del 422', async () => {
+      const error = new Error('422');
+      error.response = {
+        status: 422,
+        data: { errores: ['no se pudo leer el archivo'], motivo: 'ilegible' },
+      };
+      dispatch.mockImplementation(accion =>
+        accion === 'helic3Formatos/subirPlantilla'
+          ? Promise.reject(error)
+          : Promise.resolve()
+      );
+      const wrapper = montar();
+      subirEn(wrapper);
+      await flushPromises();
+
+      const tarjeta = wrapper.findComponent(FormatoCard);
+      expect(tarjeta.props('errores')).toEqual(['no se pudo leer el archivo']);
+      expect(tarjeta.props('motivo')).toBe('ilegible');
+      expect(tarjeta.props('subiendo')).toBe(false);
+    });
+  });
+
   it('crear un formato despacha crearFormato con el código derivado del nombre [FMT-06]', async () => {
     const wrapper = shallowMount(FormatosPanel, {
       global: { renderStubDefaultSlot: true },
@@ -130,6 +179,60 @@ describe('FormatosPanel', () => {
     await flushPromises();
 
     expect(dispatch).toHaveBeenCalledWith('helic3Formatos/reactivarFormato', 1);
+  });
+
+  describe('desactivados y eliminar [FMT-09]', () => {
+    const activo = formatosRef.value[0];
+    const viejo = { ...activo, id: 2, codigo: 'viejo', activo: false };
+    afterEach(() => {
+      formatosRef.value = [activo];
+    });
+
+    it('un desactivado sale de la lista principal y va a la sección plegada', () => {
+      formatosRef.value = [activo, viejo];
+      const wrapper = montar();
+      const seccion = wrapper.find('[data-testid="desactivados"]');
+
+      expect(seccion.attributes('open')).toBeUndefined();
+      const plegadas = seccion.findAllComponents(FormatoCard);
+      expect(plegadas.map(c => c.props('formato').id)).toEqual([2]);
+      expect(wrapper.findAllComponents(FormatoCard)).toHaveLength(2);
+    });
+
+    it('sin desactivados no hay sección', () => {
+      expect(montar().find('[data-testid="desactivados"]').exists()).toBe(
+        false
+      );
+    });
+
+    it('eliminar despacha eliminarFormato con id y confirmación [FMT-14]', async () => {
+      formatosRef.value = [viejo];
+      const wrapper = montar();
+      wrapper
+        .findComponent(FormatoCard)
+        .vm.$emit('eliminar', { id: 2, confirmacion: 'viejo' });
+      await flushPromises();
+
+      expect(dispatch).toHaveBeenCalledWith('helic3Formatos/eliminarFormato', {
+        id: 2,
+        confirmacion: 'viejo',
+      });
+      expect(alert).toHaveBeenCalledWith('TICKETS.FORMATOS.ELIMINADO');
+    });
+
+    it('si el servidor lo rechaza, muestra su causa', async () => {
+      formatosRef.value = [viejo];
+      const wrapper = montar();
+      dispatch.mockRejectedValueOnce({
+        response: { status: 422, data: { error: 'ya generó 3 documentos' } },
+      });
+      wrapper
+        .findComponent(FormatoCard)
+        .vm.$emit('eliminar', { id: 2, confirmacion: 'viejo' });
+      await flushPromises();
+
+      expect(alert).toHaveBeenCalledWith('ya generó 3 documentos');
+    });
   });
 
   it('un fallo al previsualizar no rompe el panel (Review Focus 4)', async () => {

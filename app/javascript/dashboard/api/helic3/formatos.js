@@ -59,6 +59,16 @@ class Helic3FormatosAPI extends ApiClient {
       catalogo: payload,
     });
   }
+
+  // FMT-09/FMT-14: solo desactivado y sin documentos; si no, el servidor responde 422
+  // con la causa. FMT-14: la confirmacion es el codigo escrito (estilo GitHub); el
+  // servidor lo revalida (422 si no coincide). Va como query param, no en el cuerpo:
+  // algunos proxies descartan el body de un DELETE. El codigo es un slug publico.
+  eliminarFormato(id, confirmacion) {
+    return axios.delete(`${this.url}/catalogos/formatos/${id}`, {
+      params: { confirmacion },
+    });
+  }
 }
 
 export default new Helic3FormatosAPI();

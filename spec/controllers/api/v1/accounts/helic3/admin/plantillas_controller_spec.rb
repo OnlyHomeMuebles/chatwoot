@@ -42,21 +42,51 @@ RSpec.describe 'Helic3 admin plantillas (FMT-02)', type: :request do
     expect(response).to have_http_status(:unprocessable_entity)
   end
 
+  it 'el 422 dice el motivo del rechazo para que la pantalla elija el mensaje [FMT-10]' do
+    allow(Helic3::Formatos::Conversor).to receive(:a_fodt).and_raise(Helic3::Formatos::Conversor::Error)
+    post url("formatos/#{formato.id}/plantillas"), params: { archivo: docx }, headers: admin.create_new_auth_token
+    expect(response.parsed_body).to include('motivo' => 'ilegible', 'errores' => ['no se pudo leer el archivo'])
+  end
+
   it 'una plantilla de otra cuenta devuelve 404 [CA9]' do
     otra = Helic3::PlantillaFormato.create!(account: create(:account), formato: formato, version: 1, estado: 'borrador')
     delete url("plantillas/#{otra.id}"), headers: admin.create_new_auth_token
     expect(response).to have_http_status(:not_found)
   end
 
-  it 'activar retira la anterior y nunca hay dos activas [CA5]' do
+  # FMT-11: la anterior sin documentos se elimina (antes quedaba retirada); el detalle
+  # de la regla vive en spec/services/helic3/formatos/activar_plantilla_spec.rb.
+  it 'activar deja una sola activa y limpia la anterior sin uso [CA5, FMT-11]' do
     v1 = formato.plantillas.create!(account: account, version: 1, estado: 'activa')
     v2 = formato.plantillas.create!(account: account, version: 2, estado: 'borrador')
 
     post url("plantillas/#{v2.id}/activar"), headers: admin.create_new_auth_token
 
     expect(response).to have_http_status(:ok)
-    expect(v1.reload.estado).to eq('retirada')
+    expect(Helic3::PlantillaFormato.exists?(v1.id)).to be(false)
     expect(v2.reload.estado).to eq('activa')
+    expect(formato.plantillas.activa.count).to eq(1)
+  end
+
+  it 'un agente no puede volver a una version ni descartarla [FMT-13]' do
+    retirada = formato.plantillas.create!(account: account, version: 1, estado: 'retirada')
+
+    post url("plantillas/#{retirada.id}/activar"), headers: agente.create_new_auth_token
+    expect(response).to have_http_status(:unauthorized)
+    delete url("plantillas/#{retirada.id}"), headers: agente.create_new_auth_token
+    expect(response).to have_http_status(:unauthorized)
+    expect(retirada.reload.estado).to eq('retirada')
+  end
+
+  it 'un agente descarga el .docx de una version retirada [FMT-13]' do
+    retirada = formato.plantillas.new(account: account, version: 1, estado: 'retirada')
+    retirada.original.attach(io: StringIO.new('contenido'), filename: 'v1.docx')
+    retirada.save!
+
+    get url("plantillas/#{retirada.id}/original"), headers: agente.create_new_auth_token
+
+    expect(response).to have_http_status(:ok)
+    expect(response.body).to eq('contenido')
   end
 
   it 'borrar una activa devuelve 422 [CA6]' do
