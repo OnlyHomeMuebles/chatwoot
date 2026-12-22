@@ -31,6 +31,16 @@ RSpec.describe Helic3::Agents::PqrsAgent do
       expect(described_class::INSTRUCTIONS).to match(/radicar_pqr/)
       expect(described_class::INSTRUCTIONS).to match(/solo entregas el que la herramienta/i)
     end
+
+    # Bug 22-dic: la compuerta RadicarAutomaticoJob radica el expediente sola en el primer
+    # turno (sin datos); el agente, que no sabia de esa compuerta, posponia el sellado "hasta
+    # las fotos" y los datos quedaban en Pendiente. El prompt debe desacoplar el sellado de
+    # radicar y de las fotos: guardar EN CUANTO el cliente confirme, ANTES de pedir las fotos.
+    it 'desacopla el sellado de datos de radicar y de las fotos (compuerta automatica)' do
+      expect(described_class::INSTRUCTIONS).to match(/ya est[eé]\s+radicado/i)
+      expect(described_class::INSTRUCTIONS).to match(/antes de[\s\S]{0,25}fotos/i)
+      expect(described_class::INSTRUCTIONS).to match(/registrar_datos_cliente/)
+    end
   end
 
   describe 'herramientas registradas (AGT-02)' do
