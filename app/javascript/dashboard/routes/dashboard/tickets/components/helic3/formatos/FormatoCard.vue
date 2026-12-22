@@ -35,6 +35,9 @@ const ventanaVersiones = ref(null);
 const versionPorActivar = ref(null);
 const dialogoDesactivar = ref(null);
 const dialogoEliminar = ref(null);
+// FMT-14: confirmacion estilo GitHub. El boton de eliminar se habilita solo
+// cuando el admin escribe el codigo EXACTO del formato.
+const codigoEscrito = ref('');
 
 const activa = computed(() =>
   props.formato.versiones.find(
@@ -45,9 +48,10 @@ const borrador = computed(() =>
   props.formato.versiones.find(version => version.estado === 'borrador')
 );
 
-// FMT-09: por que un formato desactivado no se puede eliminar ('' si se puede).
+// FMT-09/FMT-14: por que un formato desactivado no se puede eliminar ('' si se
+// puede). Desde FMT-14 un formato de fabrica SIN uso si se elimina; solo lo frena
+// haber generado documentos (se conservan como constancia).
 const noEliminable = computed(() => {
-  if (props.formato.de_fabrica) return t('TICKETS.FORMATOS.DE_FABRICA');
   const n = props.formato.documentos_generados;
   return n ? t('TICKETS.FORMATOS.CON_DOCUMENTOS', { n }) : '';
 });
@@ -98,8 +102,19 @@ const confirmarDesactivar = () => {
   dialogoDesactivar.value?.close();
 };
 
+// FMT-14: cada apertura empieza con el input vacio (y el boton deshabilitado), para
+// que un codigo escrito en una apertura anterior no habilite Eliminar sin releer el aviso.
+const abrirEliminar = () => {
+  codigoEscrito.value = '';
+  dialogoEliminar.value?.open();
+};
+
 const confirmarEliminar = () => {
-  emit('eliminar', props.formato.id);
+  emit('eliminar', {
+    id: props.formato.id,
+    confirmacion: codigoEscrito.value,
+  });
+  codigoEscrito.value = '';
   dialogoEliminar.value?.close();
 };
 </script>
@@ -217,7 +232,7 @@ const confirmarEliminar = () => {
           ruby
           data-testid="btn-eliminar"
           :label="t('TICKETS.FORMATOS.ELIMINAR')"
-          @click="dialogoEliminar.open()"
+          @click="abrirEliminar"
         />
       </template>
     </div>
@@ -274,7 +289,26 @@ const confirmarEliminar = () => {
       :title="t('TICKETS.FORMATOS.ELIMINAR')"
       :description="avisoEliminar"
       :confirm-button-label="t('TICKETS.FORMATOS.ELIMINAR')"
+      :disable-confirm-button="codigoEscrito !== formato.codigo"
       @confirm="confirmarEliminar"
-    />
+    >
+      <label class="flex flex-col gap-1.5 text-sm text-n-slate-11">
+        <span>
+          {{
+            t('TICKETS.FORMATOS.ELIMINAR_ESCRIBE_CODIGO', {
+              codigo: formato.codigo,
+            })
+          }}
+        </span>
+        <input
+          v-model="codigoEscrito"
+          data-testid="input-confirmacion"
+          type="text"
+          autocomplete="off"
+          spellcheck="false"
+          class="w-full px-3 py-2 text-sm border rounded-lg outline-none bg-n-alpha-black1 border-n-weak text-n-slate-12 focus:border-n-brand"
+        />
+      </label>
+    </Dialog>
   </div>
 </template>

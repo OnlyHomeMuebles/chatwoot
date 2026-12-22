@@ -205,16 +205,18 @@ describe('FormatosPanel', () => {
       );
     });
 
-    it('eliminar despacha eliminarFormato', async () => {
+    it('eliminar despacha eliminarFormato con id y confirmación [FMT-14]', async () => {
       formatosRef.value = [viejo];
       const wrapper = montar();
-      wrapper.findComponent(FormatoCard).vm.$emit('eliminar', 2);
+      wrapper
+        .findComponent(FormatoCard)
+        .vm.$emit('eliminar', { id: 2, confirmacion: 'viejo' });
       await flushPromises();
 
-      expect(dispatch).toHaveBeenCalledWith(
-        'helic3Formatos/eliminarFormato',
-        2
-      );
+      expect(dispatch).toHaveBeenCalledWith('helic3Formatos/eliminarFormato', {
+        id: 2,
+        confirmacion: 'viejo',
+      });
       expect(alert).toHaveBeenCalledWith('TICKETS.FORMATOS.ELIMINADO');
     });
 
@@ -224,7 +226,9 @@ describe('FormatosPanel', () => {
       dispatch.mockRejectedValueOnce({
         response: { status: 422, data: { error: 'ya generó 3 documentos' } },
       });
-      wrapper.findComponent(FormatoCard).vm.$emit('eliminar', 2);
+      wrapper
+        .findComponent(FormatoCard)
+        .vm.$emit('eliminar', { id: 2, confirmacion: 'viejo' });
       await flushPromises();
 
       expect(alert).toHaveBeenCalledWith('ya generó 3 documentos');

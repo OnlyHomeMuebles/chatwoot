@@ -20,12 +20,12 @@ RSpec.describe 'Helic3 admin formatos (FMT-02)', type: :request do
     expect(response.parsed_body.first['versiones'].first['estado']).to eq('activa')
   end
 
-  it 'dice lo necesario para ofrecer eliminarlo: de fabrica, documentos y procesos [FMT-09]' do
+  it 'dice lo necesario para ofrecer eliminarlo: documentos y procesos [FMT-09]' do
     Helic3::Catalogo::ProcesoGarantia.create!(account: account, nombre: 'Visita', codigo: 'p', formato_sugerido: formato)
 
     get "/api/v1/accounts/#{account.id}/helic3/admin/formatos", headers: admin.create_new_auth_token, as: :json
 
-    expect(response.parsed_body.first).to include('de_fabrica' => true, 'documentos_generados' => 0,
+    expect(response.parsed_body.first).to include('documentos_generados' => 0,
                                                   'procesos_sugeridos' => ['Visita'])
   end
 

@@ -94,12 +94,21 @@ class Api::V1::Accounts::Helic3::Admin::CatalogosController < Api::V1::Accounts:
 
   # Borra si nadie la referencia; si esta en uso, la FK lo impide y se responde
   # 422 pidiendo que se desactive en vez de borrar.
+  # FMT-14: eliminar un formato es irreversible (se va con sus versiones y archivos),
+  # asi que exige escribir su codigo como confirmacion (estilo GitHub). El front
+  # bloquea el boton; esto es la red de seguridad del servidor. Los demas catalogos
+  # no piden confirmacion.
   def destroy
+    if @modelo == Helic3::Catalogo::Formato && params[:confirmacion] != @registro.codigo
+      return render json: { error: I18n.t('helic3.formatos.confirmacion_no_coincide') },
+                    status: :unprocessable_entity
+    end
+
     @registro.destroy!
     head :ok
   # InvalidForeignKey: lo referencia un expediente (FK). RecordNotDestroyed: lo
   # frena un dependent: :restrict_with_error. En ambos casos se pide desactivar en vez
-  # de borrar. FMT-09: un formato dice su causa propia (activo, de fabrica, documentos).
+  # de borrar. FMT-09: un formato dice su causa propia (activo, documentos).
   rescue ActiveRecord::InvalidForeignKey, ActiveRecord::RecordNotDestroyed
     render json: { error: @registro.try(:motivo_no_eliminable) || I18n.t('helic3.catalogos.referenciado') },
            status: :unprocessable_entity

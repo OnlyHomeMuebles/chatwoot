@@ -102,11 +102,12 @@ export const actions = {
       commit(types.SET_HELIC3_FORMATOS_UI_FLAG, { isSaving: false });
     }
   },
-  // FMT-09: borra el formato con sus versiones. Relanza el 422 (causa del servidor).
-  eliminarFormato: async ({ commit, dispatch }, formatoId) => {
+  // FMT-09/FMT-14: borra el formato con sus versiones. La confirmacion es el codigo
+  // que el admin escribio (estilo GitHub); el servidor lo revalida. Relanza el 422.
+  eliminarFormato: async ({ commit, dispatch }, { id, confirmacion }) => {
     commit(types.SET_HELIC3_FORMATOS_UI_FLAG, { isSaving: true });
     try {
-      await Helic3FormatosAPI.eliminarFormato(formatoId);
+      await Helic3FormatosAPI.eliminarFormato(id, confirmacion);
       await dispatch('fetchFormatos');
     } finally {
       commit(types.SET_HELIC3_FORMATOS_UI_FLAG, { isSaving: false });

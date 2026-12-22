@@ -277,13 +277,20 @@ describe('FormatoCard: eliminar [FMT-09]', () => {
     expect(boton(wrapper).exists()).toBe(false);
   });
 
-  it.each([
-    [{ documentos_generados: 3 }, 'TICKETS.FORMATOS.CON_DOCUMENTOS:3'],
-    [{ de_fabrica: true }, 'TICKETS.FORMATOS.DE_FABRICA'],
-  ])('con %o no ofrece Eliminar y dice por qué', (extra, texto) => {
-    const wrapper = montar({ formato: { ...desactivado, ...extra } });
+  it('con documentos no ofrece Eliminar y dice cuántos', () => {
+    const wrapper = montar({
+      formato: { ...desactivado, documentos_generados: 3 },
+    });
     expect(boton(wrapper).exists()).toBe(false);
-    expect(wrapper.find('[data-testid="no-eliminable"]').text()).toBe(texto);
+    expect(wrapper.find('[data-testid="no-eliminable"]').text()).toBe(
+      'TICKETS.FORMATOS.CON_DOCUMENTOS:3'
+    );
+  });
+
+  // FMT-14: un formato de fabrica desactivado y sin uso SÍ se puede eliminar.
+  it('un formato de fabrica sin uso sí ofrece Eliminar [FMT-14]', () => {
+    const wrapper = montar({ formato: { ...desactivado, de_fabrica: true } });
+    expect(boton(wrapper).exists()).toBe(true);
   });
 
   it('la confirmación avisa qué procesos quedan sin sugerencia', () => {
@@ -295,26 +302,62 @@ describe('FormatoCard: eliminar [FMT-09]', () => {
     );
   });
 
-  it('confirmar emite eliminar con el id', async () => {
-    const close = vi.fn();
-    const wrapper = shallowMount(FormatoCard, {
-      props: { esAdmin: true, formato: desactivado },
-      global: {
-        stubs: {
-          Dialog: {
-            name: 'Dialog',
-            props: ['title', 'description'],
-            template: '<div />',
-            methods: { open() {}, close },
-          },
-        },
-      },
+  // FMT-14: confirmacion estilo GitHub. El boton de confirmar queda bloqueado
+  // hasta que el admin escriba el codigo EXACTO del formato. Se usa un stub de
+  // Dialog que SÍ renderiza su slot (shallowMount no lo hace) para ver el input.
+  const DialogConSlot = {
+    name: 'Dialog',
+    props: ['title', 'description', 'disableConfirmButton'],
+    template: '<div><slot /></div>',
+    methods: { open() {}, close() {} },
+  };
+  const montarGitHub = formato =>
+    shallowMount(FormatoCard, {
+      props: { esAdmin: true, formato },
+      global: { stubs: { Dialog: DialogConSlot } },
     });
-    await wrapper
+  const dialogoEliminar = wrapper =>
+    wrapper
       .findAllComponents({ name: 'Dialog' })
-      .find(d => d.props('title') === 'TICKETS.FORMATOS.ELIMINAR')
-      .vm.$emit('confirm');
-    expect(wrapper.emitted('eliminar')).toEqual([[2]]);
-    expect(close).toHaveBeenCalled();
+      .find(d => d.props('title') === 'TICKETS.FORMATOS.ELIMINAR');
+  const input = wrapper => wrapper.find('[data-testid="input-confirmacion"]');
+
+  it('el botón de confirmar está bloqueado hasta escribir el código exacto [FMT-14]', async () => {
+    const wrapper = montarGitHub(desactivado);
+
+    expect(dialogoEliminar(wrapper).props('disableConfirmButton')).toBe(true);
+    await input(wrapper).setValue('recoleccion');
+    expect(dialogoEliminar(wrapper).props('disableConfirmButton')).toBe(false);
+  });
+
+  it('con el código mal escrito el botón sigue bloqueado [FMT-14]', async () => {
+    const wrapper = montarGitHub(desactivado);
+
+    await input(wrapper).setValue('recolección-mal');
+    expect(dialogoEliminar(wrapper).props('disableConfirmButton')).toBe(true);
+  });
+
+  it('al confirmar emite eliminar con el id y la confirmación escrita [FMT-14]', async () => {
+    const wrapper = montarGitHub(desactivado);
+
+    await input(wrapper).setValue('recoleccion');
+    await dialogoEliminar(wrapper).vm.$emit('confirm');
+
+    expect(wrapper.emitted('eliminar')[0][0]).toEqual({
+      id: 2,
+      confirmacion: 'recoleccion',
+    });
+  });
+
+  it('al reabrir el diálogo se limpia el código escrito antes [FMT-14]', async () => {
+    const wrapper = montarGitHub(desactivado);
+
+    await input(wrapper).setValue('recoleccion');
+    expect(dialogoEliminar(wrapper).props('disableConfirmButton')).toBe(false);
+
+    await boton(wrapper).trigger('click');
+
+    expect(input(wrapper).element.value).toBe('');
+    expect(dialogoEliminar(wrapper).props('disableConfirmButton')).toBe(true);
   });
 });

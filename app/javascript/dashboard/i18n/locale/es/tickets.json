@@ -551,7 +551,7 @@
       "ELIMINAR_CONFIRMACION": "Se elimina «{nombre}» con todas sus versiones y archivos. No se puede deshacer.",
       "ELIMINAR_PROCESOS": "Estos procesos lo tienen como formato sugerido y quedarán sin sugerencia: {procesos}.",
       "ELIMINADO": "Formato eliminado",
-      "DE_FABRICA": "Viene con el sistema: se puede desactivar, pero no eliminar.",
+      "ELIMINAR_ESCRIBE_CODIGO": "Para confirmar, escribe el código del formato: {codigo}",
       "CON_DOCUMENTOS": "No se puede eliminar: documentos ya generados con este formato: {n}. Se conserva como constancia."
     },
     "ACTIVIDAD": {

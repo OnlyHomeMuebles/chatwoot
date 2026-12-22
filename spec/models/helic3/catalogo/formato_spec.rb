@@ -89,10 +89,18 @@ RSpec.describe Helic3::Catalogo::Formato do
       expect(formato.destroy).to be(false)
     end
 
-    it 'un formato de fabrica no se elimina: el sembrador lo recrearia' do
+    it 'un formato de fabrica SIN uso se elimina (FMT-14): el sembrador ya no lo recrea' do
       fabrica = described_class.create!(account: account, nombre: 'V', codigo: 'visita_tecnica', activo: false)
 
+      expect(fabrica.destroy).to be_truthy
+    end
+
+    it 'un formato de fabrica CON documentos no se elimina (FMT-14) y dice cuantos' do
+      fabrica = described_class.create!(account: account, nombre: 'V', codigo: 'visita_tecnica', activo: false)
+      generar_documento(account, codigo_formato: 'visita_tecnica')
+
       expect(fabrica.destroy).to be(false)
+      expect(fabrica.errors.full_messages.to_sentence).to include('1')
     end
   end
 end
