@@ -75,9 +75,12 @@ class Helic3::Catalogo::SeederService
   ].freeze
 
   # los 7 resultados del diseno validado (addendum 24/08). aprobacion_humana:
-  # negar una garantia o aprobar un retracto (mueve dinero) exige persona
+  # negar una garantia o aprobar un retracto (mueve dinero) exige persona.
+  # procede_garantia tambien la exige: abrir garantia implica costo y no debe
+  # quedar en manos del agente solo (supuesto; pendiente que Pedro defina que
+  # motivos podrian abrirse sin revision -> motivo_pqr.abre_garantia siempre).
   RESULTADOS = [
-    { nombre: 'Procede garantía', codigo: 'procede_garantia', cierra_pqr: true, abre_garantia: true },
+    { nombre: 'Procede garantía', codigo: 'procede_garantia', cierra_pqr: true, abre_garantia: true, aprobacion_humana: true },
     { nombre: 'No procede garantía', codigo: 'no_procede_garantia', cierra_pqr: true, aprobacion_humana: true },
     { nombre: 'Resuelta con información', codigo: 'resuelta_informacion', cierra_pqr: true },
     { nombre: 'Resuelta con cambio directo', codigo: 'resuelta_cambio_directo', cierra_pqr: true },

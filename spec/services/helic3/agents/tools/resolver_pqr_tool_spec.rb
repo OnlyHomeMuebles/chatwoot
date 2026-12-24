@@ -80,6 +80,30 @@ RSpec.describe Helic3::Agents::Tools::ResolverPqrTool do
     end
   end
 
+  # RES-01 (seguridad): con el candado, procede_garantia tambien exige persona. El
+  # agente lo PROPONE; aunque pase ciudad y producto, no abre la garantia ni cierra
+  # la PQR. Blinda el camino tool -> Resolver contra una regresion que lo saltee.
+  describe 'procede_garantia con aprobacion humana (RES-01)' do
+    before do
+      Helic3::Catalogo::Resultado.create!(account: account, nombre: 'Procede garantía',
+                                          codigo: 'procede_garantia', cierra_pqr: true,
+                                          abre_garantia: true, aprobacion_humana: true)
+      Helic3::Catalogo::CoberturaCiudad.create!(account: account, nombre: 'Manizales', codigo: 'manizales',
+                                                tecnico_propio: true, origen_ruta: 'visita_tecnica')
+    end
+
+    it 'no abre la garantia ni cierra la PQR: la propone para revision humana' do
+      salida = tool.perform(tool_context, ticket_display_id: ticket.display_id.to_s,
+                                          resultado_codigo: 'procede_garantia',
+                                          ciudad_codigo: 'manizales', producto_nombre: 'Sofá Modular')
+
+      expect(ticket.reload.garantia).to be_nil
+      expect(ticket.resultado_id).to be_nil
+      expect(ticket).not_to be_reloj_detenido
+      expect(salida).to include('revision')
+    end
+  end
+
   describe 'resultado que abre garantia' do
     let(:visita) do
       Helic3::Catalogo::ProcesoGarantia.find_by(account: account, codigo: 'visita_tecnica')
