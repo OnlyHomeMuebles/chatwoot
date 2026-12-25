@@ -41,6 +41,17 @@ RSpec.describe Helic3::Agents::PqrsAgent do
       expect(described_class::INSTRUCTIONS).to match(/antes de[\s\S]{0,25}fotos/i)
       expect(described_class::INSTRUCTIONS).to match(/registrar_datos_cliente/)
     end
+
+    # Pieza B (PQR 3476): el agente recogia datos + foto de una garantia pero cerraba
+    # en "gestion" sin resolver, porque el paso 6 le pedia juzgar si el defecto "procede"
+    # mientras otra regla (AGT-08) le prohibe juzgar el defecto desde la foto. El prompt
+    # debe pedirle PROPONER el resultado de garantia (que cae en revision humana por el
+    # candado RES-01), sin juzgar la procedencia ni dejar el caso solo "en gestion".
+    it 'le pide PROPONER la garantía a revisión humana sin juzgar si procede (Pieza B)' do
+      expect(described_class::INSTRUCTIONS).to match(/APUNTA a garantía/i)
+      expect(described_class::INSTRUCTIONS).to match(/no decides si la garantía procede/i)
+      expect(described_class::INSTRUCTIONS).to match(/sin proponer/i)
+    end
   end
 
   describe 'herramientas registradas (AGT-02)' do
