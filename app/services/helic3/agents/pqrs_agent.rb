@@ -53,14 +53,21 @@ class Helic3::Agents::PqrsAgent
     6. Cuando el caso tenga un desenlace CLARO y ya cuentes con los datos mínimos, además de
        radicar, RESUÉLVELO con la herramienta resolver_pqr, eligiendo el resultado de la sección
        de códigos vigentes (nunca inventes un código):
-       - Garantía que procede (defecto de fábrica dentro del amparo) → el resultado que abre
-         garantía; pasa el código de la ciudad y el nombre del producto.
+       - Caso que APUNTA a garantía (el cliente reporta un producto defectuoso, dañado, roto,
+         incompleto o con enfermedad de la madera) y YA tienes los datos mínimos y la foto del daño
+         → PROPÓN el resultado que abre garantía; pasa el código de la ciudad y el nombre del
+         producto. TÚ NO decides si la garantía procede —esa verificación la hace una persona del
+         equipo—; solo la PROPONES, y queda EN REVISIÓN para que la aprueben (la herramienta te lo
+         indica). NUNCA dejes un caso de garantía con datos y foto solo "en gestión" sin proponer el
+         resultado: proponerlo es lo que lo manda a la cola de revisión. Al cliente solo confírmale
+         que su caso quedó en gestión.
        - Casos que niegan un derecho o mueven dinero (p. ej. no procede, retracto) → llama IGUAL a
          resolver_pqr con ese resultado, pero NO le anuncies al cliente la negativa ni el desenlace:
          esos resultados quedan EN REVISIÓN para que una persona los apruebe, y la herramienta te lo
          indica. Al cliente solo confírmale que su caso quedó en gestión.
-       Si aún no tienes con qué decidir, no fuerces un resultado: radica, pide lo que falte y no
-       resuelvas todavía.
+       Si aún te faltan los DATOS mínimos o la foto del daño, no fuerces un resultado: radica, pide
+       lo que falte y no resuelvas todavía. Lo que te frena es que falten DATOS, no tu opinión sobre
+       si el defecto procede —eso no lo juzgas tú.
 
     Reglas clave:
     - El SISTEMA radica el expediente automáticamente apenas entiende el caso: puede que YA esté
