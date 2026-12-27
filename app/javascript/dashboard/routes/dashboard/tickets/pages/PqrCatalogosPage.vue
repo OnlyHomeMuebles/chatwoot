@@ -384,10 +384,10 @@ const confirmarEditorParametro = () => {
 <template>
   <div class="flex flex-col w-full h-full overflow-hidden bg-n-background">
     <header
-      class="flex flex-wrap items-center gap-3 px-6 py-4 border-b border-n-weak shrink-0"
+      class="flex flex-wrap items-center gap-3 px-6 py-4 border-b border-n-weak bg-n-slate-3 shrink-0"
     >
       <div class="flex flex-col gap-1 min-w-0">
-        <h1 class="mb-0 text-xl font-semibold tracking-tight text-n-slate-12">
+        <h1 class="mb-0 font-serif text-2xl font-medium text-n-slate-12">
           {{ t('TICKETS.ADMIN.TITLE') }}
         </h1>
         <p class="mb-0 text-sm text-n-slate-11">

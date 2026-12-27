@@ -273,3 +273,26 @@
     filter: none;
   }
 }
+
+// VIS-10 · Conversación abierta en la lista (vista normal y ampliada): azul suave y
+// barra de 2 px al inicio. La barra es una sombra interior para no mover el contenido.
+:root[data-helic3-theme='nogal']:not(.dark)
+  body:not(.dark)
+  .conversation.active {
+  background-color: rgb(var(--blue-3));
+  box-shadow: inset 2px 0 0 rgb(var(--blue-9));
+
+  &:dir(rtl) {
+    box-shadow: inset -2px 0 0 rgb(var(--blue-9));
+  }
+}
+
+// VIS-10 · Mensaje del cliente: blanco cálido con borde. .bg-n-slate-4 es la variante
+// USER de Base.vue, así que correos y actividad quedan por fuera; audios y medios se
+// excluyen por nombre.
+:root[data-helic3-theme='nogal']:not(.dark)
+  body:not(.dark)
+  .left-bubble.bg-n-slate-4:not([data-bubble-name='audio']):not([data-bubble-name='image']):not([data-bubble-name='video']):not([data-bubble-name='embed']):not([data-bubble-name='ig-story']) {
+  background-color: rgb(var(--solid-1));
+  border: 1px solid rgb(var(--border-weak));
+}

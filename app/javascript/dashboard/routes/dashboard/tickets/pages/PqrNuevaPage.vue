@@ -392,10 +392,10 @@ defineExpose({
   <div class="flex flex-col w-full h-full overflow-hidden bg-n-background">
     <!-- Encabezado -->
     <header
-      class="flex flex-wrap items-center gap-3 px-6 py-4 border-b border-n-weak shrink-0"
+      class="flex flex-wrap items-center gap-3 px-6 py-4 border-b border-n-weak bg-n-slate-3 shrink-0"
     >
       <div class="flex items-center gap-2">
-        <h1 class="mb-0 text-xl font-semibold tracking-tight text-n-slate-12">
+        <h1 class="mb-0 font-serif text-2xl font-medium text-n-slate-12">
           {{ t('TICKETS.NUEVA.TITLE') }}
         </h1>
         <span
@@ -434,7 +434,7 @@ defineExpose({
               v-for="p in pasos"
               :key="p.n"
               type="button"
-              class="flex items-center gap-2.5 px-3 py-3 text-start border rounded-lg"
+              class="flex items-center gap-2.5 px-3 py-3 text-start border border-solid rounded-lg dark:border-none"
               :class="
                 paso === p.n
                   ? 'border-n-blue-9 bg-n-blue-3 text-n-blue-11'
@@ -556,7 +556,7 @@ defineExpose({
                   {{ t('TICKETS.NUEVA.CASO.ADJUNTOS') }}
                 </span>
                 <label
-                  class="flex flex-col items-center px-4 py-5 text-center border border-dashed rounded-lg cursor-pointer border-n-weak hover:border-n-blue-9"
+                  class="flex flex-col items-center px-4 py-5 text-center border border-dashed rounded-lg cursor-pointer bg-n-blue-2 border-n-blue-6 hover:border-n-blue-9"
                 >
                   <span class="text-sm font-medium text-n-slate-12">
                     {{ t('TICKETS.NUEVA.CASO.ADJUNTOS_CTA') }}
@@ -889,13 +889,11 @@ defineExpose({
               />
               <Button
                 v-if="paso < TOTAL_PASOS"
-                class="!bg-n-blue-9 hover:!bg-n-blue-10"
                 :label="t('TICKETS.NUEVA.CONTINUAR')"
                 @click="continuar"
               />
               <Button
                 v-else
-                class="!bg-n-blue-9 hover:!bg-n-blue-10"
                 :label="t('TICKETS.NUEVA.CREAR')"
                 :is-loading="guardando"
                 :disabled="guardando"
