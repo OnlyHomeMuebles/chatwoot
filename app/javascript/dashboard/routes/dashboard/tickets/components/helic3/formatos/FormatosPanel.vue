@@ -6,6 +6,7 @@ import { useAlert } from 'dashboard/composables';
 import Button from 'dashboard/components-next/button/Button.vue';
 import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
 import FormatoCard from './FormatoCard.vue';
+import { comoCodigo } from '../texto';
 
 // FMT-03: panel de la pestana Formatos. Es el CONTENEDOR: habla con el store, arma la
 // vista previa (blob -> URL) y copia marcadores. Las tarjetas solo emiten eventos.
@@ -129,16 +130,6 @@ const copiar = async nombre => {
   await navigator.clipboard.writeText(comoMarcador(nombre));
   useAlert(t('TICKETS.FORMATOS.MARCADORES.COPIADO'));
 };
-
-// FMT-06: codigo a partir del nombre (sin tildes, minusculas, guion bajo) para
-// que Karen solo escriba el nombre; puede sobreescribirlo si quiere.
-const comoCodigo = nombre =>
-  (nombre || '')
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/[^a-z0-9]+/g, '_')
-    .replace(/^_+|_+$/g, '');
 
 const abrirNuevo = () => {
   nuevoNombre.value = '';
