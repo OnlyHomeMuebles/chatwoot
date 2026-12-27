@@ -52,4 +52,25 @@ RSpec.describe 'Helic3 administracion de parametros (ADM-01)', type: :request do
     expect(response).to have_http_status(:unprocessable_entity)
     expect(umbral.reload.valor).to eq('8')
   end
+
+  it 'la respuesta trae la descripcion, vacia si la clave no tiene texto (ADM-06)' do
+    account.update!(locale: 'es')
+    Helic3::Catalogo::Parametro.create!(account: account, clave: 'correo_logo_url', valor: 'https://a.co/l.png', unidad: 'texto')
+
+    get base, headers: agent.create_new_auth_token, as: :json
+
+    descripciones = response.parsed_body.to_h { |p| [p['clave'], p['descripcion']] }
+    expect(descripciones).to eq(
+      'umbral_verde_pqr' => 'Días restantes a partir de los cuales la PQR aparece en verde.',
+      'correo_logo_url' => ''
+    )
+  end
+
+  it 'los parametros sembrados tienen nombre y explicacion en espanol (ADM-06)' do
+    claves = Helic3::Catalogo::SeederService::PARAMETROS.pluck(:clave)
+    textos = claves.product(%w[parametros parametros_descripcion]).map { |clave, grupo| "helic3.#{grupo}.#{clave}" }
+
+    expect(claves.size).to eq(33)
+    expect(textos.reject { |texto| I18n.exists?(texto, :es, fallback: false) }).to be_empty
+  end
 end
