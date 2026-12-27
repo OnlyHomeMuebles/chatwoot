@@ -1,7 +1,8 @@
 // scss-lint:disable PropertySortOrder, SingleLinePerSelector
 // (como _next-colors.scss: los tokens van en el orden de la paleta, no alfabético)
 //
-// VIS-01 · Tema Nogal — paleta aprobada por Karen (mockup v8).
+// VIS-01 · Tema Nogal. Desde VIS-09 lleva la paleta de la guía Only Home v3:
+// lienzo crema, acción azul y menú principal navy.
 // Paleta, roles y reglas de uso: docs/helic3/tema-nogal.md.
 //
 // No se edita NI UN valor de _next-colors.scss. Los tokens se redefinen aquí bajo
@@ -10,97 +11,95 @@
 // quitar el atributo data-helic3-theme del <html>, no revertir un commit; el tema
 // oscuro de Chatwoot (.dark sobre el body) sigue ganando por proximidad.
 @layer base {
-  // Lienzo cálido: la instancia entera sobre la paleta Nogal, solo en claro.
+  // Lienzo crema: la instancia entera sobre la paleta Only Home, solo en claro.
   :root[data-helic3-theme='nogal']:not(.dark) {
-    // slate (grises cálidos del nogal)
+    // slate: grises cálidos; el paso 3 es el marfil y el 12 el navy del texto
     --slate-1: 252 250 248;
     --slate-2: 252 250 248;
-    --slate-3: 243 239 233;
+    --slate-3: 244 240 232;
     --slate-4: 232 226 218;
     --slate-5: 226 219 209;
     --slate-6: 219 210 199;
     --slate-7: 205 195 182;
     --slate-8: 190 179 165;
     --slate-9: 174 165 155;
-    --slate-10: 117 107 99;
-    --slate-11: 79 71 64;
-    --slate-12: 31 27 23;
+    --slate-10: 97 94 89;
+    --slate-11: 72 78 89;
+    --slate-12: 18 28 46;
 
-    // gray: los mismos grises cálidos (upstream usa n-gray en algunos estados)
+    // gray: neutro de los estados inactivos (3 fondo, 11 texto)
     --gray-1: 252 250 248;
     --gray-2: 252 250 248;
-    --gray-3: 243 239 233;
+    --gray-3: 243 244 246;
     --gray-4: 232 226 218;
     --gray-5: 226 219 209;
     --gray-6: 219 210 199;
     --gray-7: 205 195 182;
     --gray-8: 190 179 165;
     --gray-9: 174 165 155;
-    --gray-10: 117 107 99;
-    --gray-11: 79 71 64;
-    --gray-12: 31 27 23;
+    --gray-10: 97 94 89;
+    --gray-11: 75 85 99;
+    --gray-12: 18 28 46;
 
-    // Acentos: escalas completas 1-12. Los pasos 3 / 9 / 11 son los aprobados
-    // (VIS-01) y no se tocan; los demás se interpolan entre ellos (1-2 fondos,
-    // 4-5 hover/activo, 6-8 bordes, 10 hover del sólido, 12 texto fuerte). Antes
-    // solo existían 3/9/11 y los avisos, bordes y hovers caían a los colores fríos
-    // de Chatwoot. Detalle y reglas de uso: docs/helic3/tema-nogal.md.
+    // Acentos: escalas completas 1-12. Los pasos 3 / 9 / 11 son los del
+    // prototipo v3 (VIS-09); los demás se interpolan entre ellos (1-2 fondos,
+    // 4-5 hover/activo, 6-8 bordes, 10 hover del sólido, 12 texto fuerte). Detalle y reglas de uso: docs/helic3/tema-nogal.md.
 
-    // blue = informativo y acción principal (teal Only Home)
+    // blue = acción principal, selección y «Nuevo»
     --blue-1: 249 252 252;
-    --blue-2: 241 247 247;
-    --blue-3: 230 241 241;
-    --blue-4: 214 231 231;
-    --blue-5: 197 220 220;
-    --blue-6: 176 207 207;
-    --blue-7: 148 189 189;
-    --blue-8: 106 162 164;
-    --blue-9: 24 110 112;
-    --blue-10: 21 97 99;
-    --blue-11: 17 82 86;
-    --blue-12: 9 45 47;
+    --blue-2: 242 247 255;
+    --blue-3: 234 242 255;
+    --blue-4: 213 228 255;
+    --blue-5: 196 218 255;
+    --blue-6: 152 181 231;
+    --blue-7: 116 154 221;
+    --blue-8: 66 119 210;
+    --blue-9: 24 91 217;
+    --blue-10: 17 69 173;
+    --blue-11: 17 69 173;
+    --blue-12: 18 28 46;
 
-    // teal = éxito (verde hoja)
-    --teal-1: 250 252 250;
-    --teal-2: 245 248 243;
-    --teal-3: 236 242 233;
-    --teal-4: 222 231 219;
-    --teal-5: 208 220 205;
-    --teal-6: 191 207 188;
-    --teal-7: 166 188 163;
-    --teal-8: 132 161 128;
-    --teal-9: 62 107 58;
-    --teal-10: 55 94 51;
-    --teal-11: 62 107 58;
-    --teal-12: 34 59 32;
+    // teal = éxito (verde)
+    --teal-1: 249 253 251;
+    --teal-2: 240 251 246;
+    --teal-3: 226 247 237;
+    --teal-4: 205 235 222;
+    --teal-5: 184 224 206;
+    --teal-6: 159 210 188;
+    --teal-7: 128 192 165;
+    --teal-8: 84 168 133;
+    --teal-9: 17 131 84;
+    --teal-10: 14 111 71;
+    --teal-11: 8 100 63;
+    --teal-12: 5 60 38;
 
-    // amber = aviso (ocre)
-    --amber-1: 254 252 247;
-    --amber-2: 253 247 237;
-    --amber-3: 251 241 223;
-    --amber-4: 242 229 207;
-    --amber-5: 233 217 190;
-    --amber-6: 222 202 170;
-    --amber-7: 206 181 141;
-    --amber-8: 183 150 100;
-    --amber-9: 138 90 18;
-    --amber-10: 121 79 16;
-    --amber-11: 138 90 18;
-    --amber-12: 76 50 10;
+    // amber = aviso (ámbar)
+    --amber-1: 255 253 247;
+    --amber-2: 255 250 234;
+    --amber-3: 255 244 214;
+    --amber-4: 251 233 193;
+    --amber-5: 248 222 171;
+    --amber-6: 243 209 146;
+    --amber-7: 238 193 113;
+    --amber-8: 230 171 68;
+    --amber-9: 218 136 0;
+    --amber-10: 185 116 0;
+    --amber-11: 141 76 0;
+    --amber-12: 85 46 0;
 
-    // ruby = error (ladrillo)
-    --ruby-1: 254 250 249;
-    --ruby-2: 252 244 242;
-    --ruby-3: 250 235 232;
-    --ruby-4: 244 219 216;
-    --ruby-5: 239 204 200;
-    --ruby-6: 232 185 180;
-    --ruby-7: 222 157 152;
-    --ruby-8: 208 119 111;
-    --ruby-9: 180 41 31;
-    --ruby-10: 158 36 27;
-    --ruby-11: 180 41 31;
-    --ruby-12: 99 23 17;
+    // ruby = error (rojo)
+    --ruby-1: 255 250 250;
+    --ruby-2: 255 242 242;
+    --ruby-3: 255 230 230;
+    --ruby-4: 250 211 213;
+    --ruby-5: 246 193 195;
+    --ruby-6: 241 170 175;
+    --ruby-7: 234 142 149;
+    --ruby-8: 224 103 112;
+    --ruby-9: 210 43 57;
+    --ruby-10: 178 37 48;
+    --ruby-11: 185 28 28;
+    --ruby-12: 111 17 17;
 
     // iris y violet = marrón nogal de marca (--helic3). Chatwoot los usa como
     // acento morado (KPIs, badges, series de gráficas); en Nogal no hay morado.
@@ -130,62 +129,67 @@
     --violet-12: 58 36 20;
 
     // superficies y bordes
-    --background-color: 247 245 242;
-    --solid-1: 255 255 255;
-    --solid-2: 255 255 255;
-    --solid-3: 255 255 255;
-    // solid-blue: fondo de la burbuja del agente (bg-n-solid-blue). El doc remapeó
-    // blue->teal pero omitió este token, dejando la burbuja como el único azul del
-    // tema. Se lleva a un teal-menta suave para que quede coherente con el mockup.
-    --solid-blue: 224 240 236;
-    --solid-blue-2: 247 251 250;
-    // solid-amber: fondo de la nota privada (bg-n-solid-amber). Igual que solid-blue,
-    // quedó fuera del remapeo del doc y salía un ámbar fuerte que "chilla". Se
-    // suaviza a un ámbar cálido tenue, coherente con la paleta Nogal.
-    --solid-amber: 245 233 210;
+    --background-color: 250 248 244;
+    --solid-1: 255 253 249;
+    --solid-2: 255 253 249;
+    --solid-3: 255 253 249;
+    // burbuja del agente (bg-n-solid-blue)
+    --solid-blue: 219 234 254;
+    --solid-blue-2: 242 247 255;
+    // nota privada (bg-n-solid-amber)
+    --solid-amber: 255 244 214;
     --solid-iris: 230 221 214;
     --solid-purple: 230 221 214;
-    --solid-red: 239 204 200;
-    --solid-amber-button: 233 217 190;
-    --surface-1: 252 250 248;
-    --border-weak: 232 226 218;
+    --solid-red: 246 193 195;
+    --solid-amber-button: 248 222 171;
+    // surface-1 pinta la lista de chats, Contactos, Informes y Ajustes: va en blanco
+    // cálido y no en marfil, que es slate-3.
+    --surface-1: 255 253 249;
+    --surface-2: 255 253 249;
+    --card-color: 255 253 249;
+    --border-weak: 223 217 207;
     --border-strong: 219 210 199;
-    --border-container: 232 226 218;
-    --label-background: 243 239 233;
+    --border-container: 223 217 207;
+    --label-background: 244 240 232;
     --alpha-1: 0, 0, 0, 0.025;
     --alpha-2: 0, 0, 0, 0.045;
 
-    // foco de campos y textos de color: el azul de Chatwoot pasa al teal Only Home
-    --border-blue: 24, 110, 112, 0.5;
-    --border-blue-strong: 17 82 86;
-    --text-blue: 9 45 47;
+    // foco de campos y textos de color: el azul Only Home
+    --border-blue: 24, 91, 217, 0.5;
+    --border-blue-strong: 17 69 173;
+    --text-blue: 17 69 173;
     --text-purple: 58 36 20;
-    --text-amber: 76 50 10;
+    --text-amber: 85 46 0;
 
     // marca
-    --brand: 24 110 112; // teal Only Home
+    --brand: 24 91 217; // azul Only Home, lo lee n-brand (theme/colors.js)
     --helic3: 124 76 42; // marrón nogal de marca
   }
 
   // Rail oscuro SIN tocar clases. El <aside data-helic3-rail> usa bg-n-background
   // (= --background-color) igual que el lienzo; aquí se redefinen los tokens SOLO
-  // dentro del rail para que quede oscuro (36 31 27) y el texto claro, mientras el
-  // lienzo sigue en 247 245 242.
-  :root[data-helic3-theme='nogal']:not(.dark) [data-helic3-rail] {
-    --background-color: 36 31 27;
-    // VIS-08: TODO el texto del rail debe leerse sobre el café. Los componentes del
+  // dentro del rail para que quede navy (18 28 46) y el texto claro, mientras el
+  // lienzo sigue en 250 248 244.
+  :root[data-helic3-theme='nogal']:not(.dark)
+    body:not(.dark)
+    [data-helic3-rail] {
+    --background-color: 18 28 46;
+    // VIS-08: TODO el texto del rail debe leerse sobre el navy. Los componentes del
     // sidebar usan varios grises (12 fuerte, 11/10/9 secundarios/iconos, 8 tenue); si
     // solo se suben 11 y 12, lo que usa 9/10 queda oscuro sobre oscuro y "no se ve".
     // Se suben todos a claros (valores solidos: nada con "/ alpha", que rompe Tailwind).
     --slate-12: 255 255 255; // texto fuerte / hoja activa
-    --slate-11: 201 194 186; // texto secundario (hojas, headers inactivos)
-    --slate-10: 184 177 169; // secundario tenue
-    --slate-9: 170 163 155; // identificadores de canal, iconos
-    --slate-8: 150 143 135;
-    --border-weak: 56 51 46;
-    --border-strong: 74 67 60;
-    --alpha-1: 255, 255, 255, 0.08; // hover sobre el rail
-    --alpha-2: 255, 255, 255, 0.14; // activo sobre el rail
+    --slate-11: 229 231 235; // texto secundario (hojas, headers inactivos)
+    --slate-10: 190 196 206; // secundario tenue
+    --slate-9: 156 163 175; // identificadores de canal, iconos
+    --slate-8: 130 138 151;
+    --slate-5: 65 80 102; // fondo de contadores activos
+    --slate-4: 51 65 85; // fondo de contadores
+    --button-color: 51 65 85; // buscar y redactar: en blanco no se leía el icono
+    --border-weak: 51 65 85;
+    --border-strong: 71 85 105;
+    --alpha-1: 255, 255, 255, 0.1; // hover sobre el rail
+    --alpha-2: 255, 255, 255, 0.2; // activo sobre el rail
   }
 
   // VIS-08: los popovers/menus que se abren DENTRO del rail (menu de perfil, account
@@ -196,18 +200,39 @@
   :root[data-helic3-theme='nogal']:not(.dark)
     [data-helic3-rail]
     :where([role='menu'], .dropdown-pane, [data-radix-popper-content-wrapper]) {
-    --slate-12: 31 27 23;
-    --slate-11: 79 71 64;
-    --slate-10: 117 107 99;
+    --slate-12: 18 28 46;
+    --slate-11: 72 78 89;
+    --slate-10: 97 94 89;
     --slate-9: 174 165 155;
     --slate-8: 190 179 165;
     --slate-4: 232 226 218;
     --slate-5: 226 219 209;
   }
+
+  // Modo oscuro: en el dashboard .dark va en el <body> y el selector del tema mira
+  // el <html>, así que --brand se heredaría. Se devuelve el azul de Chatwoot.
+  .dark {
+    --brand: 39 129 246;
+  }
+
+  // Por la misma razón el rail ya salía café en oscuro. Se conserva tal cual: el
+  // tema oscuro con la identidad nueva no entra en VIS-09.
+  :root[data-helic3-theme='nogal'] .dark [data-helic3-rail] {
+    --background-color: 36 31 27;
+    --slate-12: 255 255 255;
+    --slate-11: 201 194 186;
+    --slate-10: 184 177 169;
+    --slate-9: 170 163 155;
+    --slate-8: 150 143 135;
+    --border-weak: 56 51 46;
+    --border-strong: 74 67 60;
+    --alpha-1: 255, 255, 255, 0.08;
+    --alpha-2: 255, 255, 255, 0.14;
+  }
 }
 
-// VIS · Chat sobre lienzo Nogal (mockup v10): el panel de mensajes va en beige
-// (el mismo cafecito del lienzo) con las burbujas blancas/teal encima, y los
+// VIS · Chat sobre lienzo Nogal (mockup v10): el panel de mensajes va en crema
+// (el mismo del lienzo) con las burbujas encima, y los
 // mensajes de actividad (radicación, datos, consentimiento, resolución, derivación)
 // quedan como pastillas centradas, delgadas y en tono pastel cálido. Estas reglas
 // van FUERA de @layer a propósito: así le ganan a las utilidades de Tailwind
@@ -226,12 +251,25 @@
 }
 
 // VIS · Menú de perfil / cuenta (DropdownBody) dentro del rail. Jhan: debe quedar
-// con el café del rail y el texto claro del tema (como la navegación de Agentes/PQR),
+// con el navy del rail y el texto claro del tema (como la navegación de Agentes/PQR),
 // NO en superficie clara. El DropdownBody trae `bg-n-alpha-3` + backdrop-blur, que
 // sobre el lienzo se ve casi blanco; con el texto claro heredado del rail quedaba
-// blanco-sobre-blanco e ilegible. Aquí se fuerza el fondo al café del rail
-// (--background-color = 36 31 27) y el texto se queda claro. Fuera de @layer a
+// blanco-sobre-blanco e ilegible. Aquí se fuerza el fondo al navy del rail
+// (--background-color = 18 28 46) y el texto se queda claro. Fuera de @layer a
 // propósito, para ganarle a la utilidad bg-n-alpha-3 de Tailwind.
 :root[data-helic3-theme='nogal']:not(.dark) [data-helic3-rail] .n-dropdown-body {
   background-color: rgb(var(--background-color));
+}
+
+// VIS-09 · Botón principal: al pasar el puntero o enfocar con teclado baja a blue-10.
+// Button.vue lo aclara con brightness-110; aquí se quita el filtro sin editarlo.
+// body:not(.dark) deja por fuera el modo oscuro del dashboard.
+:root[data-helic3-theme='nogal']:not(.dark)
+  body:not(.dark)
+  .bg-n-brand:enabled {
+  &:hover,
+  &:focus-visible {
+    background-color: rgb(var(--blue-10));
+    filter: none;
+  }
 }
