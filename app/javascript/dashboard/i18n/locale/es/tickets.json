@@ -389,13 +389,10 @@
       "FORBIDDEN": "Solo los administradores pueden editar",
       "DEACTIVATE": "Desactivar",
       "ACTIVATE": "Activar",
-      "ADD": "Agregar",
       "SAVE": "Guardar",
       "DELETE_TITLE": "Borrar del catálogo",
       "DELETE_DESCRIPTION": "¿Seguro que quieres borrar este registro? Si está en uso, mejor desactívalo. Esta acción no se puede deshacer.",
       "DELETE_CONFIRM": "Borrar",
-      "NEW_NAME": "Nombre",
-      "NEW_CODE": "Código",
       "PARAM_REQUIRED": "{param} es obligatorio: no puede quedar vacío",
       "GENERA_RADICADO_AVISO": "Al apagarlo, esta categoría sale del conteo que se reporta a la SIC",
       "ENUM": {
@@ -413,7 +410,7 @@
         "DERECHO_PETICION": "Cuenta en los indicadores de Derechos de Petición",
         "ES_TERMINAL": "Es la etapa final del proceso",
         "TECNICO_PROPIO": "Técnico propio (no tercerizado)",
-        "ORIGEN_RUTA": "Origen de la ruta",
+        "ORIGEN_RUTA": "Inicio de ruta",
         "MUNICIPIO_ID": "Ciudad (catálogo DANE)",
         "GENERA_RADICADO": "Genera radicado y cuenta frente a la SIC",
         "DETIENE_RELOJ": "Detiene el reloj legal",
@@ -436,7 +433,7 @@
         "FORMATOS": "Formatos",
         "CORREOS": "Correos"
       },
-      "SUBTITLE": "El vocabulario del módulo se administra aquí. Ningún valor está escrito en el código.",
+      "SUBTITLE": "Administra las reglas y los valores del módulo.",
       "ACTIVE": "Activa",
       "INACTIVE": "Inactiva",
       "GROUPS": {
@@ -459,6 +456,111 @@
         "PARAMETROS": "Tiempos y umbrales de operación del módulo.",
         "FORMATOS": "Plantillas .docx de los formatos de garantía.",
         "CORREOS": "Correos que recibe el cliente cuando se finaliza su PQR o cambia el proceso de garantía."
+      },
+      "ACTIVE_M": "Activo",
+      "INACTIVE_M": "Inactivo",
+      "EDIT": "Editar",
+      "SECTION": "Sección",
+      "TABLE": {
+        "SEARCH": "Buscar por nombre o código",
+        "STATUS_ALL": "Estado · Todos",
+        "STATUS_ACTIVE": "Activos",
+        "STATUS_INACTIVE": "Inactivos",
+        "COUNT": "{visibles} de {total} registros",
+        "NO_RESULTS": "Sin resultados. Prueba otra búsqueda.",
+        "NO_RECORDS": "Aún no hay registros.",
+        "YES": "Sí",
+        "NO": "No",
+        "DAYS": "{n} día | {n} días",
+        "WITH_FILING": "Con radicado",
+        "WITHOUT_FILING": "Sin radicado"
+      },
+      "COLUMNS": {
+        "CODIGO": "Código",
+        "ESTADO": "Estado",
+        "ACCIONES": "Acciones",
+        "GENERA_RADICADO": "Reporte SIC",
+        "PLAZO_DIAS_HABILES": "Plazo hábil",
+        "DERECHO_PETICION": "Derecho de petición",
+        "CATEGORIA_ID": "Categoría",
+        "ABRE_GARANTIA": "Abre garantía",
+        "CIERRA_PQR": "Cierra PQR",
+        "APROBACION_HUMANA": "Aprobación humana",
+        "REQUIERE_ADMIN": "Requiere admin.",
+        "DETIENE_RELOJ": "Detiene el reloj",
+        "VISIBLE_CLIENTE": "Visible al cliente",
+        "REGLA": "Regla",
+        "PARAMETRO_DIAS": "Umbral en días",
+        "ES_TERMINAL": "Finaliza garantía",
+        "TECNICO_PROPIO": "Técnico propio",
+        "ORIGEN_RUTA": "Inicio de ruta"
+      },
+      "RECORD": {
+        "CATEGORIAS": {
+          "NAME": "Categoría",
+          "NEW": "Nueva categoría",
+          "EDIT": "Editar categoría"
+        },
+        "TIPOS": {
+          "NAME": "Tipo",
+          "NEW": "Nuevo tipo",
+          "EDIT": "Editar tipo"
+        },
+        "MOTIVOS_PQR": {
+          "NAME": "Motivo",
+          "NEW": "Nuevo motivo de PQR",
+          "EDIT": "Editar motivo de PQR"
+        },
+        "RESULTADOS": {
+          "NAME": "Resultado",
+          "NEW": "Nuevo resultado",
+          "EDIT": "Editar resultado"
+        },
+        "ETAPAS_PQR": {
+          "NAME": "Etapa",
+          "NEW": "Nueva etapa",
+          "EDIT": "Editar etapa"
+        },
+        "DETALLES_TIPIFICADOS": {
+          "NAME": "Detalle",
+          "NEW": "Nuevo detalle tipificado",
+          "EDIT": "Editar detalle tipificado"
+        },
+        "MOTIVOS_GARANTIA": {
+          "NAME": "Motivo",
+          "NEW": "Nuevo motivo de garantía",
+          "EDIT": "Editar motivo de garantía"
+        },
+        "PROCESOS_GARANTIA": {
+          "NAME": "Proceso",
+          "NEW": "Nuevo proceso de garantía",
+          "EDIT": "Editar proceso de garantía"
+        },
+        "MOTIVOS_DEVOLUCION": {
+          "NAME": "Motivo",
+          "NEW": "Nuevo motivo de devolución",
+          "EDIT": "Editar motivo de devolución"
+        },
+        "COBERTURAS_CIUDAD": {
+          "NAME": "Ciudad",
+          "NEW": "Nueva cobertura",
+          "EDIT": "Editar cobertura"
+        }
+      },
+      "FORM": {
+        "REQUIRED_HINT": "Los campos con * son obligatorios.",
+        "NAME": "Nombre *",
+        "CITY": "Ciudad *",
+        "CODE": "Código *",
+        "CODE_HINT": "Usa minúsculas, números y guion bajo.",
+        "CODE_LOCKED": "El código se conserva para mantener las referencias.",
+        "NUMBER_HINT": "Escribe un número entero mayor que cero.",
+        "OPTIONAL": "Opcional",
+        "SELECT_CATEGORY": "Selecciona una categoría",
+        "NO_PROCESS": "Sin proceso definido",
+        "CANCEL": "Cancelar",
+        "CREATE": "Crear",
+        "SAVE_CHANGES": "Guardar cambios"
       }
     },
     "CORREOS": {
