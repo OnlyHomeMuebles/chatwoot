@@ -10,6 +10,8 @@ import FormatosPanel from '../components/helic3/formatos/FormatosPanel.vue';
 import CorreosPanel from '../components/helic3/correos/CorreosPanel.vue';
 import TablaCatalogo from '../components/helic3/catalogos/TablaCatalogo.vue';
 import ModalCatalogo from '../components/helic3/catalogos/ModalCatalogo.vue';
+import ParametrosPanel from '../components/helic3/parametros/ParametrosPanel.vue';
+import { useEdicionParametros } from '../components/helic3/parametros/useEdicionParametros';
 import {
   TIPOS,
   causaDelError,
@@ -69,11 +71,15 @@ const alternarGrupo = titulo => {
 
 const tabActivo = ref(TIPOS[0]);
 
+const uiFlags = useMapGetter('pqrCatalogos/getUIFlags');
 const getCatalogo = useMapGetter('pqrCatalogos/getCatalogo');
 const parametros = useMapGetter('pqrCatalogos/getParametros');
 const formatos = useMapGetter('helic3Formatos/getFormatos');
 const plantillasCorreo = useMapGetter('helic3Correos/getPlantillas');
 const currentRole = useMapGetter('getCurrentRole');
+
+const { ediciones, causas, pendientes, editar, cancelar, guardar } =
+  useEdicionParametros();
 
 const esAdmin = computed(() => currentRole.value === 'administrator');
 const esCatalogo = computed(() => TIPOS.includes(tabActivo.value));
@@ -126,10 +132,14 @@ const labelDe = tipo => t(`TICKETS.ADMIN.TABS.${tipo.toUpperCase()}`);
 const descripcionDe = tipo => t(`TICKETS.ADMIN.DESC.${tipo.toUpperCase()}`);
 const grupoTitulo = titulo => t(`TICKETS.ADMIN.GROUPS.${titulo}`);
 
+const tieneSinGuardar = tipo => tipo === PARAMETROS && pendientes.value > 0;
 const opcionesSeccion = computed(() =>
   GRUPOS.map(grupo => ({
     label: grupoTitulo(grupo.titulo),
-    options: grupo.items.map(tipo => ({ value: tipo, label: labelDe(tipo) })),
+    options: grupo.items.map(tipo => ({
+      value: tipo,
+      label: tieneSinGuardar(tipo) ? `${labelDe(tipo)} •` : labelDe(tipo),
+    })),
   }))
 );
 
@@ -184,43 +194,6 @@ const eliminar = () => {
       id: registro.id,
     })
   );
-};
-
-// Aviso ANTES de guardar un parametro obligatorio vacio (no solo el error del back).
-// Devuelve true si el editor se puede cerrar (guardo o no habia cambios); false si
-// el valor quedo vacio (se mantiene abierto para corregir).
-const guardarParametro = (parametro, valor) => {
-  if (valor === '' || valor === null) {
-    useAlert(t('TICKETS.ADMIN.PARAM_REQUIRED', { param: parametro.etiqueta }));
-    return false;
-  }
-  if (valor === parametro.valor) return true;
-  conAviso(() =>
-    store.dispatch('pqrCatalogos/updateParametro', {
-      id: parametro.id,
-      data: { valor },
-    })
-  );
-  return true;
-};
-
-// Editor de parametros en modal (PRM): algunos valores son mensajes largos del
-// agente, asi que se editan en un area de texto grande en lugar del input en linea.
-const editorParamRef = ref(null);
-const parametroEnEdicion = ref(null);
-const valorEnEdicion = ref('');
-
-const abrirEditorParametro = parametro => {
-  if (!esAdmin.value) return;
-  parametroEnEdicion.value = parametro;
-  valorEnEdicion.value = parametro.valor ?? '';
-  editorParamRef.value?.open();
-};
-
-const confirmarEditorParametro = () => {
-  if (guardarParametro(parametroEnEdicion.value, valorEnEdicion.value)) {
-    editorParamRef.value?.close();
-  }
 };
 </script>
 
@@ -290,7 +263,16 @@ const confirmarEditorParametro = () => {
               :aria-current="tabActivo === tipo ? 'page' : undefined"
               @click="tabActivo = tipo"
             >
-              <span class="truncate">{{ labelDe(tipo) }}</span>
+              <span class="flex-1 truncate text-start">{{
+                labelDe(tipo)
+              }}</span>
+              <span
+                v-if="tieneSinGuardar(tipo)"
+                v-tooltip.top="t('TICKETS.ADMIN.PARAMS.UNSAVED_HINT')"
+                role="img"
+                class="rounded-full size-1.5 shrink-0 bg-n-amber-9"
+                :aria-label="t('TICKETS.ADMIN.PARAMS.UNSAVED_HINT')"
+              />
             </button>
           </template>
         </section>
@@ -329,30 +311,17 @@ const confirmarEditorParametro = () => {
             <Spinner :size="24" />
           </div>
 
-          <!-- Parametros: cada fila abre un editor en modal con area de texto grande
-               (PRM), util para los mensajes largos del agente. -->
-          <div v-else-if="esParametros" class="flex flex-col max-w-2xl gap-2">
-            <button
-              v-for="parametro in parametros"
-              :key="parametro.id"
-              type="button"
-              :disabled="!esAdmin"
-              class="flex items-center gap-3 p-3 text-left transition-colors border rounded-lg border-n-weak hover:bg-n-alpha-1 disabled:cursor-default disabled:opacity-70"
-              @click="abrirEditorParametro(parametro)"
-            >
-              <div class="flex-1 min-w-0">
-                <p class="mb-0 text-sm font-medium text-n-slate-12">
-                  {{ parametro.etiqueta }}
-                </p>
-                <p class="mb-0 text-xs truncate text-n-slate-11">
-                  {{ parametro.valor }}
-                </p>
-              </div>
-              <span class="text-xs shrink-0 text-n-slate-10">
-                {{ parametro.unidad }}
-              </span>
-            </button>
-          </div>
+          <ParametrosPanel
+            v-else-if="esParametros"
+            :parametros="parametros"
+            :ediciones="ediciones"
+            :causas="causas"
+            :editable="esAdmin"
+            :guardando="uiFlags.isSaving"
+            @editar="editar"
+            @cancelar="cancelar"
+            @guardar="guardar"
+          />
 
           <TablaCatalogo
             v-else
@@ -388,23 +357,5 @@ const confirmarEditorParametro = () => {
       :confirm-button-label="t('TICKETS.ADMIN.DELETE_CONFIRM')"
       @confirm="eliminar"
     />
-
-    <!-- Editor de parametros (PRM): area de texto grande para el valor, util para
-         los mensajes largos del agente. El titulo es la etiqueta del parametro. -->
-    <Dialog
-      ref="editorParamRef"
-      type="edit"
-      :title="parametroEnEdicion?.etiqueta"
-      :description="parametroEnEdicion?.unidad"
-      :confirm-button-label="t('TICKETS.ADMIN.SAVE')"
-      width="2xl"
-      @confirm="confirmarEditorParametro"
-    >
-      <textarea
-        v-model="valorEnEdicion"
-        rows="8"
-        class="w-full p-3 text-sm border rounded-lg resize-y border-n-weak bg-n-alpha-1 text-n-slate-12 focus:outline-none focus:border-n-brand"
-      />
-    </Dialog>
   </div>
 </template>

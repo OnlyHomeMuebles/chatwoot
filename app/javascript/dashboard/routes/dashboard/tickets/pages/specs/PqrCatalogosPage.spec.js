@@ -10,6 +10,7 @@ import FormatosPanel from '../../components/helic3/formatos/FormatosPanel.vue';
 import CorreosPanel from '../../components/helic3/correos/CorreosPanel.vue';
 import TablaCatalogo from '../../components/helic3/catalogos/TablaCatalogo.vue';
 import ModalCatalogo from '../../components/helic3/catalogos/ModalCatalogo.vue';
+import ParametrosPanel from '../../components/helic3/parametros/ParametrosPanel.vue';
 
 const catalogos = {
   categorias: [{ id: 1 }, { id: 2 }],
@@ -238,5 +239,28 @@ describe('PqrCatalogosPage.vue — tabla y modal (ADM-05)', () => {
     expect(wrapper.findComponent(ModalCatalogo).exists()).toBe(true);
     await entrada(wrapper, 'FORMATOS').trigger('click');
     expect(wrapper.findComponent(ModalCatalogo).exists()).toBe(false);
+  });
+});
+
+describe('PqrCatalogosPage.vue — parámetros sin guardar (ADM-06)', () => {
+  it('se conservan al cambiar de sección y la entrada muestra un punto', async () => {
+    rol = 'administrator';
+    dispatch.mockResolvedValue();
+    const wrapper = montar();
+    await flushPromises();
+    const punto = () => entrada(wrapper, 'PARAMETROS').find('[role="img"]');
+    await entrada(wrapper, 'PARAMETROS').trigger('click');
+    expect(punto().exists()).toBe(false);
+
+    wrapper
+      .findComponent(ParametrosPanel)
+      .vm.$emit('editar', { id: 1, valor: '8' }, '9');
+    await entrada(wrapper, 'TIPOS').trigger('click');
+    expect(punto().exists()).toBe(true);
+
+    await entrada(wrapper, 'PARAMETROS').trigger('click');
+    expect(wrapper.findComponent(ParametrosPanel).props('ediciones')).toEqual({
+      1: '9',
+    });
   });
 });

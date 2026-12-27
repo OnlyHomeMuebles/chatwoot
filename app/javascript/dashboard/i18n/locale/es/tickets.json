@@ -389,11 +389,9 @@
       "FORBIDDEN": "Solo los administradores pueden editar",
       "DEACTIVATE": "Desactivar",
       "ACTIVATE": "Activar",
-      "SAVE": "Guardar",
       "DELETE_TITLE": "Borrar del catálogo",
       "DELETE_DESCRIPTION": "¿Seguro que quieres borrar este registro? Si está en uso, mejor desactívalo. Esta acción no se puede deshacer.",
       "DELETE_CONFIRM": "Borrar",
-      "PARAM_REQUIRED": "{param} es obligatorio: no puede quedar vacío",
       "GENERA_RADICADO_AVISO": "Al apagarlo, esta categoría sale del conteo que se reporta a la SIC",
       "ENUM": {
         "NUNCA": "Nunca",
@@ -453,7 +451,7 @@
         "PROCESOS_GARANTIA": "Hitos dentro del mismo presupuesto de días hábiles; no reinician el reloj.",
         "MOTIVOS_DEVOLUCION": "El porqué de fondo de la devolución (detalle y proceso se reusan de garantía).",
         "COBERTURAS_CIUDAD": "Con técnico propio la garantía arranca en visita; sin técnico, en recolección.",
-        "PARAMETROS": "Tiempos y umbrales de operación del módulo.",
+        "PARAMETROS": "Configura los plazos, los mensajes y la autonomía de los agentes.",
         "FORMATOS": "Plantillas .docx de los formatos de garantía.",
         "CORREOS": "Correos que recibe el cliente cuando se finaliza su PQR o cambia el proceso de garantía."
       },
@@ -561,6 +559,71 @@
         "CANCEL": "Cancelar",
         "CREATE": "Crear",
         "SAVE_CHANGES": "Guardar cambios"
+      },
+      "PARAMS": {
+        "SEARCH": "Buscar parámetro",
+        "COLUMNS": {
+          "NAME": "Parámetro",
+          "PURPOSE": "¿Para qué sirve?",
+          "VALUE": "Valor"
+        },
+        "GROUPS": {
+          "OPERACION": {
+            "TITLE": "Operación y garantías",
+            "DESC": "Cobertura de los productos y gestión de expedientes."
+          },
+          "AUTONOMIA": {
+            "TITLE": "Autonomía y automatización",
+            "DESC": "Qué puede hacer el agente y cuándo necesita revisión."
+          },
+          "COMUNICACION": {
+            "TITLE": "Comunicación con clientes",
+            "DESC": "Envío de correos, remitente y canales de contacto."
+          },
+          "PLAZOS": {
+            "TITLE": "Plazos de atención",
+            "DESC": "Tiempos de respuesta y metas del equipo."
+          },
+          "ALERTAS": {
+            "TITLE": "Alertas de vencimiento",
+            "DESC": "Colores según los días hábiles que quedan para responder."
+          },
+          "MENSAJES": {
+            "TITLE": "Mensajes y privacidad",
+            "DESC": "Textos disponibles para cada momento de la atención."
+          },
+          "COMPRAS": {
+            "TITLE": "Compras y productos",
+            "DESC": "Consulta de información en el ERP."
+          },
+          "OTROS": {
+            "TITLE": "Otros parámetros",
+            "DESC": "Parámetros adicionales de esta cuenta."
+          }
+        },
+        "UNITS": {
+          "DIAS_HABILES": "día hábil | días hábiles",
+          "DIAS": "día | días",
+          "MESES": "mes | meses",
+          "PORCENTAJE": "%",
+          "VISITAS": "visita | visitas",
+          "MINUTOS": "minuto | minutos",
+          "HORAS": "hora | horas"
+        },
+        "AUTONOMY": {
+          "PROPONE": "Propone",
+          "EJECUTA": "Ejecuta"
+        },
+        "UNSAVED": "{n} sin guardar",
+        "UNSAVED_HINT": "Sin guardar",
+        "NO_CHANGES": "Sin cambios",
+        "PARTIAL": "No se guardaron {n}. Revisa los parámetros marcados.",
+        "LEAVE_CONFIRM": "Tienes parámetros sin guardar. ¿Salir y descartar los cambios?",
+        "INVALID": {
+          "VACIO": "No puede quedar vacío.",
+          "ENTERO": "Escribe un número entero desde 0.",
+          "PORCENTAJE": "Escribe un número entero de 0 a 100."
+        }
       }
     },
     "CORREOS": {
