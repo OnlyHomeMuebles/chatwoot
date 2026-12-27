@@ -101,7 +101,7 @@ const limpiarFiltros = () => {
         >
           {{ t('AI_AGENTS.KICKER') }}
         </p>
-        <h1 class="text-2xl font-semibold text-n-slate-12">
+        <h1 class="font-serif text-2xl font-medium text-n-slate-12">
           {{ t('AI_AGENTS.HEADER') }}
         </h1>
         <p class="mt-1 text-sm text-n-slate-11">
