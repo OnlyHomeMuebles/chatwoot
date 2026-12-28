@@ -145,13 +145,14 @@ class Helic3::Agents::Tools::ResolverPqrTool < Helic3::Agents::Tools::BaseTool
     codigo.present? && registro.nil?
   end
 
-  # el operador ve que decidio el agente sin abrir otra pantalla
+  # el operador ve que decidio el agente sin abrir otra pantalla. Si el resultado exige
+  # aprobacion humana aun no se aplico: la nota lo llama "Propuesta", no "Resolución".
   def dejar_nota_privada(tool_context, ticket, resultado)
     display_id = tool_context.state[:conversation_id]
     return if display_id.blank?
 
-    nota = "Resolucion del agente — expediente #{ticket.numero_radicado || ticket.ticket_number}: " \
-           "resultado #{resultado.nombre}."
+    encabezado = resultado.aprobacion_humana? ? 'Propuesta del agente' : 'Resolución del agente'
+    nota = "#{encabezado} — expediente #{ticket.ticket_number}: resultado #{resultado.nombre}."
     with_api_error_handling do
       client(tool_context).create_message(display_id, content: nota, message_type: 'activity')
     end

@@ -102,6 +102,19 @@ RSpec.describe Helic3::Agents::Tools::ResolverPqrTool do
       expect(ticket).not_to be_reloj_detenido
       expect(salida).to include('revision')
     end
+
+    # Menores (review de Jhan): como aun no se aplica, la nota del operador dice "Propuesta"
+    # (no "Resolución") y lleva el código del ticket para identificar el caso.
+    it 'deja la nota como Propuesta del agente con el código del ticket, no como Resolución' do
+      expect(chatwoot).to receive(:create_message)
+        .with(conversation.display_id,
+              content: a_string_matching(/Propuesta del agente.*#{Regexp.escape(ticket.ticket_number)}/),
+              message_type: 'activity')
+
+      tool.perform(tool_context, ticket_display_id: ticket.display_id.to_s,
+                                 resultado_codigo: 'procede_garantia',
+                                 ciudad_codigo: 'manizales', producto_nombre: 'Sofá Modular')
+    end
   end
 
   describe 'resultado que abre garantia' do
@@ -132,6 +145,18 @@ RSpec.describe Helic3::Agents::Tools::ResolverPqrTool do
       expect(garantia).to be_present
       expect(garantia.items.first.producto_nombre).to eq('Sofá Modular')
       expect(garantia.items.first.proceso).to eq(visita)
+    end
+
+    # #3 (review de Jhan): con la marca aprobacion_humana APAGADA la tool abre la garantia y
+    # le dice al agente que responda el DESENLACE, no que lo mande a revision. Es el contraste
+    # con el candado (aprobacion_humana: true), que si deja la salida "en revision".
+    it 'con la marca de aprobacion humana apagada, la salida responde el desenlace y NO manda a revision' do
+      salida = tool.perform(tool_context, ticket_display_id: ticket.display_id.to_s,
+                                          resultado_codigo: 'procede_garantia',
+                                          ciudad_codigo: 'manizales', producto_nombre: 'Sofá Modular')
+
+      expect(ticket.reload.garantia).to be_present
+      expect(salida).not_to include('revision')
     end
 
     # ERP-16 (C3): con productos de la factura en la ficha, la garantia abre un item por cada uno
