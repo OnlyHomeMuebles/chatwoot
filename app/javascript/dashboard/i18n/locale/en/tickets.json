@@ -807,7 +807,6 @@
       "HINT": "Pick the result to close this PQR. If the result opens a warranty, product details will be requested.",
       "PLACEHOLDER": "Pick a result…",
       "PROPOSAL_PENDING": "The agent left a resolution proposal pending approval.",
-      "GO_TO_DECISIONS": "Go to Decisions",
       "CATALOG_ERROR": "The results needed to resolve the PQR could not be loaded."
     },
     "DELETE": {

@@ -807,7 +807,6 @@
       "HINT": "Elige el resultado para cerrar esta PQR. Si el resultado abre garantía, se pedirán los datos del producto.",
       "PLACEHOLDER": "Elegir resultado…",
       "PROPOSAL_PENDING": "El agente dejó una propuesta de resolución pendiente de aprobación.",
-      "GO_TO_DECISIONS": "Ir a Decisiones",
       "CATALOG_ERROR": "No se pudieron cargar los resultados para resolver la PQR."
     },
     "DELETE": {

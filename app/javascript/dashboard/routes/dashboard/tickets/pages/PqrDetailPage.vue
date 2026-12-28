@@ -3,7 +3,7 @@ import { computed, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useStore, useMapGetter } from 'dashboard/composables/store';
 import { useAlert } from 'dashboard/composables';
-import { useRoute, useRouter } from 'vue-router';
+import { useRoute } from 'vue-router';
 import Button from 'dashboard/components-next/button/Button.vue';
 import Icon from 'dashboard/components-next/icon/Icon.vue';
 import Input from 'dashboard/components-next/input/Input.vue';
@@ -32,7 +32,6 @@ const props = defineProps({
 
 const store = useStore();
 const route = useRoute();
-const router = useRouter();
 const { t } = useI18n();
 
 const expediente = useMapGetter('pqrInbox/getCurrent');
@@ -404,12 +403,6 @@ const onResultadoElegido = resultadoId => {
 
 // El dialogo ya muestra el toast de exito al resolver; aqui solo recargamos.
 const onGarantiaResuelta = () => refrescar();
-
-const irADecisiones = () =>
-  router.push({
-    name: 'helic3_pqr_decisiones',
-    params: { accountId: route.params.accountId },
-  });
 
 // Ficha editable: el operador corrige la ficha; queda con fuente humano (la mas
 // alta) via tickets/registrarDatos, y se recarga el expediente. Un campo que se deja
@@ -1093,32 +1086,26 @@ const formatFechaHora = valor =>
             >
               {{ t('TICKETS.RESOLVER.TITLE') }}
             </h3>
-            <template v-if="propuestaPendiente">
-              <p class="flex items-start gap-2 mb-0 text-sm text-n-amber-11">
-                <Icon icon="i-lucide-clock" class="mt-0.5 size-4 shrink-0" />
-                {{ t('TICKETS.RESOLVER.PROPOSAL_PENDING') }}
-              </p>
-              <Button
-                :label="t('TICKETS.RESOLVER.GO_TO_DECISIONS')"
-                icon="i-lucide-arrow-right"
-                sm
-                faded
-                class="self-start"
-                @click="irADecisiones"
-              />
-            </template>
-            <template v-else>
-              <p class="mb-0 text-xs text-n-slate-11">
-                {{ t('TICKETS.RESOLVER.HINT') }}
-              </p>
-              <Select
-                :key="`resolver-${resolverKey}`"
-                :options="resultadoOptions"
-                :model-value="expediente.resultado?.id ?? ''"
-                :placeholder="t('TICKETS.RESOLVER.PLACEHOLDER')"
-                @update:model-value="onResultadoElegido"
-              />
-            </template>
+            <!-- Si el agente dejó una propuesta se avisa, pero el selector sigue
+                 disponible: una persona aprueba la propuesta (al elegirla, si abre
+                 garantía, se abre el modal) o elige otro resultado si no procede. -->
+            <p
+              v-if="propuestaPendiente"
+              class="flex items-start gap-2 mb-0 text-sm text-n-amber-11"
+            >
+              <Icon icon="i-lucide-clock" class="mt-0.5 size-4 shrink-0" />
+              {{ t('TICKETS.RESOLVER.PROPOSAL_PENDING') }}
+            </p>
+            <p v-else class="mb-0 text-xs text-n-slate-11">
+              {{ t('TICKETS.RESOLVER.HINT') }}
+            </p>
+            <Select
+              :key="`resolver-${resolverKey}`"
+              :options="resultadoOptions"
+              :model-value="expediente.resultado?.id ?? ''"
+              :placeholder="t('TICKETS.RESOLVER.PLACEHOLDER')"
+              @update:model-value="onResultadoElegido"
+            />
           </section>
 
           <!-- Garantia (GAR-02/03): expediente operativo, reloj de 30 dias habiles -->

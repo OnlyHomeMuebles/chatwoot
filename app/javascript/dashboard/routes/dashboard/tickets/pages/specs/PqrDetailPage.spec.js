@@ -675,7 +675,7 @@ describe('PqrDetailPage.vue — resolver la PQR desde el detalle (MAN-03)', () =
     });
   });
 
-  it('con una propuesta pendiente avisa y enlaza a Decisiones, sin dejar resolver', () => {
+  it('con una propuesta pendiente avisa pero igual ofrece el selector (aprobar u otro)', () => {
     expedienteRef.value = {
       ...expedienteBase,
       garantia: null,
@@ -686,8 +686,9 @@ describe('PqrDetailPage.vue — resolver la PQR desde el detalle (MAN-03)', () =
     const wrapper = montar();
 
     expect(wrapper.text()).toContain('TICKETS.RESOLVER.PROPOSAL_PENDING');
-    // mientras haya propuesta pendiente no se ofrece el selector de resolución
-    expect(selectResolver(wrapper)).toBeUndefined();
+    // El selector ya no se oculta: una persona aprueba la propuesta (al elegirla abre
+    // el modal de garantía) o elige otro resultado si no procede (revisión de Jhan).
+    expect(selectResolver(wrapper)).toBeTruthy();
   });
 
   it('un resultado que NO abre garantía se resuelve directo (resolver + refetch)', async () => {
@@ -741,26 +742,6 @@ describe('PqrDetailPage.vue — resolver la PQR desde el detalle (MAN-03)', () =
         resultado_nombre: 'Procede garantía',
       }
     );
-  });
-
-  it('el enlace "Ir a Decisiones" navega a la cola de decisiones', async () => {
-    expedienteRef.value = {
-      ...expedienteBase,
-      garantia: null,
-      resultado_propuesto_id: 20,
-    };
-    catalogosRef.value = { resultados };
-
-    const wrapper = montar();
-    const btn = wrapper
-      .findAllComponents(Button)
-      .find(b => b.props('label') === 'TICKETS.RESOLVER.GO_TO_DECISIONS');
-    await btn.vm.$emit('click');
-
-    expect(routerPush).toHaveBeenCalledWith({
-      name: 'helic3_pqr_decisiones',
-      params: { accountId: '1' },
-    });
   });
 });
 
