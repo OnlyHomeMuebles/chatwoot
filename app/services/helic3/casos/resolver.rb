@@ -26,6 +26,11 @@ class Helic3::Casos::Resolver
       # Camino 1: el agente PROPONE algo que exige visto bueno humano. No se
       # aplica nada y el reloj sigue corriendo: legalmente la PQR no se respondio.
       if @resultado.aprobacion_humana? && @origen == :agente
+        # Candado (#223): si una persona ya resolvió la PQR (respondida) o ya hay
+        # garantía, la decisión está tomada; el agente no vuelve a proponer ni la
+        # devuelve a Decisiones.
+        return @ticket if @ticket.respondida_at.present? || @ticket.garantia.present?
+
         propuesta_previa = @ticket.pqrs_metadata['resultado_propuesto_id']
         guardar_propuesta
         registrar_evento('resultado_propuesto', payload: { 'resultado_id' => @resultado.id }) if propuesta_previa != @resultado.id

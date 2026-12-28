@@ -127,4 +127,40 @@ RSpec.describe Helic3::Casos::Resolver do
       expect(Helic3::Ticket.con_decision_pendiente).not_to include(resuelto)
     end
   end
+
+  # El candado del #223: una PQR ya resuelta no debe volver a Decisiones porque el
+  # agente proponga otra vez. Se apoya en hechos del expediente (respondida / con
+  # garantia), no en el codigo del resultado.
+  describe 'candado: una PQR ya resuelta no admite una nueva propuesta del agente' do
+    it 'no guarda propuesta si una persona ya respondio la PQR (p. ej. «No procede»)' do
+      resolver(resultado: garantia_negada, origen: :humano) # el humano decide: No procede
+      expect(ticket.respondida_at).to be_present
+
+      resolver(resultado: garantia_negada, origen: :agente) # el agente intenta re-proponer
+
+      expect(ticket.pqrs_metadata).not_to have_key('resultado_propuesto_id')
+      expect(Helic3::Ticket.con_decision_pendiente).not_to include(ticket)
+    end
+
+    it 'no guarda propuesta si el expediente ya tiene garantia' do
+      procede = Helic3::Catalogo::Resultado.create!(
+        account: account, nombre: 'Procede garantía', codigo: 'procede_garantia',
+        cierra_pqr: true, abre_garantia: true
+      )
+      Helic3::Catalogo::ProcesoGarantia.create!(account: account, nombre: 'Recolección',
+                                                codigo: 'recoleccion', posicion: 1)
+      bogota = Helic3::Catalogo::CoberturaCiudad.create!(
+        account: account, nombre: 'Bogotá', codigo: 'bogota',
+        tecnico_propio: false, origen_ruta: 'recoleccion'
+      )
+      described_class.new(ticket: ticket, resultado: procede,
+                          garantia: { cobertura_ciudad: bogota,
+                                      items: [{ producto_nombre: 'Sofá' }] }).call
+      expect(ticket.garantia).to be_present
+
+      resolver(resultado: garantia_negada, origen: :agente) # el agente intenta proponer
+
+      expect(ticket.pqrs_metadata).not_to have_key('resultado_propuesto_id')
+    end
+  end
 end
