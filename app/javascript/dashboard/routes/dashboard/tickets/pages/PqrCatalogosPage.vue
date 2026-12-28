@@ -254,11 +254,11 @@ const eliminar = () => {
               v-for="tipo in grupo.items"
               :key="tipo"
               type="button"
-              class="flex items-center py-2 text-sm rounded-lg ps-8 pe-2"
+              class="flex items-center py-2 text-sm border-solid rounded-lg border-s-2 ps-[1.875rem] pe-2"
               :class="
                 tabActivo === tipo
-                  ? 'bg-n-blue-3 text-n-blue-11 font-semibold'
-                  : 'text-n-slate-11 hover:bg-n-alpha-1'
+                  ? 'border-n-blue-9 bg-n-blue-3 text-n-blue-11 font-semibold'
+                  : 'border-transparent text-n-slate-11 hover:bg-n-alpha-1'
               "
               :aria-current="tabActivo === tipo ? 'page' : undefined"
               @click="tabActivo = tipo"
