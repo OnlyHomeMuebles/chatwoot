@@ -36,6 +36,7 @@ NODE_OPTIONS = "--max-old-space-size=4096"
 [phases.setup]
 aptPkgs = [
   "...",
+  "tini",
   "libreoffice-writer-nogui",
   "fonts-crosextra-carlito",
   "fonts-crosextra-caladea",
