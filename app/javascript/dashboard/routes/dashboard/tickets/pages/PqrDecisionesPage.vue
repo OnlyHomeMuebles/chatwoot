@@ -185,7 +185,6 @@ const pedirAprobacion = fila => {
 // El modal ya muestra su propio toast al resolver; aquí solo recargamos la cola
 // (la fila aprobada sale: ya no tiene propuesta pendiente).
 const onGarantiaResuelta = () => {
-  useAlert(t('TICKETS.DECISIONS.APPROVED'));
   cargar();
 };
 

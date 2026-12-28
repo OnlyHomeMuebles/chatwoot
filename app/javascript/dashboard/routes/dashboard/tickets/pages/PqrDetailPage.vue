@@ -1074,8 +1074,8 @@ const formatFechaHora = valor =>
 
           <!-- MAN-03: resolver la PQR desde el detalle (mismo endpoint/flujo que el
                panel del chat). Oculto si ya tiene resultado aplicado o esta respondida.
-               Si el agente dejo una propuesta, se avisa y se enlaza a Decisiones en vez
-               de resolver en paralelo (la cola de aprobacion es la unica fuente de verdad). -->
+               Si el agente dejo una propuesta, se avisa pero el selector sigue
+               disponible para aprobarla o elegir otro resultado (ver el detalle abajo). -->
           <section
             v-if="!yaResuelta"
             class="flex flex-col gap-3 p-4 border rounded-xl border-n-weak bg-n-solid-1"
