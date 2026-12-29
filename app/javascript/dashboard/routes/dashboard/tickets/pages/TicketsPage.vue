@@ -217,11 +217,16 @@ const aplicarTab = key => {
 const tarjetaActiva = clave =>
   (clave === 'unanswered' && tabActivo.value === 'unanswered') ||
   (clave === 'con_garantia' && garantiaVinculada.value === 'con_garantia');
+// La tarjeta cuenta respetando los filtros activos (la etapa incluida), así que
+// togglea solo su filtro y conserva los demás; no reusa aplicarTab, que es del
+// tabbar y ahí sí limpia la etapa (revisión de Jhan, VIS-06).
 const alternarTarjeta = clave => {
   if (clave === 'unanswered')
-    aplicarTab(tarjetaActiva('unanswered') ? 'all' : 'unanswered');
+    cambiar({ sin_responder: !filtros.sin_responder });
   else if (clave === 'con_garantia')
-    elegirGarantiaVinculada(tarjetaActiva('con_garantia') ? '' : 'con_garantia');
+    elegirGarantiaVinculada(
+      tarjetaActiva('con_garantia') ? '' : 'con_garantia'
+    );
 };
 
 // El color del semaforo se deriva: dias_habiles_restantes contra los umbrales del
@@ -494,7 +499,9 @@ const relojPill = fila => {
               ? 'border-n-blue-9 ring-1 ring-n-blue-9'
               : 'border-n-weak',
           ]"
-          :aria-pressed="tarjeta.clave ? tarjetaActiva(tarjeta.clave) : undefined"
+          :aria-pressed="
+            tarjeta.clave ? tarjetaActiva(tarjeta.clave) : undefined
+          "
           @click="tarjeta.clave && alternarTarjeta(tarjeta.clave)"
         >
           <span class="text-xs text-n-slate-11">{{ tarjeta.label }}</span>

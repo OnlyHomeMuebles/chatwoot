@@ -375,6 +375,41 @@ describe('TicketsPage.vue — tarjetas del encabezado clickeables (VIS-06)', () 
     expect(fetches().length).toBeGreaterThan(antes);
   });
 
+  // Revisión de Jhan (VIS-06): la tarjeta cuenta respetando los filtros activos (la
+  // etapa incluida), así que el clic debe conservarlos y solo togglear sin_responder;
+  // si borrara la etapa, mostraría un conjunto distinto al que la tarjeta resumió.
+  it('«Sin responder» con una etapa filtrada conserva la etapa y suma sin_responder', async () => {
+    catalogosRef.value = {
+      etapas_pqr: [{ id: 4, codigo: 'en_gestion', nombre: 'En gestión' }],
+    };
+    route.query = { etapa_id: '4' };
+    const wrapper = montar();
+    await nextTick();
+
+    await tarjeta(wrapper, 'TICKETS.INBOX.METRICS.UNANSWERED').trigger('click');
+    await nextTick();
+
+    expect(fetches().at(-1)[1]).toEqual({
+      page: 1,
+      etapa_id: '4',
+      sin_responder: true,
+    });
+  });
+
+  it('un segundo clic en «Sin responder» quita solo sin_responder y deja la etapa', async () => {
+    catalogosRef.value = {
+      etapas_pqr: [{ id: 4, codigo: 'en_gestion', nombre: 'En gestión' }],
+    };
+    route.query = { etapa_id: '4', sin_responder: 'true' };
+    const wrapper = montar();
+    await nextTick();
+
+    await tarjeta(wrapper, 'TICKETS.INBOX.METRICS.UNANSWERED').trigger('click');
+    await nextTick();
+
+    expect(fetches().at(-1)[1]).toEqual({ page: 1, etapa_id: '4' });
+  });
+
   it('«Abren garantía» filtra las que tienen garantía vinculada', async () => {
     const wrapper = montar();
     await nextTick();
