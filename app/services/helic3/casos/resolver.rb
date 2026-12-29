@@ -37,6 +37,12 @@ class Helic3::Casos::Resolver
         return @ticket
       end
 
+      # Candado humano (#223): simétrico al del agente, sobre el camino que aplica.
+      # Una PQR ya respondida (o con garantía) no se re-resuelve desde una cola de
+      # Decisiones stale: sobreescribir el resultado dejaría la garantía existente
+      # huérfana (p. ej. «No procede» con una garantía viva).
+      return @ticket if @ticket.respondida_at.present? || @ticket.garantia.present?
+
       # estados previos: para registrar SOLO las transiciones que de verdad
       # ocurren (idempotencia: resolver dos veces no duplica eventos).
       resultado_previo = @ticket.resultado_id

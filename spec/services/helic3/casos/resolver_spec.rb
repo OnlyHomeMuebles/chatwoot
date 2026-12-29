@@ -205,4 +205,40 @@ RSpec.describe Helic3::Casos::Resolver do
       expect(Helic3::Ticket.con_decision_pendiente).not_to include(ticket)
     end
   end
+
+  # Candado humano (#223 / revisión code-review): simétrico al del agente, pero
+  # sobre el camino que APLICA. Una PQR ya respondida no se re-resuelve desde una
+  # cola de Decisiones stale; si no, sobreescribir el resultado deja la garantía
+  # abierta huérfana (contradicción: «No procede» con una garantía viva).
+  describe 'candado humano: una PQR ya respondida no se re-resuelve desde una cola stale' do
+    let(:procede) do
+      Helic3::Catalogo::Resultado.create!(account: account, nombre: 'Procede garantía',
+                                          codigo: 'procede_garantia', cierra_pqr: true,
+                                          abre_garantia: true)
+    end
+    let!(:recoleccion) do
+      Helic3::Catalogo::ProcesoGarantia.create!(account: account, nombre: 'Recolección',
+                                                codigo: 'recoleccion', posicion: 1)
+    end
+    let(:bogota) do
+      Helic3::Catalogo::CoberturaCiudad.create!(account: account, nombre: 'Bogotá', codigo: 'bogota',
+                                                tecnico_propio: false, origen_ruta: 'recoleccion')
+    end
+
+    it 'no sobreescribe el resultado ni deja la garantía huérfana' do
+      # una persona resuelve «Procede» → garantía abierta y PQR respondida
+      described_class.new(ticket: ticket, resultado: procede, origen: :humano,
+                          garantia: { cobertura_ciudad: bogota,
+                                      items: [{ producto_nombre: 'Sofá' }] }).call
+      expect(ticket.reload.garantia).to be_present
+      expect(ticket.resultado).to eq(procede)
+
+      # otra persona, desde una cola de Decisiones stale, intenta «No procede»
+      resolver(resultado: garantia_negada, origen: :humano)
+
+      ticket.reload
+      expect(ticket.resultado).to eq(procede) # el resultado no se sobreescribió
+      expect(ticket.garantia).to be_present   # la garantía sigue viva (sin contradicción)
+    end
+  end
 end
