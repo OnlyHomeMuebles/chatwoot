@@ -49,6 +49,9 @@ echo "Running release phase..."
 POSTGRES_STATEMENT_TIMEOUT=600s bundle exec rails db:chatwoot_prepare
 echo $SOURCE_VERSION > .git_sha || true
 
-# Start Rails and Sidekiq with Foreman
+# Start Rails and Sidekiq with Foreman, under tini as PID 1.
+# FMT-15: tini reaps the orphaned helpers LibreOffice leaves behind (gpg/gpgconf)
+# during a document conversion. Without it Foreman is PID 1, mistakes an orphan's
+# exit for one of its own services dying, and SIGTERMs the whole container.
 echo "Starting Rails server and Sidekiq worker with Foreman..."
-exec bundle exec foreman start -f Procfile
+exec tini -s -- bundle exec foreman start -f Procfile

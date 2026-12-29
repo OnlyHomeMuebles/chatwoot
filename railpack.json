@@ -12,6 +12,7 @@
   "deploy": {
     "aptPackages": [
       "...",
+      "tini",
       "libreoffice-writer-nogui",
       "fonts-crosextra-carlito",
       "fonts-crosextra-caladea",
