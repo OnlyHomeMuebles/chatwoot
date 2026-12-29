@@ -247,4 +247,53 @@ RSpec.describe Helic3::Agents::Tools::ResolverPqrTool do
       expect(salida).to include('chapilla_levantada')
     end
   end
+
+  # Candado (#223): el servicio Resolver ya no re-resuelve una PQR decidida, pero la tool
+  # no se enteraba: seguía dejando la nota «Propuesta del agente» y respondiendo «en revisión»
+  # aunque la garantía ya estuviera abierta (o negada). La tool corta antes y avisa que el
+  # equipo ya decidió, sin anunciar un desenlace al cliente.
+  describe 'candado (#223): el caso ya fue decidido por una persona' do
+    before do
+      Helic3::Catalogo::Resultado.create!(account: account, nombre: 'Procede garantía',
+                                          codigo: 'procede_garantia', cierra_pqr: true,
+                                          abre_garantia: true, aprobacion_humana: true)
+      Helic3::Catalogo::CoberturaCiudad.create!(account: account, nombre: 'Manizales', codigo: 'manizales',
+                                                tecnico_propio: true, origen_ruta: 'visita_tecnica')
+    end
+
+    def proponer_garantia
+      tool.perform(tool_context, ticket_display_id: ticket.display_id.to_s,
+                                 resultado_codigo: 'procede_garantia',
+                                 ciudad_codigo: 'manizales', producto_nombre: 'Sofá Modular')
+    end
+
+    it 'si una persona ya respondió la PQR, no deja nota de propuesta ni dice que está en revisión' do
+      ticket.responder! # una persona ya cerró el caso (p. ej. «No procede»)
+      expect(chatwoot).not_to receive(:create_message)
+
+      salida = proponer_garantia
+
+      expect(salida).not_to include('revision')
+      expect(salida).to include('ya tomó una decisión')
+      expect(ticket.reload.pqrs_metadata).not_to have_key('resultado_propuesto_id')
+    end
+
+    it 'si ya hay una garantía abierta, tampoco propone ni manda a revisión' do
+      Helic3::Catalogo::ProcesoGarantia.create!(account: account, nombre: 'Visita técnica',
+                                                codigo: 'visita_tecnica', posicion: 0)
+      Helic3::Casos::Resolver.new(
+        ticket: ticket,
+        resultado: Helic3::Catalogo::Resultado.find_by(account: account, codigo: 'procede_garantia'),
+        garantia: { cobertura_ciudad: Helic3::Catalogo::CoberturaCiudad.find_by(account: account, codigo: 'manizales'),
+                    items: [{ producto_nombre: 'Sofá' }] }
+      ).call
+      expect(ticket.reload.garantia).to be_present
+      expect(chatwoot).not_to receive(:create_message)
+
+      salida = proponer_garantia
+
+      expect(salida).not_to include('revision')
+      expect(salida).to include('ya tomó una decisión')
+    end
+  end
 end

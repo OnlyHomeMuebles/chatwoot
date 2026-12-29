@@ -47,6 +47,11 @@ class Helic3::Agents::Tools::ResolverPqrTool < Helic3::Agents::Tools::BaseTool
     ticket = account.tickets.find_by(display_id: ticket_display_id)
     return "No existe el expediente ##{ticket_display_id} en esta cuenta." if ticket.nil?
 
+    # Candado (#223): si el caso ya fue decidido (una persona lo respondió o ya hay
+    # garantía), el servicio Resolver no haría nada; la tool corta aquí para no dejar
+    # una nota de propuesta falsa ni anunciarle un desenlace «en revisión» al cliente.
+    return caso_ya_decidido if Helic3::Casos::Resolver.decidido?(ticket)
+
     resultado = Helic3::Catalogo::Resultado.activos.find_by(account: account, codigo: resultado_codigo)
     return resultados_invalidos(account) if resultado.nil?
 
@@ -175,6 +180,13 @@ class Helic3::Agents::Tools::ResolverPqrTool < Helic3::Agents::Tools::BaseTool
       'Expediente resuelto internamente; queda pendiente de confirmacion del operador. Confirmale al ' \
         'cliente que su caso quedo gestionado, SIN entregarle numeros de radicado.'
     end
+  end
+
+  # el caso ya fue decidido por una persona (respondido o con garantía): el agente no
+  # vuelve a proponer ni se le anuncia un desenlace al cliente (ni negativa ni aprobación).
+  def caso_ya_decidido
+    'El equipo ya tomó una decisión sobre este expediente. No propongas ni anuncies un ' \
+      'resultado: confírmale al cliente que su caso está en gestión.'
   end
 
   # ante la duda, modo conservador: sin parametro o valor desconocido = "propone".

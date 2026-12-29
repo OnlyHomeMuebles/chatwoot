@@ -21,6 +21,13 @@ class Helic3::Casos::Resolver
     @garantia = garantia
   end
 
+  # ¿la PQR ya quedó decidida? Respondida por una persona, o con garantía abierta.
+  # Fuente única del candado (#223): la usan los dos caminos de #call y la tool AGT-03
+  # (ResolverPqrTool), para no reimplementar el criterio en tres lugares.
+  def self.decidido?(ticket)
+    ticket.respondida_at.present? || ticket.garantia.present?
+  end
+
   def call
     Helic3::Ticket.transaction do
       # Camino 1: el agente PROPONE algo que exige visto bueno humano. No se
@@ -29,7 +36,7 @@ class Helic3::Casos::Resolver
         # Candado (#223): si una persona ya resolvió la PQR (respondida) o ya hay
         # garantía, la decisión está tomada; el agente no vuelve a proponer ni la
         # devuelve a Decisiones.
-        return @ticket if @ticket.respondida_at.present? || @ticket.garantia.present?
+        return @ticket if self.class.decidido?(@ticket)
 
         propuesta_previa = @ticket.pqrs_metadata['resultado_propuesto_id']
         guardar_propuesta
@@ -41,7 +48,7 @@ class Helic3::Casos::Resolver
       # Una PQR ya respondida (o con garantía) no se re-resuelve desde una cola de
       # Decisiones stale: sobreescribir el resultado dejaría la garantía existente
       # huérfana (p. ej. «No procede» con una garantía viva).
-      return @ticket if @ticket.respondida_at.present? || @ticket.garantia.present?
+      return @ticket if self.class.decidido?(@ticket)
 
       # estados previos: para registrar SOLO las transiciones que de verdad
       # ocurren (idempotencia: resolver dos veces no duplica eventos).
