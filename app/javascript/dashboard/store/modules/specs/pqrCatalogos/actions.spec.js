@@ -47,16 +47,30 @@ describe('#actions', () => {
     });
   });
 
-  describe('#updateParametro', () => {
-    it('actualiza y recarga los parametros', async () => {
-      axios.patch.mockResolvedValue({ data: { id: 5 } });
+  describe('#updateParametros', () => {
+    it('guarda cada uno, recarga una sola vez y devuelve los rechazados', async () => {
+      const error = new Error('422');
+      axios.patch
+        .mockResolvedValueOnce({ data: { id: 5 } })
+        .mockRejectedValueOnce(error)
+        .mockResolvedValueOnce({ data: { id: 7 } });
 
-      await actions.updateParametro(
-        { commit, dispatch },
-        { id: 5, data: { valor: '15' } }
-      );
+      const rechazados = await actions.updateParametros({ commit, dispatch }, [
+        { id: 5, valor: '15' },
+        { id: 6, valor: 'x' },
+        { id: 7, valor: 'true' },
+      ]);
 
-      expect(dispatch).toHaveBeenCalledWith('fetchParametros');
+      expect(axios.patch.mock.calls.map(([, cuerpo]) => cuerpo)).toEqual([
+        { parametro: { valor: '15' } },
+        { parametro: { valor: 'x' } },
+        { parametro: { valor: 'true' } },
+      ]);
+      expect(dispatch.mock.calls).toEqual([['fetchParametros']]);
+      expect(rechazados).toEqual([{ id: 6, error }]);
+      expect(commit).toHaveBeenLastCalledWith(types.SET_PQR_ADMIN_UI_FLAG, {
+        isSaving: false,
+      });
     });
   });
 });

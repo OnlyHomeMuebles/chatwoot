@@ -389,14 +389,9 @@
       "FORBIDDEN": "Only administrators can edit",
       "DEACTIVATE": "Deactivate",
       "ACTIVATE": "Activate",
-      "ADD": "Add",
-      "SAVE": "Save",
       "DELETE_TITLE": "Delete from catalog",
       "DELETE_DESCRIPTION": "Are you sure you want to delete this entry? If it is in use, deactivate it instead. This action cannot be undone.",
       "DELETE_CONFIRM": "Delete",
-      "NEW_NAME": "Name",
-      "NEW_CODE": "Code",
-      "PARAM_REQUIRED": "{param} is required: it cannot be left empty",
       "GENERA_RADICADO_AVISO": "Turning this off removes this category from the count reported to the SIC",
       "ENUM": {
         "NUNCA": "Never",
@@ -413,7 +408,7 @@
         "DERECHO_PETICION": "Counts in the Petition rights indicators",
         "ES_TERMINAL": "Is the final stage of the process",
         "TECNICO_PROPIO": "In-house technician (not outsourced)",
-        "ORIGEN_RUTA": "Route origin",
+        "ORIGEN_RUTA": "Route start",
         "MUNICIPIO_ID": "City (DANE catalog)",
         "GENERA_RADICADO": "Generates a filing number and counts against the SIC",
         "DETIENE_RELOJ": "Pauses the legal clock",
@@ -436,7 +431,7 @@
         "FORMATOS": "Formats",
         "CORREOS": "Emails"
       },
-      "SUBTITLE": "The module vocabulary is managed here. No value is hard-coded.",
+      "SUBTITLE": "Manage the module's rules and values.",
       "ACTIVE": "Active",
       "INACTIVE": "Inactive",
       "GROUPS": {
@@ -456,9 +451,179 @@
         "PROCESOS_GARANTIA": "Milestones within the same business-day budget; they do not reset the clock.",
         "MOTIVOS_DEVOLUCION": "The underlying reason for the return (detail and process are reused from warranty).",
         "COBERTURAS_CIUDAD": "With an in-house technician the warranty starts with a visit; otherwise, with pickup.",
-        "PARAMETROS": "Operational times and thresholds of the module.",
+        "PARAMETROS": "Set the deadlines, the messages and the autonomy of the agents.",
         "FORMATOS": ".docx templates for the warranty formats.",
         "CORREOS": "Emails the client gets when their PQR is finished or a warranty process changes."
+      },
+      "ACTIVE_M": "Active",
+      "INACTIVE_M": "Inactive",
+      "EDIT": "Edit",
+      "SECTION": "Section",
+      "TABLE": {
+        "SEARCH": "Search by name or code",
+        "STATUS_ALL": "Status · All",
+        "STATUS_ACTIVE": "Active",
+        "STATUS_INACTIVE": "Inactive",
+        "COUNT": "{visibles} of {total} records",
+        "NO_RESULTS": "No results. Try another search.",
+        "NO_RECORDS": "There are no records yet.",
+        "YES": "Yes",
+        "NO": "No",
+        "DAYS": "{n} day | {n} days",
+        "WITH_FILING": "With filing number",
+        "WITHOUT_FILING": "Without filing number"
+      },
+      "COLUMNS": {
+        "CODIGO": "Code",
+        "ESTADO": "Status",
+        "ACCIONES": "Actions",
+        "GENERA_RADICADO": "SIC report",
+        "PLAZO_DIAS_HABILES": "Business-day deadline",
+        "DERECHO_PETICION": "Petition right",
+        "CATEGORIA_ID": "Category",
+        "ABRE_GARANTIA": "Opens warranty",
+        "CIERRA_PQR": "Closes PQR",
+        "APROBACION_HUMANA": "Human approval",
+        "REQUIERE_ADMIN": "Requires admin",
+        "DETIENE_RELOJ": "Pauses the clock",
+        "VISIBLE_CLIENTE": "Visible to the client",
+        "REGLA": "Rule",
+        "PARAMETRO_DIAS": "Threshold in days",
+        "ES_TERMINAL": "Ends warranty",
+        "TECNICO_PROPIO": "In-house technician",
+        "ORIGEN_RUTA": "Route start"
+      },
+      "RECORD": {
+        "CATEGORIAS": {
+          "NAME": "Category",
+          "NEW": "New category",
+          "EDIT": "Edit category"
+        },
+        "TIPOS": {
+          "NAME": "Type",
+          "NEW": "New type",
+          "EDIT": "Edit type"
+        },
+        "MOTIVOS_PQR": {
+          "NAME": "Motive",
+          "NEW": "New PQR motive",
+          "EDIT": "Edit PQR motive"
+        },
+        "RESULTADOS": {
+          "NAME": "Result",
+          "NEW": "New result",
+          "EDIT": "Edit result"
+        },
+        "ETAPAS_PQR": {
+          "NAME": "Stage",
+          "NEW": "New stage",
+          "EDIT": "Edit stage"
+        },
+        "DETALLES_TIPIFICADOS": {
+          "NAME": "Detail",
+          "NEW": "New typified detail",
+          "EDIT": "Edit typified detail"
+        },
+        "MOTIVOS_GARANTIA": {
+          "NAME": "Motive",
+          "NEW": "New warranty motive",
+          "EDIT": "Edit warranty motive"
+        },
+        "PROCESOS_GARANTIA": {
+          "NAME": "Process",
+          "NEW": "New warranty process",
+          "EDIT": "Edit warranty process"
+        },
+        "MOTIVOS_DEVOLUCION": {
+          "NAME": "Motive",
+          "NEW": "New return motive",
+          "EDIT": "Edit return motive"
+        },
+        "COBERTURAS_CIUDAD": {
+          "NAME": "City",
+          "NEW": "New coverage",
+          "EDIT": "Edit coverage"
+        }
+      },
+      "FORM": {
+        "REQUIRED_HINT": "Fields marked with * are required.",
+        "NAME": "Name *",
+        "CITY": "City *",
+        "CODE": "Code *",
+        "CODE_HINT": "Use lowercase letters, numbers and underscores.",
+        "CODE_LOCKED": "The code is kept to preserve references.",
+        "NUMBER_HINT": "Enter a whole number greater than zero.",
+        "OPTIONAL": "Optional",
+        "SELECT_CATEGORY": "Select a category",
+        "NO_PROCESS": "No process defined",
+        "CANCEL": "Cancel",
+        "CREATE": "Create",
+        "SAVE_CHANGES": "Save changes"
+      },
+      "PARAMS": {
+        "SEARCH": "Search parameter",
+        "COLUMNS": {
+          "NAME": "Parameter",
+          "PURPOSE": "What is it for?",
+          "VALUE": "Value"
+        },
+        "GROUPS": {
+          "OPERACION": {
+            "TITLE": "Operations and warranties",
+            "DESC": "Product coverage and case management."
+          },
+          "AUTONOMIA": {
+            "TITLE": "Autonomy and automation",
+            "DESC": "What the agent can do and when it needs review."
+          },
+          "COMUNICACION": {
+            "TITLE": "Customer communication",
+            "DESC": "Email delivery, sender and contact channels."
+          },
+          "PLAZOS": {
+            "TITLE": "Service deadlines",
+            "DESC": "Response times and team goals."
+          },
+          "ALERTAS": {
+            "TITLE": "Due date alerts",
+            "DESC": "Colors based on the business days left to respond."
+          },
+          "MENSAJES": {
+            "TITLE": "Messages and privacy",
+            "DESC": "Texts available for each moment of the service."
+          },
+          "COMPRAS": {
+            "TITLE": "Purchases and products",
+            "DESC": "Information lookups in the ERP."
+          },
+          "OTROS": {
+            "TITLE": "Other parameters",
+            "DESC": "Additional parameters of this account."
+          }
+        },
+        "UNITS": {
+          "DIAS_HABILES": "business day | business days",
+          "DIAS": "day | days",
+          "MESES": "month | months",
+          "PORCENTAJE": "%",
+          "VISITAS": "visit | visits",
+          "MINUTOS": "minute | minutes",
+          "HORAS": "hour | hours"
+        },
+        "AUTONOMY": {
+          "PROPONE": "Proposes",
+          "EJECUTA": "Executes"
+        },
+        "UNSAVED": "{n} unsaved",
+        "UNSAVED_HINT": "Unsaved",
+        "NO_CHANGES": "No changes",
+        "PARTIAL": "{n} were not saved. Check the marked parameters.",
+        "LEAVE_CONFIRM": "You have unsaved parameters. Leave and discard the changes?",
+        "INVALID": {
+          "VACIO": "It cannot be left empty.",
+          "ENTERO": "Enter a whole number from 0.",
+          "PORCENTAJE": "Enter a whole number from 0 to 100."
+        }
       }
     },
     "CORREOS": {

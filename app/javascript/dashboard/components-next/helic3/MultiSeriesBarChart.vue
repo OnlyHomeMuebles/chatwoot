@@ -33,8 +33,8 @@ const emit = defineEmits(['selectCategory']);
 
 const { locale } = useI18n();
 
-// Series en el orden del tema Nogal (docs/helic3/tema-nogal.md): teal Only Home,
-// verde, nogal, ocre, ladrillo y gris cálido. Sin violet: en Nogal es el mismo
+// Series en el orden del tema Nogal (docs/helic3/tema-nogal.md): azul Only Home,
+// verde, nogal, ámbar, rojo y gris cálido. Sin violet: en Nogal es el mismo
 // marrón que iris y dos series saldrían iguales.
 const PALETA = [
   'fill-n-blue-9',

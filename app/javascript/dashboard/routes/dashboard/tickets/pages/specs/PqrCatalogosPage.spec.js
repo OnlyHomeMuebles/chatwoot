@@ -4,10 +4,13 @@ import {
   shallowMount,
 } from '@vue/test-utils';
 import { ref } from 'vue';
+import { useAlert } from 'dashboard/composables';
 import PqrCatalogosPage from '../PqrCatalogosPage.vue';
-import ComboBox from 'dashboard/components-next/combobox/ComboBox.vue';
 import FormatosPanel from '../../components/helic3/formatos/FormatosPanel.vue';
 import CorreosPanel from '../../components/helic3/correos/CorreosPanel.vue';
+import TablaCatalogo from '../../components/helic3/catalogos/TablaCatalogo.vue';
+import ModalCatalogo from '../../components/helic3/catalogos/ModalCatalogo.vue';
+import ParametrosPanel from '../../components/helic3/parametros/ParametrosPanel.vue';
 
 const catalogos = {
   categorias: [{ id: 1 }, { id: 2 }],
@@ -26,6 +29,7 @@ const catalogos = {
   ],
 };
 const dispatch = vi.fn().mockResolvedValue();
+let rol = 'administrator';
 
 vi.mock('dashboard/composables/store', () => ({
   useStore: () => ({ dispatch }),
@@ -36,7 +40,7 @@ vi.mock('dashboard/composables/store', () => ({
     if (getter === 'helic3Formatos/getFormatos') return ref([{ id: 1 }]);
     if (getter === 'helic3Correos/getPlantillas')
       return ref([{ id: 1 }, { id: 2 }]);
-    if (getter === 'getCurrentRole') return ref('administrator');
+    if (getter === 'getCurrentRole') return ref(rol);
     return ref({ isFetching: false, isSaving: false }); // getUIFlags
   },
 }));
@@ -44,19 +48,6 @@ vi.mock('dashboard/composables/store', () => ({
 vi.mock('dashboard/composables', () => ({ useAlert: vi.fn() }));
 
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: key => key }) }));
-
-// CIU-05: el selector de ciudad del catálogo DANE sale de este endpoint (igual que CIU-04).
-const municipiosApi = vi.fn(() =>
-  Promise.resolve({
-    data: {
-      departamentos: [{ id: 1, nombre: 'Valle del Cauca' }],
-      municipios: [{ id: 76, nombre: 'Cali', departamento_id: 1 }],
-    },
-  })
-);
-vi.mock('dashboard/api/tickets', () => ({
-  default: { municipios: (...args) => municipiosApi(...args) },
-}));
 
 enableAutoUnmount(afterEach);
 
@@ -70,10 +61,6 @@ const entrada = (wrapper, tab) =>
     .findAll('aside button:not([aria-expanded])')
     .find(b => b.text().startsWith(`TICKETS.ADMIN.TABS.${tab}`));
 const tituloPanel = wrapper => wrapper.find('h2').text();
-// insignia de conteo de la cabecera del panel (el bloque del titulo no lleva spans)
-const insigniaPanel = wrapper =>
-  wrapper.find('h2').element.closest('.border-b').querySelector('span');
-
 describe('PqrCatalogosPage.vue — menú lateral agrupado (ADM-03)', () => {
   beforeEach(() => {
     dispatch.mockReset();
@@ -102,15 +89,24 @@ describe('PqrCatalogosPage.vue — menú lateral agrupado (ADM-03)', () => {
     );
   });
 
-  it('cada entrada muestra su conteo', () => {
+  // ADM-05: los conteos salen del menú y pasan al título del panel.
+  it('el conteo va en el título del panel y no en el menú', async () => {
     const wrapper = montar();
-    const conteo = tab => entrada(wrapper, tab).findAll('span')[1].text();
-    expect(conteo('CATEGORIAS')).toBe('2');
-    expect(conteo('TIPOS')).toBe('3');
-    expect(conteo('MOTIVOS_DEVOLUCION')).toBe('0');
-    expect(conteo('PARAMETROS')).toBe('1');
-    expect(conteo('FORMATOS')).toBe('1');
-    expect(conteo('CORREOS')).toBe('2');
+    expect(entrada(wrapper, 'CATEGORIAS').text()).toBe(
+      'TICKETS.ADMIN.TABS.CATEGORIAS'
+    );
+    const tituloDe = async tab => {
+      await entrada(wrapper, tab).trigger('click');
+      return tituloPanel(wrapper);
+    };
+    expect(await tituloDe('TIPOS')).toBe('TICKETS.ADMIN.TABS.TIPOS · 3');
+    expect(await tituloDe('MOTIVOS_DEVOLUCION')).toBe(
+      'TICKETS.ADMIN.TABS.MOTIVOS_DEVOLUCION · 0'
+    );
+    expect(await tituloDe('PARAMETROS')).toBe(
+      'TICKETS.ADMIN.TABS.PARAMETROS · 1'
+    );
+    expect(await tituloDe('CORREOS')).toBe('TICKETS.ADMIN.TABS.CORREOS · 2');
   });
 
   it('el título del grupo lo pliega y lo despliega', async () => {
@@ -130,10 +126,9 @@ describe('PqrCatalogosPage.vue — menú lateral agrupado (ADM-03)', () => {
 
   it('plegar el grupo de la sección elegida no cambia el panel', async () => {
     const wrapper = montar();
-    expect(tituloPanel(wrapper)).toBe('TICKETS.ADMIN.TABS.CATEGORIAS');
-    expect(insigniaPanel(wrapper).textContent.trim()).toBe('2');
+    expect(tituloPanel(wrapper)).toBe('TICKETS.ADMIN.TABS.CATEGORIAS · 2');
     await cabeceraDe(grupos(wrapper)[0]).trigger('click');
-    expect(tituloPanel(wrapper)).toBe('TICKETS.ADMIN.TABS.CATEGORIAS');
+    expect(tituloPanel(wrapper)).toBe('TICKETS.ADMIN.TABS.CATEGORIAS · 2');
   });
 
   it('solo la entrada elegida lleva aria-current="page"', async () => {
@@ -151,19 +146,121 @@ describe('PqrCatalogosPage.vue — menú lateral agrupado (ADM-03)', () => {
     await entrada(wrapper, 'CORREOS').trigger('click');
     expect(wrapper.findComponent(CorreosPanel).exists()).toBe(true);
   });
+});
 
-  // CIU-05: la cobertura se liga a una ciudad del catálogo DANE, elegida de ese
-  // catálogo (ComboBox con búsqueda), no escrita a mano; se guarda su municipio_id.
-  it('coberturas: el municipio se elige del catálogo DANE (CIU-05)', async () => {
+describe('PqrCatalogosPage.vue — tabla y modal (ADM-05)', () => {
+  const tabla = wrapper => wrapper.findComponent(TablaCatalogo);
+  const montarCargado = async () => {
     const wrapper = montar();
     await flushPromises();
-    await entrada(wrapper, 'COBERTURAS_CIUDAD').trigger('click');
+    return wrapper;
+  };
+  const registro = { id: 1, activo: true, genera_radicado: true };
+  const escrituras = () =>
+    dispatch.mock.calls.filter(([accion]) => !accion.includes('fetch'));
 
-    const combo = wrapper.findComponent(ComboBox);
-    expect(combo.exists()).toBe(true);
-    expect(combo.props('options')).toContainEqual({
-      value: 76,
-      label: 'Cali (Valle del Cauca)',
+  beforeEach(() => {
+    rol = 'administrator';
+    dispatch.mockReset();
+    dispatch.mockResolvedValue();
+  });
+
+  it('la tabla no desaparece mientras se recarga el catálogo', async () => {
+    const wrapper = montar();
+    expect(tabla(wrapper).exists()).toBe(false); // primera carga
+    await flushPromises();
+    expect(tabla(wrapper).exists()).toBe(true);
+
+    dispatch.mockReturnValue(new Promise(() => {}));
+    tabla(wrapper).vm.$emit('alternarSic', registro);
+    await flushPromises();
+    expect(tabla(wrapper).exists()).toBe(true);
+  });
+
+  it('apagar Reporte SIC guarda al momento solo ese campo', async () => {
+    const wrapper = await montarCargado();
+    tabla(wrapper).vm.$emit('alternarSic', registro);
+    expect(escrituras()).toEqual([
+      [
+        'pqrCatalogos/updateCatalogo',
+        { tipo: 'categorias', id: 1, data: { genera_radicado: false } },
+      ],
+    ]);
+  });
+
+  it('desactivar y activar cambian el estado', async () => {
+    const wrapper = await montarCargado();
+    tabla(wrapper).vm.$emit('alternarActivo', registro);
+    tabla(wrapper).vm.$emit('alternarActivo', { id: 2, activo: false });
+    expect(escrituras().map(([, carga]) => [carga.id, carga.data])).toEqual([
+      [1, { activo: false }],
+      [2, { activo: true }],
+    ]);
+  });
+
+  it('borrar espera la confirmación y muestra la causa si está en uso', async () => {
+    const open = vi.fn();
+    const Dialog = {
+      name: 'Dialog',
+      props: ['type'],
+      methods: { open, close: vi.fn() },
+      template: '<div />',
+    };
+    const wrapper = shallowMount(PqrCatalogosPage, {
+      global: { stubs: { Dialog } },
+    });
+    await flushPromises();
+    tabla(wrapper).vm.$emit('borrar', registro);
+    expect(open).toHaveBeenCalled();
+    expect(escrituras()).toEqual([]);
+
+    dispatch.mockRejectedValue({
+      response: { status: 422, data: { error: 'Está en uso' } },
+    });
+    wrapper
+      .findAllComponents(Dialog)
+      .find(d => d.props('type') === 'alert')
+      .vm.$emit('confirm');
+    await flushPromises();
+    expect(escrituras()).toEqual([
+      ['pqrCatalogos/deleteCatalogo', { tipo: 'categorias', id: 1 }],
+    ]);
+    expect(useAlert).toHaveBeenLastCalledWith('Está en uso');
+  });
+
+  it('un agente recibe la tabla en solo lectura', async () => {
+    rol = 'agent';
+    const wrapper = await montarCargado();
+    expect(tabla(wrapper).props('editable')).toBe(false);
+  });
+
+  it('Formatos y Parámetros no montan el modal de catálogos', async () => {
+    const wrapper = await montarCargado();
+    expect(wrapper.findComponent(ModalCatalogo).exists()).toBe(true);
+    await entrada(wrapper, 'FORMATOS').trigger('click');
+    expect(wrapper.findComponent(ModalCatalogo).exists()).toBe(false);
+  });
+});
+
+describe('PqrCatalogosPage.vue — parámetros sin guardar (ADM-06)', () => {
+  it('se conservan al cambiar de sección y la entrada muestra un punto', async () => {
+    rol = 'administrator';
+    dispatch.mockResolvedValue();
+    const wrapper = montar();
+    await flushPromises();
+    const punto = () => entrada(wrapper, 'PARAMETROS').find('[role="img"]');
+    await entrada(wrapper, 'PARAMETROS').trigger('click');
+    expect(punto().exists()).toBe(false);
+
+    wrapper
+      .findComponent(ParametrosPanel)
+      .vm.$emit('editar', { id: 1, valor: '8' }, '9');
+    await entrada(wrapper, 'TIPOS').trigger('click');
+    expect(punto().exists()).toBe(true);
+
+    await entrada(wrapper, 'PARAMETROS').trigger('click');
+    expect(wrapper.findComponent(ParametrosPanel).props('ediciones')).toEqual({
+      1: '9',
     });
   });
 });

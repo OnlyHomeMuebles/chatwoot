@@ -881,7 +881,7 @@ const formatFechaHora = valor =>
 <template>
   <div class="flex flex-col w-full h-full overflow-y-auto bg-n-background">
     <header
-      class="flex items-center gap-3 px-6 py-4 border-b border-n-weak shrink-0"
+      class="flex items-center gap-3 px-6 py-4 border-b border-n-weak bg-n-slate-3 shrink-0"
     >
       <router-link :to="volverUrl">
         <Button
@@ -892,7 +892,7 @@ const formatFechaHora = valor =>
           size="sm"
         />
       </router-link>
-      <h1 class="text-lg font-medium text-n-slate-12">
+      <h1 class="font-serif text-2xl font-medium text-n-slate-12">
         {{ t('TICKETS.DETAIL.TITLE') }}
       </h1>
     </header>

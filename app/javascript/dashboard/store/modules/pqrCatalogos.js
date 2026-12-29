@@ -74,11 +74,22 @@ export const actions = {
     }
   },
 
-  updateParametro: async ({ commit, dispatch }, { id, data }) => {
+  // ADM-06: guarda varios y recarga una sola vez, al final. Si alguno falla, los
+  // demas quedan guardados; devuelve los rechazados con su error.
+  updateParametros: async ({ commit, dispatch }, cambios) => {
     commit(types.SET_PQR_ADMIN_UI_FLAG, { isSaving: true });
     try {
-      await PqrCatalogosAPI.updateParametro(id, data);
+      const resultados = await Promise.allSettled(
+        cambios.map(({ id, valor }) =>
+          PqrCatalogosAPI.updateParametro(id, { valor })
+        )
+      );
       await dispatch('fetchParametros');
+      return cambios.flatMap(({ id }, i) =>
+        resultados[i].status === 'rejected'
+          ? [{ id, error: resultados[i].reason }]
+          : []
+      );
     } finally {
       commit(types.SET_PQR_ADMIN_UI_FLAG, { isSaving: false });
     }
