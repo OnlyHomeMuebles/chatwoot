@@ -210,6 +210,25 @@ const aplicarTab = key => {
   else filtros.etapa_id = '';
 };
 
+// VIS-06: solo las tarjetas cuyo filtro devuelve exactamente el mismo conjunto que la
+// tarjeta resume son clickeables (Sin responder y Abren garantía). Las demás (Dentro del
+// plazo, Vencen esta semana, Radicadas) miden un universo distinto al de su filtro y
+// quedan informativas. Reusan el estado del tabbar y del segmentado de garantía, sin duplicarlo.
+const tarjetaActiva = clave =>
+  (clave === 'unanswered' && tabActivo.value === 'unanswered') ||
+  (clave === 'con_garantia' && garantiaVinculada.value === 'con_garantia');
+// La tarjeta cuenta respetando los filtros activos (la etapa incluida), así que
+// togglea solo su filtro y conserva los demás; no reusa aplicarTab, que es del
+// tabbar y ahí sí limpia la etapa (revisión de Jhan, VIS-06).
+const alternarTarjeta = clave => {
+  if (clave === 'unanswered')
+    cambiar({ sin_responder: !filtros.sin_responder });
+  else if (clave === 'con_garantia')
+    elegirGarantiaVinculada(
+      tarjetaActiva('con_garantia') ? '' : 'con_garantia'
+    );
+};
+
 // El color del semaforo se deriva: dias_habiles_restantes contra los umbrales del
 // meta. No se duplica la regla de dias habiles; solo el mapeo trivial a color.
 const semaforoDeFila = fila => {
@@ -277,12 +296,14 @@ const metricasCards = computed(() => {
       label: t('TICKETS.INBOX.METRICS.UNANSWERED'),
       value: m.sin_responder,
       context: '',
+      clave: 'unanswered',
     },
     {
       label: t('TICKETS.INBOX.METRICS.WARRANTY'),
       value: pct(m.abren_garantia),
       unit: '%',
       context: ratio(m.abren_garantia),
+      clave: 'con_garantia',
     },
     {
       label: t('TICKETS.INBOX.METRICS.DUE_WEEK'),
@@ -464,10 +485,24 @@ const relojPill = fila => {
         v-if="metricasCards.length"
         class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5"
       >
-        <div
+        <component
+          :is="tarjeta.clave ? 'button' : 'div'"
           v-for="tarjeta in metricasCards"
           :key="tarjeta.label"
-          class="flex flex-col gap-0.5 p-3 border rounded-xl border-n-weak bg-n-solid-1"
+          :type="tarjeta.clave ? 'button' : undefined"
+          class="flex flex-col gap-0.5 p-3 text-left border border-solid rounded-xl bg-n-solid-1"
+          :class="[
+            tarjeta.clave
+              ? 'cursor-pointer transition-colors hover:border-n-slate-7'
+              : '',
+            tarjetaActiva(tarjeta.clave)
+              ? 'border-n-blue-9 ring-1 ring-n-blue-9'
+              : 'border-n-weak',
+          ]"
+          :aria-pressed="
+            tarjeta.clave ? tarjetaActiva(tarjeta.clave) : undefined
+          "
+          @click="tarjeta.clave && alternarTarjeta(tarjeta.clave)"
         >
           <span class="text-xs text-n-slate-11">{{ tarjeta.label }}</span>
           <span
@@ -485,7 +520,7 @@ const relojPill = fila => {
           <span v-if="tarjeta.context" class="text-xs text-n-slate-10">
             {{ tarjeta.context }}
           </span>
-        </div>
+        </component>
       </div>
     </header>
 

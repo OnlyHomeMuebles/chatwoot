@@ -328,3 +328,124 @@ describe('TicketsPage.vue — barra de filtros y etiquetas activas (BAN-09)', ()
     expect(etiquetasActivas(wrapper).exists()).toBe(false);
   });
 });
+
+describe('TicketsPage.vue — tarjetas del encabezado clickeables (VIS-06)', () => {
+  const fetches = () =>
+    dispatch.mock.calls.filter(([accion]) => accion === 'pqrInbox/fetch');
+  // Solo «Sin responder» y «Abren garantía» coinciden 1:1 con un filtro.
+  const metricas = {
+    radicadas: 3,
+    radicadas_mes: 3,
+    dentro_plazo: 3,
+    sin_responder: 2,
+    abren_garantia: 1,
+    vencen_semana: 0,
+  };
+  const tarjeta = (wrapper, texto) =>
+    wrapper.findAll('[aria-pressed]').find(el => el.text().includes(texto));
+
+  beforeEach(() => {
+    dispatch.mockReset();
+    dispatch.mockResolvedValue();
+    replace.mockClear();
+    route.query = {};
+    recordsRef.value = [];
+    catalogosRef.value = {};
+    metaRef.value = { count: 3, perPage: 25, metricas };
+  });
+
+  afterEach(() => {
+    metaRef.value = { count: 0, perPage: 25, metricas: null };
+  });
+
+  it('«Sin responder» filtra las sin responder y sincroniza la pestaña', async () => {
+    const wrapper = montar();
+    await nextTick();
+    const antes = fetches().length;
+
+    const card = tarjeta(wrapper, 'TICKETS.INBOX.METRICS.UNANSWERED');
+    expect(card).toBeTruthy();
+
+    await card.trigger('click');
+    await nextTick();
+
+    expect(wrapper.find('[role="tab"][aria-selected="true"]').text()).toBe(
+      'TICKETS.INBOX.TABS.UNANSWERED'
+    );
+    expect(fetches().length).toBeGreaterThan(antes);
+  });
+
+  // Revisión de Jhan (VIS-06): la tarjeta cuenta respetando los filtros activos (la
+  // etapa incluida), así que el clic debe conservarlos y solo togglear sin_responder;
+  // si borrara la etapa, mostraría un conjunto distinto al que la tarjeta resumió.
+  it('«Sin responder» con una etapa filtrada conserva la etapa y suma sin_responder', async () => {
+    catalogosRef.value = {
+      etapas_pqr: [{ id: 4, codigo: 'en_gestion', nombre: 'En gestión' }],
+    };
+    route.query = { etapa_id: '4' };
+    const wrapper = montar();
+    await nextTick();
+
+    await tarjeta(wrapper, 'TICKETS.INBOX.METRICS.UNANSWERED').trigger('click');
+    await nextTick();
+
+    expect(fetches().at(-1)[1]).toEqual({
+      page: 1,
+      etapa_id: '4',
+      sin_responder: true,
+    });
+  });
+
+  it('un segundo clic en «Sin responder» quita solo sin_responder y deja la etapa', async () => {
+    catalogosRef.value = {
+      etapas_pqr: [{ id: 4, codigo: 'en_gestion', nombre: 'En gestión' }],
+    };
+    route.query = { etapa_id: '4', sin_responder: 'true' };
+    const wrapper = montar();
+    await nextTick();
+
+    await tarjeta(wrapper, 'TICKETS.INBOX.METRICS.UNANSWERED').trigger('click');
+    await nextTick();
+
+    expect(fetches().at(-1)[1]).toEqual({ page: 1, etapa_id: '4' });
+  });
+
+  it('«Abren garantía» filtra las que tienen garantía vinculada', async () => {
+    const wrapper = montar();
+    await nextTick();
+
+    const card = tarjeta(wrapper, 'TICKETS.INBOX.METRICS.WARRANTY');
+    expect(card).toBeTruthy();
+
+    await card.trigger('click');
+    await nextTick();
+
+    expect(fetches().at(-1)[1]).toEqual({
+      page: 1,
+      garantia_estado: 'con_garantia',
+    });
+  });
+
+  it('volver a hacer clic en la tarjeta activa quita el filtro (toggle)', async () => {
+    route.query = { garantia_estado: 'con_garantia' };
+    const wrapper = montar();
+    await nextTick();
+
+    const card = tarjeta(wrapper, 'TICKETS.INBOX.METRICS.WARRANTY');
+    expect(card.attributes('aria-pressed')).toBe('true');
+
+    await card.trigger('click');
+    await nextTick();
+
+    expect(fetches().at(-1)[1]).toEqual({ page: 1 });
+  });
+
+  it('las tarjetas que divergen del filtro no son clickeables', async () => {
+    const wrapper = montar();
+    await nextTick();
+
+    ['FILED', 'ON_TIME', 'DUE_WEEK'].forEach(clave => {
+      expect(tarjeta(wrapper, `TICKETS.INBOX.METRICS.${clave}`)).toBeFalsy();
+    });
+  });
+});
