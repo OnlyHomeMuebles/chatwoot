@@ -154,7 +154,13 @@ const abrirModalGarantia = async fila => {
   try {
     await store.dispatch('pqrInbox/fetchOne', fila.id);
     const exp = expedienteActual.value;
-    const d = exp?.datos || {};
+    // Sin ficha no se puede precargar ni resolver: abrir el modal con un
+    // expediente vacío haría que al confirmar reviente en ticket.value.id.
+    if (!exp) {
+      useAlert(t('TICKETS.DECISIONS.ERROR'));
+      return;
+    }
+    const d = exp.datos || {};
     garantiaDialogRef.value?.open(exp, fila.propuesta.id, {
       productos: d.productos || [],
       producto_nombre: d.producto_nombre?.valor || '',

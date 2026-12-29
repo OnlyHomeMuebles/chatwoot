@@ -144,4 +144,23 @@ describe('PqrDecisionesPage.vue — aprobar una propuesta (RES-01)', () => {
     expect(garantiaOpen).not.toHaveBeenCalled();
     expect(dialogOpen).toHaveBeenCalled();
   });
+
+  it('si la ficha no llega tras fetchOne, avisa y no abre el modal con un expediente vacío', async () => {
+    decisionesRef.value = [
+      {
+        id: 7,
+        numero_radicado: '#3',
+        propuesta: { id: 20, nombre: 'Procede garantía' },
+      },
+    ];
+    catalogosRef.value = { resultados };
+    expedienteRef.value = null; // fetchOne resuelve pero getCurrent queda vacío
+
+    const wrapper = montar();
+    await botonAprobar(wrapper).vm.$emit('click');
+    await flushPromises();
+
+    expect(garantiaOpen).not.toHaveBeenCalled();
+    expect(alert).toHaveBeenCalledWith('TICKETS.DECISIONS.ERROR');
+  });
 });
