@@ -16,11 +16,16 @@ RSpec.describe NormalizaCodigosHelic3Catalogos do
   end
 
   # Escribe un codigo "sucio" saltandose el modelo (y su normalizes), como un
-  # import externo.
+  # import externo. El dato entro en prod ANTES del CHECK codigo_slug (migracion
+  # 20261016120000, posterior a esta); en test el esquema ya trae ese constraint,
+  # asi que lo soltamos para reproducir el estado historico. La transaccion del
+  # example lo restaura en el rollback, sin afectar a otros tests.
   def ensuciar(fila, codigo)
     conexion = ActiveRecord::Base.connection
+    tabla = fila.class.table_name
+    conexion.execute("ALTER TABLE #{tabla} DROP CONSTRAINT IF EXISTS #{tabla}_codigo_slug")
     conexion.execute(
-      "UPDATE #{fila.class.table_name} SET codigo = #{conexion.quote(codigo)} WHERE id = #{fila.id}"
+      "UPDATE #{tabla} SET codigo = #{conexion.quote(codigo)} WHERE id = #{fila.id}"
     )
   end
 
