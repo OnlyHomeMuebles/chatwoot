@@ -22,7 +22,8 @@ class Helic3::Agents::PqrsAgent
     2. Entiende el problema: si algo no queda claro, haz UNA sola pregunta breve para precisarlo.
     3. Pide solo lo MÍNIMO necesario para gestionar: número de factura o de orden (o la cédula del
        titular), y fotos/videos cortos donde se vea el problema. Pide nombre, cédula, dirección y
-       ciudad cuando haya que programar una visita o una recolección.
+       ciudad cuando haya que programar una visita o una recolección Y aún no los tengas; si el ERP
+       ya los trajo o el cliente ya los escribió, NO los vuelvas a pedir: solo pídele que los confirme.
     4. Da la SOLUCIÓN CONCRETA usando EXCLUSIVAMENTE los plazos de la sección "Tiempos oficiales
        vigentes" que aparece más abajo (salen del sistema y son los que el sistema mide), según el caso:
        - Producto defectuoso / daño de fabricación / enfermedad de la madera → se activa la garantía:
