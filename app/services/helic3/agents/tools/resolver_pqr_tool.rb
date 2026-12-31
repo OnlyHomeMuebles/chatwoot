@@ -47,6 +47,11 @@ class Helic3::Agents::Tools::ResolverPqrTool < Helic3::Agents::Tools::BaseTool
     ticket = account.tickets.find_by(display_id: ticket_display_id)
     return "No existe el expediente ##{ticket_display_id} en esta cuenta." if ticket.nil?
 
+    # Candado (#223): si el caso ya fue decidido (una persona lo respondió o ya hay
+    # garantía), el servicio Resolver no haría nada; la tool corta aquí para no dejar
+    # una nota de propuesta falsa ni anunciarle un desenlace «en revisión» al cliente.
+    return caso_ya_decidido if Helic3::Casos::Resolver.decidido?(ticket)
+
     resultado = Helic3::Catalogo::Resultado.activos.find_by(account: account, codigo: resultado_codigo)
     return resultados_invalidos(account) if resultado.nil?
 
@@ -145,13 +150,14 @@ class Helic3::Agents::Tools::ResolverPqrTool < Helic3::Agents::Tools::BaseTool
     codigo.present? && registro.nil?
   end
 
-  # el operador ve que decidio el agente sin abrir otra pantalla
+  # el operador ve que decidio el agente sin abrir otra pantalla. Si el resultado exige
+  # aprobacion humana aun no se aplico: la nota lo llama "Propuesta", no "Resolución".
   def dejar_nota_privada(tool_context, ticket, resultado)
     display_id = tool_context.state[:conversation_id]
     return if display_id.blank?
 
-    nota = "Resolucion del agente — expediente #{ticket.numero_radicado || ticket.ticket_number}: " \
-           "resultado #{resultado.nombre}."
+    encabezado = resultado.aprobacion_humana? ? 'Propuesta del agente' : 'Resolución del agente'
+    nota = "#{encabezado} — expediente #{ticket.ticket_number}: resultado #{resultado.nombre}."
     with_api_error_handling do
       client(tool_context).create_message(display_id, content: nota, message_type: 'activity')
     end
@@ -174,6 +180,13 @@ class Helic3::Agents::Tools::ResolverPqrTool < Helic3::Agents::Tools::BaseTool
       'Expediente resuelto internamente; queda pendiente de confirmacion del operador. Confirmale al ' \
         'cliente que su caso quedo gestionado, SIN entregarle numeros de radicado.'
     end
+  end
+
+  # el caso ya fue decidido por una persona (respondido o con garantía): el agente no
+  # vuelve a proponer ni se le anuncia un desenlace al cliente (ni negativa ni aprobación).
+  def caso_ya_decidido
+    'El equipo ya tomó una decisión sobre este expediente. No propongas ni anuncies un ' \
+      'resultado: confírmale al cliente que su caso está en gestión.'
   end
 
   # ante la duda, modo conservador: sin parametro o valor desconocido = "propone".

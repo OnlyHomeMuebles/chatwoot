@@ -100,7 +100,7 @@ RSpec.describe Helic3::Catalogo::SeederService do
     service.sembrar!
 
     con_aprobacion = Helic3::Catalogo::Resultado.where(account: account, aprobacion_humana: true).pluck(:codigo)
-    expect(con_aprobacion).to match_array(%w[no_procede_garantia retracto_aprobado])
+    expect(con_aprobacion).to match_array(%w[procede_garantia no_procede_garantia retracto_aprobado])
 
     trasladada = Helic3::Catalogo::Resultado.find_by!(account: account, codigo: 'trasladada_otra_area')
     expect(trasladada.cierra_pqr).to be(false)

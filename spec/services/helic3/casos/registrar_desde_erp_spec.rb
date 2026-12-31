@@ -4,8 +4,8 @@ require 'rails_helper'
 
 # ERP-16 (C6), de punta a punta con el ERP simulado: el cliente manda la foto de su factura (el
 # lector de imagenes deja la cedula y el numero como texto), el agente consulta el ERP con ellos,
-# radica, guarda los datos y resuelve. El expediente debe quedar igual que uno del formulario
-# manual: mismos campos y fuentes, y la garantia con los productos elegidos de la factura.
+# radica, guarda los datos y PROPONE la garantia (el candado RES-01 la deja en revision humana,
+# no la abre). El expediente debe quedar igual que uno del formulario manual: mismos campos y fuentes.
 RSpec.describe Helic3::Casos::RegistrarDesdeErp do
   let(:account) { create(:account) }
   let(:conversation) { create(:conversation, account: account) }
@@ -55,8 +55,13 @@ RSpec.describe Helic3::Casos::RegistrarDesdeErp do
                                      'cliente_email' => 'erp', 'factura_numero' => 'erp', 'factura_fecha' => 'erp',
                                      'direccion' => 'confirmado')
     expect(ficha.productos).to eq([{ 'nombre' => 'Puerta Milano', 'referencia' => 'MIL-200', 'fuente' => 'erp' }])
-    expect(ticket.garantia.items.map { |i| [i.producto_nombre, i.producto_referencia] })
-      .to eq([['Puerta Milano', 'MIL-200']])
+  end
+
+  # RES-01: por el candado, el agente PROPONE procede_garantia; no abre la garantia (la aprueba
+  # una persona desde Decisiones). Los productos de la factura quedan en la ficha, no en items.
+  def expect_propuso_garantia(ticket)
+    expect(ticket.garantia).to be_nil
+    expect(ticket.pqrs_metadata['resultado_propuesto_id']).to be_present
   end
 
   it 'radicando con la herramienta del agente' do
@@ -65,7 +70,9 @@ RSpec.describe Helic3::Casos::RegistrarDesdeErp do
                     resumen: 'Puerta rayada', descripcion: 'La puerta llego rayada', numero_orden: 'FV-1001'
     )
 
-    expect_igual_al_formulario(consultar_guardar_y_resolver(account.tickets.sole))
+    ticket = consultar_guardar_y_resolver(account.tickets.sole)
+    expect_igual_al_formulario(ticket)
+    expect_propuso_garantia(ticket)
   end
 
   it 'radicando con la compuerta automatica (RadicacionAutomatica)' do
@@ -79,7 +86,9 @@ RSpec.describe Helic3::Casos::RegistrarDesdeErp do
     )
     Helic3::Casos::RadicacionAutomatica.new(account: account, conversation: conversation, extractor: extractor).call
 
-    expect_igual_al_formulario(consultar_guardar_y_resolver(account.tickets.sole))
+    ticket = consultar_guardar_y_resolver(account.tickets.sole)
+    expect_igual_al_formulario(ticket)
+    expect_propuso_garantia(ticket)
   end
 
   # El mismo expediente que deja el formulario manual con la misma cedula (fuente humano en

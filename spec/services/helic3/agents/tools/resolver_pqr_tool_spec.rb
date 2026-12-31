@@ -80,6 +80,43 @@ RSpec.describe Helic3::Agents::Tools::ResolverPqrTool do
     end
   end
 
+  # RES-01 (seguridad): con el candado, procede_garantia tambien exige persona. El
+  # agente lo PROPONE; aunque pase ciudad y producto, no abre la garantia ni cierra
+  # la PQR. Blinda el camino tool -> Resolver contra una regresion que lo saltee.
+  describe 'procede_garantia con aprobacion humana (RES-01)' do
+    before do
+      Helic3::Catalogo::Resultado.create!(account: account, nombre: 'Procede garantía',
+                                          codigo: 'procede_garantia', cierra_pqr: true,
+                                          abre_garantia: true, aprobacion_humana: true)
+      Helic3::Catalogo::CoberturaCiudad.create!(account: account, nombre: 'Manizales', codigo: 'manizales',
+                                                tecnico_propio: true, origen_ruta: 'visita_tecnica')
+    end
+
+    it 'no abre la garantia ni cierra la PQR: la propone para revision humana' do
+      salida = tool.perform(tool_context, ticket_display_id: ticket.display_id.to_s,
+                                          resultado_codigo: 'procede_garantia',
+                                          ciudad_codigo: 'manizales', producto_nombre: 'Sofá Modular')
+
+      expect(ticket.reload.garantia).to be_nil
+      expect(ticket.resultado_id).to be_nil
+      expect(ticket).not_to be_reloj_detenido
+      expect(salida).to include('revision')
+    end
+
+    # Menores (review de Jhan): como aun no se aplica, la nota del operador dice "Propuesta"
+    # (no "Resolución") y lleva el código del ticket para identificar el caso.
+    it 'deja la nota como Propuesta del agente con el código del ticket, no como Resolución' do
+      expect(chatwoot).to receive(:create_message)
+        .with(conversation.display_id,
+              content: a_string_matching(/Propuesta del agente.*#{Regexp.escape(ticket.ticket_number)}/),
+              message_type: 'activity')
+
+      tool.perform(tool_context, ticket_display_id: ticket.display_id.to_s,
+                                 resultado_codigo: 'procede_garantia',
+                                 ciudad_codigo: 'manizales', producto_nombre: 'Sofá Modular')
+    end
+  end
+
   describe 'resultado que abre garantia' do
     let(:visita) do
       Helic3::Catalogo::ProcesoGarantia.find_by(account: account, codigo: 'visita_tecnica')
@@ -108,6 +145,18 @@ RSpec.describe Helic3::Agents::Tools::ResolverPqrTool do
       expect(garantia).to be_present
       expect(garantia.items.first.producto_nombre).to eq('Sofá Modular')
       expect(garantia.items.first.proceso).to eq(visita)
+    end
+
+    # #3 (review de Jhan): con la marca aprobacion_humana APAGADA la tool abre la garantia y
+    # le dice al agente que responda el DESENLACE, no que lo mande a revision. Es el contraste
+    # con el candado (aprobacion_humana: true), que si deja la salida "en revision".
+    it 'con la marca de aprobacion humana apagada, la salida responde el desenlace y NO manda a revision' do
+      salida = tool.perform(tool_context, ticket_display_id: ticket.display_id.to_s,
+                                          resultado_codigo: 'procede_garantia',
+                                          ciudad_codigo: 'manizales', producto_nombre: 'Sofá Modular')
+
+      expect(ticket.reload.garantia).to be_present
+      expect(salida).not_to include('revision')
     end
 
     # ERP-16 (C3): con productos de la factura en la ficha, la garantia abre un item por cada uno
@@ -196,6 +245,55 @@ RSpec.describe Helic3::Agents::Tools::ResolverPqrTool do
       end.not_to change(Helic3::Garantia, :count)
 
       expect(salida).to include('chapilla_levantada')
+    end
+  end
+
+  # Candado (#223): el servicio Resolver ya no re-resuelve una PQR decidida, pero la tool
+  # no se enteraba: seguía dejando la nota «Propuesta del agente» y respondiendo «en revisión»
+  # aunque la garantía ya estuviera abierta (o negada). La tool corta antes y avisa que el
+  # equipo ya decidió, sin anunciar un desenlace al cliente.
+  describe 'candado (#223): el caso ya fue decidido por una persona' do
+    before do
+      Helic3::Catalogo::Resultado.create!(account: account, nombre: 'Procede garantía',
+                                          codigo: 'procede_garantia', cierra_pqr: true,
+                                          abre_garantia: true, aprobacion_humana: true)
+      Helic3::Catalogo::CoberturaCiudad.create!(account: account, nombre: 'Manizales', codigo: 'manizales',
+                                                tecnico_propio: true, origen_ruta: 'visita_tecnica')
+    end
+
+    def proponer_garantia
+      tool.perform(tool_context, ticket_display_id: ticket.display_id.to_s,
+                                 resultado_codigo: 'procede_garantia',
+                                 ciudad_codigo: 'manizales', producto_nombre: 'Sofá Modular')
+    end
+
+    it 'si una persona ya respondió la PQR, no deja nota de propuesta ni dice que está en revisión' do
+      ticket.responder! # una persona ya cerró el caso (p. ej. «No procede»)
+      expect(chatwoot).not_to receive(:create_message)
+
+      salida = proponer_garantia
+
+      expect(salida).not_to include('revision')
+      expect(salida).to include('ya tomó una decisión')
+      expect(ticket.reload.pqrs_metadata).not_to have_key('resultado_propuesto_id')
+    end
+
+    it 'si ya hay una garantía abierta, tampoco propone ni manda a revisión' do
+      Helic3::Catalogo::ProcesoGarantia.create!(account: account, nombre: 'Visita técnica',
+                                                codigo: 'visita_tecnica', posicion: 0)
+      Helic3::Casos::Resolver.new(
+        ticket: ticket,
+        resultado: Helic3::Catalogo::Resultado.find_by(account: account, codigo: 'procede_garantia'),
+        garantia: { cobertura_ciudad: Helic3::Catalogo::CoberturaCiudad.find_by(account: account, codigo: 'manizales'),
+                    items: [{ producto_nombre: 'Sofá' }] }
+      ).call
+      expect(ticket.reload.garantia).to be_present
+      expect(chatwoot).not_to receive(:create_message)
+
+      salida = proponer_garantia
+
+      expect(salida).not_to include('revision')
+      expect(salida).to include('ya tomó una decisión')
     end
   end
 end

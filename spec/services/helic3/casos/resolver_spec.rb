@@ -127,4 +127,118 @@ RSpec.describe Helic3::Casos::Resolver do
       expect(Helic3::Ticket.con_decision_pendiente).not_to include(resuelto)
     end
   end
+
+  # El candado del #223: una PQR ya resuelta no debe volver a Decisiones porque el
+  # agente proponga otra vez. Se apoya en hechos del expediente (respondida / con
+  # garantia), no en el codigo del resultado.
+  describe 'candado: una PQR ya resuelta no admite una nueva propuesta del agente' do
+    it 'no guarda propuesta si una persona ya respondio la PQR (p. ej. «No procede»)' do
+      resolver(resultado: garantia_negada, origen: :humano) # el humano decide: No procede
+      expect(ticket.respondida_at).to be_present
+
+      resolver(resultado: garantia_negada, origen: :agente) # el agente intenta re-proponer
+
+      expect(ticket.pqrs_metadata).not_to have_key('resultado_propuesto_id')
+      expect(Helic3::Ticket.con_decision_pendiente).not_to include(ticket)
+    end
+
+    it 'no guarda propuesta si el expediente ya tiene garantia' do
+      procede = Helic3::Catalogo::Resultado.create!(
+        account: account, nombre: 'Procede garantía', codigo: 'procede_garantia',
+        cierra_pqr: true, abre_garantia: true
+      )
+      Helic3::Catalogo::ProcesoGarantia.create!(account: account, nombre: 'Recolección',
+                                                codigo: 'recoleccion', posicion: 1)
+      bogota = Helic3::Catalogo::CoberturaCiudad.create!(
+        account: account, nombre: 'Bogotá', codigo: 'bogota',
+        tecnico_propio: false, origen_ruta: 'recoleccion'
+      )
+      described_class.new(ticket: ticket, resultado: procede,
+                          garantia: { cobertura_ciudad: bogota,
+                                      items: [{ producto_nombre: 'Sofá' }] }).call
+      expect(ticket.garantia).to be_present
+
+      resolver(resultado: garantia_negada, origen: :agente) # el agente intenta proponer
+
+      expect(ticket.pqrs_metadata).not_to have_key('resultado_propuesto_id')
+    end
+  end
+
+  # E2E del #223 (costura propuesta -> aprobacion): el flujo que pidio Jhan a nivel
+  # de la puerta unica. El "chat" (la tool del agente) esta cubierto en
+  # resolver_pqr_tool_spec; aqui se une PROPONER (agente) + APROBAR (humano) hasta
+  # la garantia abierta con su ciudad y su producto.
+  describe 'flujo completo: el agente propone la garantía y una persona la aprueba' do
+    let(:procede) do
+      Helic3::Catalogo::Resultado.create!(account: account, nombre: 'Procede garantía',
+                                          codigo: 'procede_garantia', cierra_pqr: true,
+                                          abre_garantia: true, aprobacion_humana: true)
+    end
+    let!(:recoleccion) do
+      Helic3::Catalogo::ProcesoGarantia.create!(account: account, nombre: 'Recolección',
+                                                codigo: 'recoleccion', posicion: 1)
+    end
+    let(:bogota) do
+      Helic3::Catalogo::CoberturaCiudad.create!(account: account, nombre: 'Bogotá', codigo: 'bogota',
+                                                tecnico_propio: false, origen_ruta: 'recoleccion')
+    end
+
+    it 'propone sin abrir (entra a Decisiones) y al aprobarla con ciudad+producto abre la garantía' do
+      # 1) el agente propone: no se aplica nada y el caso entra a la cola de Decisiones
+      described_class.new(ticket: ticket, resultado: procede, origen: :agente).call
+      expect(ticket.garantia).to be_nil
+      expect(ticket.respondida_at).to be_nil
+      expect(ticket.pqrs_metadata['resultado_propuesto_id']).to eq(procede.id)
+      expect(Helic3::Ticket.con_decision_pendiente).to include(ticket)
+
+      # 2) una persona aprueba con los datos de garantía (ciudad + producto)
+      described_class.new(ticket: ticket, resultado: procede, origen: :humano,
+                          garantia: { cobertura_ciudad: bogota,
+                                      items: [{ producto_nombre: 'Sofá Modular' }] }).call
+
+      ticket.reload
+      expect(ticket.garantia).to be_present
+      expect(ticket.garantia.items.first.producto_nombre).to eq('Sofá Modular')
+      expect(ticket.garantia.items.first.proceso).to eq(recoleccion)
+      expect(ticket).to be_reloj_detenido
+      expect(ticket.pqrs_metadata).not_to have_key('resultado_propuesto_id')
+      expect(Helic3::Ticket.con_decision_pendiente).not_to include(ticket)
+    end
+  end
+
+  # Candado humano (#223 / revisión code-review): simétrico al del agente, pero
+  # sobre el camino que APLICA. Una PQR ya respondida no se re-resuelve desde una
+  # cola de Decisiones stale; si no, sobreescribir el resultado deja la garantía
+  # abierta huérfana (contradicción: «No procede» con una garantía viva).
+  describe 'candado humano: una PQR ya respondida no se re-resuelve desde una cola stale' do
+    let(:procede) do
+      Helic3::Catalogo::Resultado.create!(account: account, nombre: 'Procede garantía',
+                                          codigo: 'procede_garantia', cierra_pqr: true,
+                                          abre_garantia: true)
+    end
+    let!(:recoleccion) do
+      Helic3::Catalogo::ProcesoGarantia.create!(account: account, nombre: 'Recolección',
+                                                codigo: 'recoleccion', posicion: 1)
+    end
+    let(:bogota) do
+      Helic3::Catalogo::CoberturaCiudad.create!(account: account, nombre: 'Bogotá', codigo: 'bogota',
+                                                tecnico_propio: false, origen_ruta: 'recoleccion')
+    end
+
+    it 'no sobreescribe el resultado ni deja la garantía huérfana' do
+      # una persona resuelve «Procede» → garantía abierta y PQR respondida
+      described_class.new(ticket: ticket, resultado: procede, origen: :humano,
+                          garantia: { cobertura_ciudad: bogota,
+                                      items: [{ producto_nombre: 'Sofá' }] }).call
+      expect(ticket.reload.garantia).to be_present
+      expect(ticket.resultado).to eq(procede)
+
+      # otra persona, desde una cola de Decisiones stale, intenta «No procede»
+      resolver(resultado: garantia_negada, origen: :humano)
+
+      ticket.reload
+      expect(ticket.resultado).to eq(procede) # el resultado no se sobreescribió
+      expect(ticket.garantia).to be_present   # la garantía sigue viva (sin contradicción)
+    end
+  end
 end

@@ -7,6 +7,7 @@ import { useRoute, useRouter } from 'vue-router';
 import Button from 'dashboard/components-next/button/Button.vue';
 import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
 import Spinner from 'dashboard/components-next/spinner/Spinner.vue';
+import GarantiaFormDialog from 'dashboard/components/widgets/conversation/GarantiaFormDialog.vue';
 
 // Cola de decisiones (DEC-01) + regla que la justifica (DEC-02): lo que el agente
 // propuso y espera a una persona, con QUIEN puede firmar cada resultado al lado.
@@ -18,6 +19,7 @@ const router = useRouter();
 const { t } = useI18n();
 
 const decisiones = useMapGetter('pqrInbox/getDecisiones');
+const expedienteActual = useMapGetter('pqrInbox/getCurrent');
 const uiFlags = useMapGetter('pqrInbox/getUIFlags');
 const catalogos = useMapGetter('tickets/getCatalogos');
 const parametros = useMapGetter('pqrCatalogos/getParametros');
@@ -142,10 +144,54 @@ const verSustento = fila => {
 // Aprobar pide confirmación: aplica un resultado con reloj legal, no es un clic banal.
 const dialogoAprobar = ref(null);
 const filaAAprobar = ref(null);
+// Modal de garantía (el mismo del expediente): un resultado que abre garantía
+// necesita ciudad + productos, no solo el id (RES-01, revisión de Jhan).
+const garantiaDialogRef = ref(null);
+
+// Trae la ficha y abre el modal precargado, igual que onResultadoElegido del
+// expediente. El POST directo con solo resultado_id daba 422 en garantías.
+const abrirModalGarantia = async fila => {
+  try {
+    await store.dispatch('pqrInbox/fetchOne', fila.id);
+    const exp = expedienteActual.value;
+    // Sin ficha no se puede precargar ni resolver: abrir el modal con un
+    // expediente vacío haría que al confirmar reviente en ticket.value.id.
+    if (!exp) {
+      useAlert(t('TICKETS.DECISIONS.ERROR'));
+      return;
+    }
+    const d = exp.datos || {};
+    garantiaDialogRef.value?.open(exp, fila.propuesta.id, {
+      productos: d.productos || [],
+      producto_nombre: d.producto_nombre?.valor || '',
+      producto_referencia: d.producto_referencia?.valor || '',
+      municipio_id: d.municipio_id || null,
+      detalle_nombre: d.detalle_tipificado?.valor?.nombre || '',
+      radicado: exp?.numero_radicado || '',
+      cliente_nombre: d.cliente_nombre?.valor || '',
+      resultado_nombre: fila.propuesta.nombre,
+    });
+  } catch (error) {
+    useAlert(t('TICKETS.DECISIONS.ERROR'));
+  }
+};
 
 const pedirAprobacion = fila => {
-  filaAAprobar.value = fila;
-  dialogoAprobar.value.open();
+  // Si la propuesta abre garantía, el modal captura ciudad+productos; si no, basta
+  // confirmar y resolver con el id.
+  const resultado = resultados.value.find(r => r.id === fila.propuesta?.id);
+  if (resultado?.abre_garantia) {
+    abrirModalGarantia(fila);
+  } else {
+    filaAAprobar.value = fila;
+    dialogoAprobar.value.open();
+  }
+};
+
+// El modal ya muestra su propio toast al resolver; aquí solo recargamos la cola
+// (la fila aprobada sale: ya no tiene propuesta pendiente).
+const onGarantiaResuelta = () => {
+  cargar();
 };
 
 const aprobar = async () => {
@@ -343,6 +389,13 @@ const descripcionAprobar = computed(() =>
       :confirm-button-label="t('TICKETS.DECISIONS.APPROVE')"
       :is-loading="uiFlags.isFetchingDecisiones"
       @confirm="aprobar"
+    />
+
+    <!-- Aprobar una propuesta que abre garantía abre este modal (ciudad + productos),
+         el mismo del expediente, en vez de resolver con solo el id. -->
+    <GarantiaFormDialog
+      ref="garantiaDialogRef"
+      @resolved="onGarantiaResuelta"
     />
   </div>
 </template>
